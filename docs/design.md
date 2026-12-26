@@ -68,6 +68,6 @@ the count. A player that shows its own error message and removes the video is no
   cross-site frame, an overlay advert, pop-ups, hijacks, a failing server, a crash and a freeze.
 - CI runs both on Linux for every pull request, in under a minute.
 - `npm run test:mac` covers what only a Mac can show: the same tests there, the packaged app's
-  signature, and whether it starts. It runs on the maintainer's Mac, because GitHub's free Macs were
+  signature, and whether it starts, with the Intel app started through Rosetta. It runs on the maintainer's Mac, because GitHub's free Macs were
   often unavailable for hours. `npm run release` always runs it first. CI does not use that Mac:
   this repository is public, and a stranger's pull request must never run code on it.

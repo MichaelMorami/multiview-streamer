@@ -6,10 +6,11 @@ Paste a link and it joins the others. The app arranges them to use the space, en
 and hides the page around it, blocks pop-ups, and reloads streams that crash or freeze. One stream
 is the main one, large and at full volume, while the rest stay small and quiet until you switch.
 
-## Install (Mac with Apple silicon)
+## Install (macOS 13 or later)
 
-1. Download the `.dmg` from the [latest release](https://github.com/MichaelMorami/multiview-streamer/releases/latest)
-   and drag the app to Applications.
+1. Download a `.dmg` from the [latest release](https://github.com/MichaelMorami/multiview-streamer/releases/latest)
+   and drag the app to Applications. Take **arm64** for a Mac with Apple silicon (M1 or later) and
+   **x64** for one with an Intel processor. Apple menu → About This Mac tells you which you have.
 2. Open it. macOS will refuse the first time, because the app is not notarized by Apple (that
    needs a paid account).
 3. Go to System Settings → Privacy & Security, scroll down, and click **Open Anyway**.
