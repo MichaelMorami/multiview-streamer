@@ -50,5 +50,5 @@ jobs:
         env:
           # The builder skips signing in pull requests to protect certificates. The ad-hoc signature
           # uses none, and there are no secrets here, so sign as a release would.
-          CSC_FOR_PULL_REQUEST: 'true'
+          CSC_FOR_PULL_REQUEST: "true"
       - run: scripts/smoke-mac.sh
