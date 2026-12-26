@@ -1,5 +1,5 @@
 // Work log kept in git itself. See docs/worklog.md.
-//   start            begin timing a piece of work
+//   start [time]     begin timing a piece of work, now or at an earlier ISO time
 //   trailers [n]     print the commit trailers for the time since start (n = tokens, if known)
 //   report           print every commit as CSV
 //   summary <tag>    print totals for the commits that are new in a tag
@@ -38,7 +38,9 @@ function releaseOf(hash) {
 }
 
 if (command === 'start') {
-  writeFileSync(marker(), String(now()));
+  const time = argument ? Math.floor(Date.parse(argument) / 1000) : now();
+  if (!(time <= now())) throw new Error(`Not a past time: ${argument}`);
+  writeFileSync(marker(), String(time));
 } else if (command === 'trailers') {
   const seconds = now() - Number(readFileSync(marker(), 'utf8'));
   console.log(`Work-Seconds: ${seconds}`);
@@ -66,6 +68,6 @@ if (command === 'start') {
     `${list.length} commits, ${Math.round(total / 60)} minutes of recorded work, +${added} −${removed} lines.`,
   );
 } else {
-  console.error('Usage: worklog.mjs start | trailers [tokens] | report | summary <tag>');
+  console.error('Usage: worklog.mjs start [time] | trailers [tokens] | report | summary <tag>');
   process.exit(1);
 }
