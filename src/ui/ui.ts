@@ -1,0 +1,198 @@
+import type { Command, Snapshot, TileInfo, UiApi } from '../shared/ipc';
+import { MAX_STREAMS, type SoundMode, type Stream } from '../shared/state';
+import { hostOf } from '../shared/url';
+
+declare global {
+  interface Window {
+    multiview: UiApi;
+  }
+}
+
+const api = window.multiview;
+
+function byId<T extends HTMLElement>(id: string): T {
+  const element = document.getElementById(id);
+  if (!element) throw new Error(`Missing #${id}`);
+  return element as T;
+}
+
+const addButton = byId('add');
+const addForm = byId<HTMLFormElement>('add-form');
+const addInput = byId<HTMLInputElement>('add-input');
+const addError = byId('add-error');
+const chips = byId('chips');
+const placeholders = byId('placeholders');
+const empty = byId('empty');
+const layoutButton = byId('layout');
+const soundButton = byId('sound');
+
+const ICONS = {
+  sound: 'M3 6h2.5L9 3v10L5.5 10H3zM11.5 5.5a3.5 3.5 0 0 1 0 5',
+  muted: 'M3 6h2.5L9 3v10L5.5 10H3zM11.5 6.5l3 3m0-3l-3 3',
+  video: 'M2 4h12v8H2zM7 6.3v3.4L10 8z',
+  page: 'M2 3h12v10H2zM2 6h12M4.5 8.5h7M4.5 10.5h4',
+  reload: 'M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.8h-2.8',
+  close: 'M4 4l8 8M12 4l-8 8',
+  leave: 'M6 3H3v10h10v-3M9 3h4v4M13 3L7.5 8.5',
+};
+
+const SOUND_LABELS: Record<SoundMode, string> = {
+  quiet: 'Sound: others quiet',
+  main: 'Sound: main only',
+  all: 'Sound: all',
+};
+const NEXT_SOUND: Record<SoundMode, SoundMode> = { quiet: 'main', main: 'all', all: 'quiet' };
+
+function icon(name: keyof typeof ICONS): SVGSVGElement {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', ICONS[name]);
+  svg.append(path);
+  return svg;
+}
+
+function button(label: string, content: Node | string, command: Command, className = '') {
+  const element = document.createElement('button');
+  element.type = 'button';
+  element.title = label;
+  element.setAttribute('aria-label', label);
+  element.className = className;
+  element.append(content);
+  element.addEventListener('click', () => void api.send(command));
+  return element;
+}
+
+function chip(stream: Stream, info: TileInfo | undefined, index: number, isMain: boolean) {
+  const { id } = stream;
+  const element = document.createElement('div');
+  element.className = isMain ? 'chip main' : 'chip';
+  element.dataset.id = id;
+  const title = info?.title || hostOf(stream.url);
+  const note = info?.blockedPopups ? `\n${info.blockedPopups} pop-ups blocked` : '';
+  const name = button(title, `${index + 1}  ${title}`, { type: 'promote', id }, 'name');
+  name.title = `${title}\n${isMain ? 'Main stream' : 'Click to make this the main stream'}${note}`;
+  element.append(name);
+  if (info?.blockedUrl) {
+    const label = `This page tried to go to ${hostOf(info.blockedUrl)}. Click to allow it.`;
+    element.append(button(label, icon('leave'), { type: 'followBlocked', id }, 'off'));
+  }
+  element.append(
+    button(
+      stream.muted ? 'Unmute' : 'Mute',
+      icon(stream.muted ? 'muted' : 'sound'),
+      { type: 'toggleMute', id },
+      stream.muted ? 'off' : '',
+    ),
+    button(
+      stream.fill ? 'Show the whole page' : 'Show only the video',
+      icon(stream.fill ? 'page' : 'video'),
+      { type: 'toggleFill', id },
+      stream.fill ? '' : 'off',
+    ),
+    button('Reload', icon('reload'), { type: 'reload', id }),
+    button('Remove', icon('close'), { type: 'remove', id }),
+  );
+  return element;
+}
+
+function placeholder(stream: Stream, info: TileInfo) {
+  const element = document.createElement('div');
+  element.className = 'placeholder';
+  const { rect } = info;
+  element.style.left = `${rect.x}px`;
+  element.style.top = `${rect.y}px`;
+  element.style.width = `${rect.width}px`;
+  element.style.height = `${rect.height}px`;
+  const text = document.createElement('span');
+  const host = hostOf(stream.url);
+  if (info.status === 'failed') {
+    text.textContent = `${host} keeps failing to load.`;
+    element.append(text, button('Try again', 'Try again', { type: 'reload', id: stream.id }));
+  } else {
+    text.textContent =
+      info.status === 'reconnecting' ? `Lost ${host}. Reconnecting…` : `Loading ${host}…`;
+    element.append(text);
+  }
+  return element;
+}
+
+let latest: Snapshot | undefined;
+let lastChips = '';
+
+function render(snapshot: Snapshot): void {
+  latest = snapshot;
+  const { state, tiles } = snapshot;
+  document.body.classList.toggle('mac', snapshot.platform === 'darwin');
+  document.body.classList.toggle('fullscreen', snapshot.fullScreen);
+  document.body.classList.toggle('no-toolbar', !snapshot.toolbarVisible);
+  empty.hidden = state.streams.length > 0;
+  layoutButton.textContent = state.layout === 'focus' ? 'Layout: one large' : 'Layout: equal';
+  soundButton.textContent = SOUND_LABELS[state.sound];
+
+  // Snapshots come often while resizing; rebuilding unchanged chips would lose hover and focus.
+  const chipKey = JSON.stringify([
+    state.streams,
+    state.mainId,
+    state.streams.map(({ id }) => {
+      const t = tiles[id];
+      return [t?.title, t?.blockedUrl, t?.blockedPopups];
+    }),
+  ]);
+  if (chipKey !== lastChips) {
+    lastChips = chipKey;
+    chips.replaceChildren(
+      ...state.streams.map((s, i) => chip(s, tiles[s.id], i, s.id === state.mainId)),
+    );
+  }
+  placeholders.replaceChildren(
+    ...state.streams.flatMap((s) => {
+      const info = tiles[s.id];
+      return info ? [placeholder(s, info)] : [];
+    }),
+  );
+}
+
+function showAdd(open: boolean): void {
+  addForm.hidden = !open;
+  addButton.hidden = open;
+  chips.hidden = open;
+  addInput.removeAttribute('aria-invalid');
+  addError.textContent = '';
+  if (open) addInput.focus();
+  else addInput.value = '';
+}
+
+addButton.addEventListener('click', () => showAdd(true));
+byId('empty-add').addEventListener('click', () => showAdd(true));
+byId('add-cancel').addEventListener('click', () => showAdd(false));
+addForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (await api.send({ type: 'add', input: addInput.value })) {
+    showAdd(false);
+  } else {
+    addInput.setAttribute('aria-invalid', 'true');
+    addError.textContent =
+      (latest?.state.streams.length ?? 0) >= MAX_STREAMS
+        ? `The window is full at ${MAX_STREAMS} streams.`
+        : 'That is not a web link.';
+    addInput.select();
+  }
+});
+addForm.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') showAdd(false);
+});
+layoutButton.addEventListener('click', () => {
+  const layout = latest?.state.layout === 'focus' ? 'grid' : 'focus';
+  void api.send({ type: 'layout', layout });
+});
+soundButton.addEventListener('click', () => {
+  if (latest) void api.send({ type: 'sound', sound: NEXT_SOUND[latest.state.sound] });
+});
+byId('hide').title = 'Hide the toolbar (Cmd+B brings it back)';
+byId('hide').addEventListener('click', () => void api.send({ type: 'hideToolbar' }));
+
+api.onSnapshot(render);
+api.onOpenAdd(() => showAdd(true));

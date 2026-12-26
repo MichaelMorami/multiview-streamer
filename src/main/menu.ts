@@ -1,0 +1,63 @@
+import { Menu, type MenuItemConstructorOptions } from 'electron';
+
+export interface MenuActions {
+  openAdd(): void;
+  promoteAt(index: number): void;
+  reloadMain(): void;
+  reloadAll(): void;
+  toggleFillMain(): void;
+  toggleMuteMain(): void;
+  toggleLayout(): void;
+  cycleSound(): void;
+  toggleToolbar(): void;
+}
+
+export function buildMenu(actions: MenuActions): Menu {
+  const mac = process.platform === 'darwin';
+  const template: MenuItemConstructorOptions[] = [
+    ...(mac ? [{ role: 'appMenu' } as const] : []),
+    {
+      label: 'Streams',
+      submenu: [
+        { label: 'Add Stream…', accelerator: 'CmdOrCtrl+N', click: actions.openAdd },
+        { type: 'separator' },
+        { label: 'Reload Main', accelerator: 'CmdOrCtrl+R', click: actions.reloadMain },
+        { label: 'Reload All', accelerator: 'CmdOrCtrl+Shift+R', click: actions.reloadAll },
+        {
+          label: 'Video Only / Whole Page',
+          accelerator: 'CmdOrCtrl+E',
+          click: actions.toggleFillMain,
+        },
+        { type: 'separator' },
+        ...Array.from({ length: 9 }, (_, i) => ({
+          label: `Watch Stream ${i + 1}`,
+          accelerator: `CmdOrCtrl+${i + 1}`,
+          click: () => actions.promoteAt(i),
+        })),
+        ...(mac ? [] : [{ type: 'separator' } as const, { role: 'quit' } as const]),
+      ],
+    },
+    { role: 'editMenu' },
+    {
+      label: 'Sound',
+      submenu: [
+        { label: 'Mute Main', accelerator: 'CmdOrCtrl+Shift+M', click: actions.toggleMuteMain },
+        { label: 'Next Sound Mode', accelerator: 'CmdOrCtrl+Shift+S', click: actions.cycleSound },
+      ],
+    },
+    {
+      label: 'View',
+      submenu: [
+        { label: 'One Large / Equal', accelerator: 'CmdOrCtrl+L', click: actions.toggleLayout },
+        {
+          label: 'Show or Hide Toolbar',
+          accelerator: 'CmdOrCtrl+B',
+          click: actions.toggleToolbar,
+        },
+        { role: 'togglefullscreen' },
+      ],
+    },
+    { role: 'windowMenu' },
+  ];
+  return Menu.buildFromTemplate(template);
+}
