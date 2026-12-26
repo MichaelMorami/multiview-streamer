@@ -7,6 +7,7 @@ export interface MenuActions {
   reloadAll(): void;
   toggleFillMain(): void;
   toggleMuteMain(): void;
+  toggleAdsMain(): void;
   toggleLayout(): void;
   cycleSound(): void;
   toggleToolbar(): void;
@@ -27,6 +28,11 @@ export function buildMenu(actions: MenuActions): Menu {
           label: 'Video Only / Whole Page',
           accelerator: 'CmdOrCtrl+E',
           click: actions.toggleFillMain,
+        },
+        {
+          label: 'Block or Allow Adverts in Main',
+          accelerator: 'CmdOrCtrl+Shift+A',
+          click: actions.toggleAdsMain,
         },
         { type: 'separator' },
         ...Array.from({ length: 9 }, (_, i) => ({

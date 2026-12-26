@@ -12,6 +12,7 @@ install. Electron was picked because its engine is Chrome's, which is what playe
 ```
 main process (src/main)         owns the state, the window and the streams
  ├─ main.ts    commands, menu actions, permissions, where each tile goes
+ ├─ adblock.ts which requests are for adverts
  ├─ tile.ts    one stream: its view, what its page may do, when to reload it
  └─ store.ts   streams.json in the app's data folder
 interface (src/ui)              draws the toolbar and placeholders; sends commands, holds no state
@@ -30,7 +31,7 @@ updates or removes tiles to match and saves the state.
 - **One large (default):** tries a side strip, a bottom strip and an L around the main tile, and
   keeps the arrangement that covers the most screen. Small tiles stay at least 22% of the width
   where possible.
-- **Equal:** the column count that gives the largest 16:9 tile.
+- **Equal:** the column count that gives the largest 16:9 tile, and more columns when it is a tie.
 
 Choosing a new main stream swaps two tiles. In the equal layout nothing moves, only the sound.
 
@@ -41,6 +42,18 @@ frame picks the largest video that is really playing, pins it over the frame, hi
 tells the frame above, which does the same to the iframe. It repeats the check every second,
 because players rebuild themselves. A different video has to be 1.5 times larger to take over, so
 an advert beside the match does not steal the tile. Turning it off restores the page.
+
+The rest is hidden with a user style, which outranks anything the page can write, and clipped, which
+also covers parts of the page that no style from outside can reach. Sizes stay as they were, because
+sites measure their adverts to find out whether they are blocked.
+
+## Adverts
+
+Requests to known advert addresses are refused, using
+[Ghostery's engine](https://github.com/ghostery/adblocker) and the EasyList and uBlock Origin lists.
+The lists are fetched once a day and kept in the app's data folder. They are not bundled, because
+they go stale within days and have licences of their own. Only their address rules are used: rules
+that hide elements are not needed here, and rules that run scripts would let a list act in a page.
 
 ## Sound
 

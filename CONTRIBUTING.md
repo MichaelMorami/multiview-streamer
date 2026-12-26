@@ -17,8 +17,13 @@ features and may break things, and a patch only fixes them.
    notes in [CHANGELOG.md](CHANGELOG.md) under it. Every release has a **Broken or limited**
    section, even if it says "nothing known".
 2. Merge it, then on a Mac with Apple silicon run `git checkout main && git pull && npm run release`.
-   It repeats all checks, packages the app, and only then tags the commit and publishes it with
-   those notes and the work log, always for both Apple silicon and Intel. It needs the [GitHub CLI](https://cli.github.com), signed in.
+   For each version on `main` that is not out yet, oldest first, it repeats all checks, packages the
+   app for both kinds of Mac, and only then tags the commit and publishes it with those notes and
+   the work log. `npm run release 0.3.0` does just that one. It needs the
+   [GitHub CLI](https://cli.github.com), signed in. If it stops, the details are in `release.log`.
+
+A new feature first goes out by itself as an alpha, such as `0.4.0-alpha.1`, and becomes part of a
+stable version after it has been used. GitHub shows these as pre-releases.
 
 Run `npm run test:mac` before merging anything that touches windows, menus, packaging or Electron's
 version. App windows open and close by themselves for about a minute.

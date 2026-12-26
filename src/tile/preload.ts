@@ -1,6 +1,6 @@
 // Runs in an isolated world in every frame of a stream page. It finds the video that matters,
 // makes it fill the tile, sets its volume, and reports when it freezes.
-import { ipcRenderer } from 'electron';
+import { ipcRenderer, webFrame } from 'electron';
 import type { TileConfig, TileHealth } from '../shared/ipc';
 
 const TICK_MS = 1_000;
@@ -12,13 +12,24 @@ const CLAIM_MS = 5_000;
 const CLAIM = 'multiview:has-video';
 const PLAYING_REPORT_TICKS = 10;
 
+/**
+ * Added as a user style, the only kind that a page cannot overrule. Hiding covers elements outside
+ * the body and in the layer for pop-overs. Clipping covers closed shadow roots, whose content this
+ * style cannot reach. Neither changes the size of anything, so scripts on the page notice nothing.
+ */
 const HIDE_CSS = `
-  html[data-multiview-fill] { overflow: hidden !important; background: #000 !important; }
-  html[data-multiview-fill] body { background: #000 !important; }
-  html[data-multiview-fill] body, html[data-multiview-fill] body *:not([data-multiview-target]) {
+  *:not([data-multiview-target]), *::before, *::after, *::backdrop {
     visibility: hidden !important;
+  }
+  *:not([data-multiview-target], [data-multiview-path]) { clip-path: inset(100%) !important; }
+  html { overflow: hidden !important; }
+  html, body { background: #000 !important; }`;
+
+/** For a player inside an open shadow root, which the style above does not reach either. */
+const SHADOW_HIDE_CSS = `
+  *:not([data-multiview-target], [data-multiview-path]) {
+    visibility: hidden !important; clip-path: inset(100%) !important;
   }`;
-const SHADOW_HIDE_CSS = `*:not([data-multiview-target]) { visibility: hidden !important; }`;
 
 const TARGET_STYLE: Record<string, string> = {
   position: 'fixed',
@@ -144,7 +155,12 @@ function setStyle(element: HTMLElement, style: Record<string, string>): void {
   });
 }
 
-function addSheet(root: Document | ShadowRoot, css: string): void {
+function mark(element: Element, name: string): void {
+  element.setAttribute(name, '');
+  undo.push(() => element.removeAttribute(name));
+}
+
+function addSheet(root: ShadowRoot, css: string): void {
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(css);
   root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
@@ -161,18 +177,19 @@ function fill(element: Target): void {
     if (node instanceof ShadowRoot) {
       addSheet(node, SHADOW_HIDE_CSS);
       node = node.host;
-      setStyle(node as HTMLElement, ANCESTOR_STYLE);
       continue;
     }
-    if (node !== element && node instanceof HTMLElement) setStyle(node, ANCESTOR_STYLE);
+    if (node !== element && node instanceof HTMLElement) {
+      setStyle(node, ANCESTOR_STYLE);
+      mark(node, 'data-multiview-path');
+    }
     node = node.parentNode;
   }
-  addSheet(document, HIDE_CSS);
-  element.setAttribute('data-multiview-target', '');
-  document.documentElement.setAttribute('data-multiview-fill', '');
+  const css = webFrame.insertCSS(HIDE_CSS, { cssOrigin: 'user' });
+  mark(element, 'data-multiview-target');
+  mark(document.documentElement, 'data-multiview-path');
   undo.push(() => {
-    element.removeAttribute('data-multiview-target');
-    document.documentElement.removeAttribute('data-multiview-fill');
+    webFrame.removeInsertedCSS(css);
   });
 }
 

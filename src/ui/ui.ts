@@ -25,6 +25,7 @@ const placeholders = byId('placeholders');
 const empty = byId('empty');
 const layoutButton = byId('layout');
 const soundButton = byId('sound');
+const hideButton = byId('hide');
 
 const ICONS = {
   sound: 'M3 6h2.5L9 3v10L5.5 10H3zM11.5 5.5a3.5 3.5 0 0 1 0 5',
@@ -33,6 +34,7 @@ const ICONS = {
   page: 'M2 3h12v10H2zM2 6h12M4.5 8.5h7M4.5 10.5h4',
   reload: 'M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.8h-2.8',
   close: 'M4 4l8 8M12 4l-8 8',
+  adverts: 'M8 2l5 2v4c0 3-2 5-5 6-3-1-5-3-5-6V4zM3 13L13 3',
   leave: 'M6 3H3v10h10v-3M9 3h4v4M13 3L7.5 8.5',
 };
 
@@ -78,6 +80,10 @@ function chip(stream: Stream, info: TileInfo | undefined, index: number, isMain:
   if (info?.blockedUrl) {
     const label = `This page tried to go to ${hostOf(info.blockedUrl)}. Click to allow it.`;
     element.append(button(label, icon('leave'), { type: 'followBlocked', id }, 'off'));
+  }
+  if (!stream.blockAds) {
+    const label = 'Adverts are allowed here. Click to block them.';
+    element.append(button(label, icon('adverts'), { type: 'toggleAds', id }, 'off'));
   }
   element.append(
     button(
@@ -127,7 +133,14 @@ function render(snapshot: Snapshot): void {
   const { state, tiles } = snapshot;
   document.body.classList.toggle('mac', snapshot.platform === 'darwin');
   document.body.classList.toggle('fullscreen', snapshot.fullScreen);
-  document.body.classList.toggle('no-toolbar', !snapshot.toolbarVisible);
+  document.body.classList.toggle(
+    'no-toolbar',
+    !snapshot.toolbarVisible && !snapshot.toolbarPeeking,
+  );
+  hideButton.textContent = snapshot.toolbarVisible ? 'Hide' : 'Keep';
+  hideButton.title = snapshot.toolbarVisible
+    ? 'Hide the toolbar. Move the pointer to the top of the window to see it again.'
+    : 'Keep the toolbar in view';
   empty.hidden = state.streams.length > 0;
   layoutButton.textContent = state.layout === 'focus' ? 'Layout: one large' : 'Layout: equal';
   soundButton.textContent = SOUND_LABELS[state.sound];
@@ -161,6 +174,8 @@ function showAdd(open: boolean): void {
   chips.hidden = open;
   addInput.removeAttribute('aria-invalid');
   addError.textContent = '';
+  // Typing a link takes longer than the pointer may stay at the top.
+  if (open && !latest?.toolbarVisible) void api.send({ type: 'toolbar', visible: true });
   if (open) addInput.focus();
   else addInput.value = '';
 }
@@ -191,8 +206,9 @@ layoutButton.addEventListener('click', () => {
 soundButton.addEventListener('click', () => {
   if (latest) void api.send({ type: 'sound', sound: NEXT_SOUND[latest.state.sound] });
 });
-byId('hide').title = 'Hide the toolbar (Cmd+B brings it back)';
-byId('hide').addEventListener('click', () => void api.send({ type: 'hideToolbar' }));
+hideButton.addEventListener('click', () => {
+  if (latest) void api.send({ type: 'toolbar', visible: !latest.toolbarVisible });
+});
 
 api.onSnapshot(render);
 api.onOpenAdd(() => showAdd(true));

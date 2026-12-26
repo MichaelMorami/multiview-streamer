@@ -3,7 +3,7 @@
 Watch several streams in one window, from any site that plays video in a web page.
 
 Paste a link and it joins the others. The app arranges them to use the space, enlarges the video
-and hides the page around it, blocks pop-ups, and reloads streams that crash or freeze. One stream
+and hides the page around it, blocks adverts and pop-ups, and reloads streams that crash or freeze. One stream
 is the main one, large and at full volume, while the rest stay small and quiet until you switch.
 
 ## Install (macOS 13 or later)
@@ -17,16 +17,19 @@ is the main one, large and at full volume, while the rest stay small and quiet u
 
 ## Use
 
-| To do this                                                | Click            | Or press                        |
-| --------------------------------------------------------- | ---------------- | ------------------------------- |
-| Add a stream                                              | Add stream       | Cmd+N                           |
-| Make a stream the main one                                | its name         | Cmd+1 to Cmd+9                  |
-| Switch between one large and equal tiles                  | Layout           | Cmd+L                           |
-| Change what you hear                                      | Sound            | Cmd+Shift+S                     |
-| Mute one stream                                           | its speaker icon | Cmd+Shift+M (main)              |
-| Show the whole page, to log in or use the site's controls | its page icon    | Cmd+E (main)                    |
-| Reload one stream, or all                                 | its reload icon  | Cmd+R (main), Cmd+Shift+R (all) |
-| Hide or show the toolbar                                  | Hide             | Cmd+B                           |
+| To do this                                                 | Click            | Or press                        |
+| ---------------------------------------------------------- | ---------------- | ------------------------------- |
+| Add a stream                                               | Add stream       | Cmd+N                           |
+| Make a stream the main one                                 | its name         | Cmd+1 to Cmd+9                  |
+| Switch between one large and equal tiles                   | Layout           | Cmd+L                           |
+| Change what you hear                                       | Sound            | Cmd+Shift+S                     |
+| Mute one stream                                            | its speaker icon | Cmd+Shift+M (main)              |
+| Show the whole page, to log in or use the site's controls  | its page icon    | Cmd+E (main)                    |
+| Reload one stream, or all                                  | its reload icon  | Cmd+R (main), Cmd+Shift+R (all) |
+| Allow adverts, if a player needs them, or block them again |                  | Cmd+Shift+A (main)              |
+| Hide or show the toolbar                                   | Hide             | Cmd+B                           |
+
+A hidden toolbar shows itself while the pointer is at the top of the window.
 
 Streams, layout and sound are remembered between runs.
 

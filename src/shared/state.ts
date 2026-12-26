@@ -16,6 +16,8 @@ export interface Stream {
   /** Enlarge the video to fill the tile; off shows the page as the site made it. */
   fill: boolean;
   muted: boolean;
+  /** Refuse requests to known advert addresses. Some players will not start without them. */
+  blockAds: boolean;
 }
 
 export interface AppState {
@@ -33,6 +35,7 @@ export type Action =
   | { type: 'navigated'; id: string; url: string }
   | { type: 'toggleFill'; id: string }
   | { type: 'toggleMute'; id: string }
+  | { type: 'toggleAds'; id: string }
   | { type: 'layout'; layout: Layout }
   | { type: 'sound'; sound: SoundMode };
 
@@ -52,7 +55,13 @@ export function reduce(state: AppState, action: Action): AppState {
   switch (action.type) {
     case 'add': {
       if (state.streams.length >= MAX_STREAMS || !isWebUrl(action.url)) return state;
-      const stream: Stream = { id: action.id, url: action.url, fill: true, muted: false };
+      const stream: Stream = {
+        id: action.id,
+        url: action.url,
+        fill: true,
+        muted: false,
+        blockAds: true,
+      };
       return {
         ...state,
         streams: [...state.streams, stream],
@@ -86,6 +95,8 @@ export function reduce(state: AppState, action: Action): AppState {
       return edit(state, action.id, (s) => ({ ...s, fill: !s.fill }));
     case 'toggleMute':
       return edit(state, action.id, (s) => ({ ...s, muted: !s.muted }));
+    case 'toggleAds':
+      return edit(state, action.id, (s) => ({ ...s, blockAds: !s.blockAds }));
     case 'layout':
       return { ...state, layout: action.layout };
     case 'sound':
@@ -122,11 +133,17 @@ export function parseState(raw: unknown): AppState {
   const streams: Stream[] = [];
   for (const item of Array.isArray(data.streams) ? data.streams : []) {
     if (typeof item !== 'object' || item === null || streams.length >= MAX_STREAMS) continue;
-    const { id, url, fill, muted } = item as Record<string, unknown>;
+    const { id, url, fill, muted, blockAds } = item as Record<string, unknown>;
     if (typeof id !== 'string' || !id || seen.has(id)) continue;
     if (typeof url !== 'string' || !isWebUrl(url)) continue;
     seen.add(id);
-    streams.push({ id, url, fill: fill !== false, muted: muted === true });
+    streams.push({
+      id,
+      url,
+      fill: fill !== false,
+      muted: muted === true,
+      blockAds: blockAds !== false,
+    });
   }
   const mainId = streams.find((s) => s.id === data.mainId)?.id ?? streams[0]?.id ?? null;
   return {

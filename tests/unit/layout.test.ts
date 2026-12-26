@@ -52,6 +52,18 @@ describe('use of space', () => {
     expect(coverage(gridLayout(4, screen), screen)).toBeCloseTo(1);
   });
 
+  it('puts two equal streams side by side when neither way is larger', () => {
+    const [a, b] = gridLayout(2, screen) as [Rect, Rect];
+    expect(a.y).toBe(b.y);
+    expect(a.width).toBe(960);
+  });
+
+  it('stacks two equal streams when that makes them clearly larger', () => {
+    const [a, b] = gridLayout(2, WINDOWS[0] as Rect) as [Rect, Rect];
+    expect(a.x).toBe(b.x);
+    expect(a.width).toBeGreaterThan((WINDOWS[0] as Rect).width / 2);
+  });
+
   it('leaves nothing empty for one large and five small on a 16:9 screen', () => {
     expect(coverage(focusLayout(6, screen), screen)).toBeCloseTo(1);
   });

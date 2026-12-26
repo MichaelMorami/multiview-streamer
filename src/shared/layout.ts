@@ -9,6 +9,9 @@ const ASPECT = 16 / 9;
 /** In the focus layout, small tiles should stay at least this share of the window's width. */
 const MIN_SMALL_SHARE = 0.22;
 
+/** Tiles side by side are easier to watch than stacked, so they may be this much narrower. */
+const SIDE_BY_SIDE_SLACK = 0.02;
+
 /** Neighbours compute a shared edge by different sums, so drop float noise before rounding. */
 const pixel = (value: number) => Math.round(Number(value.toFixed(4)));
 
@@ -19,19 +22,15 @@ function place(x: number, y: number, width: number, height: number): Rect {
   return { x: left, y: top, width: pixel(x + width) - left, height: pixel(y + height) - top };
 }
 
-/** Equal tiles: the column count that gives the largest 16:9 tile wins. */
+/** Equal tiles: the column count that gives the largest 16:9 tile wins, and more columns a tie. */
 export function gridLayout(count: number, area: Rect): Rect[] {
   if (count <= 0 || area.width <= 0 || area.height <= 0) return [];
-  let cols = 1;
-  let tileWidth = 0;
-  for (let c = 1; c <= count; c++) {
-    const rows = Math.ceil(count / c);
-    const width = Math.min(area.width / c, (area.height / rows) * ASPECT);
-    if (width > tileWidth + 0.01) {
-      tileWidth = width;
-      cols = c;
-    }
-  }
+  const widths = Array.from({ length: count }, (_, i) =>
+    Math.min(area.width / (i + 1), (area.height / Math.ceil(count / (i + 1))) * ASPECT),
+  );
+  const enough = Math.max(...widths) * (1 - SIDE_BY_SIDE_SLACK);
+  const cols = widths.findLastIndex((width) => width >= enough) + 1;
+  const tileWidth = widths[cols - 1] as number;
   const tileHeight = tileWidth / ASPECT;
   const rows = Math.ceil(count / cols);
   const top = area.y + (area.height - rows * tileHeight) / 2;

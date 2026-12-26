@@ -1,7 +1,7 @@
 {
   "name": "multiview-streamer",
   "productName": "MultiView Streamer",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Watch several streams side by side in one window, from any host",
   "author": "MichaelMorami",
   "license": "MIT",
@@ -28,6 +28,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6",
+    "@ghostery/adblocker": "^2.20.3",
     "@playwright/test": "1.66",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
