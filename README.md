@@ -1,0 +1,54 @@
+# MultiView Streamer
+
+Watch several streams in one window, from any site that plays video in a web page.
+
+Paste a link and it joins the others. The app arranges them to use the space, enlarges the video
+and hides the page around it, blocks pop-ups, and reloads streams that crash or freeze. One stream
+is the main one, large and at full volume, while the rest stay small and quiet until you switch.
+
+## Install (Mac with Apple silicon)
+
+1. Download the `.dmg` from the [latest release](https://github.com/MichaelMorami/multiview-streamer/releases/latest)
+   and drag the app to Applications.
+2. Open it. macOS will refuse the first time, because the app is not notarized by Apple (that
+   needs a paid account).
+3. Go to System Settings → Privacy & Security, scroll down, and click **Open Anyway**.
+
+## Use
+
+| To do this                                                | Click            | Or press                        |
+| --------------------------------------------------------- | ---------------- | ------------------------------- |
+| Add a stream                                              | Add stream       | Cmd+N                           |
+| Make a stream the main one                                | its name         | Cmd+1 to Cmd+9                  |
+| Switch between one large and equal tiles                  | Layout           | Cmd+L                           |
+| Change what you hear                                      | Sound            | Cmd+Shift+S                     |
+| Mute one stream                                           | its speaker icon | Cmd+Shift+M (main)              |
+| Show the whole page, to log in or use the site's controls | its page icon    | Cmd+E (main)                    |
+| Reload one stream, or all                                 | its reload icon  | Cmd+R (main), Cmd+Shift+R (all) |
+| Hide or show the toolbar                                  | Hide             | Cmd+B                           |
+
+Streams, layout and sound are remembered between runs.
+
+If a page needs a click before it plays, show the whole page, start the video, and switch back.
+
+## Limits
+
+- Services with copy protection (DRM), such as most paid sports and film services, will probably
+  not play yet. See [issue tracker](https://github.com/MichaelMorami/multiview-streamer/issues).
+- The app plays pages you can already open. It does not find streams or get around paywalls,
+  logins or copy protection.
+
+## Develop
+
+Needs Node 22.12 or later.
+
+```sh
+npm install
+npm start          # build and run
+npm run check      # lint, types, unit tests
+npm run test:e2e   # drives the real app against local test pages
+npm run dist       # package for macOS
+```
+
+[Principles](docs/principles.md) · [Design](docs/design.md) · [Security](docs/security.md) ·
+[Contributing and releases](CONTRIBUTING.md) · [Work log](docs/worklog.md) · [Changelog](CHANGELOG.md)
