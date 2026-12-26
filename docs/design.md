@@ -66,7 +66,8 @@ the count. A player that shows its own error message and removes the video is no
 - `tests/unit`: the shared functions. Layout is checked for 1 to 16 streams in five window shapes.
 - `tests/e2e`: the built app, driven against local pages that imitate stream sites: a player in a
   cross-site frame, an overlay advert, pop-ups, hijacks, a failing server, a crash and a freeze.
-- Pull requests run both on Linux, where machines start in seconds. GitHub's free Mac machines can
-  take over ten minutes, so each merge uses just one, which runs the tests again, packages the app
-  and checks its signature and start-up. A new version publishes exactly that package. When GitHub
-  has no free Mac and drops the job, a scheduled workflow asks again every half hour.
+- CI runs both on Linux for every pull request, in under a minute.
+- `npm run test:mac` covers what only a Mac can show: the same tests there, the packaged app's
+  signature, and whether it starts. It runs on the maintainer's Mac, because GitHub's free Macs were
+  often unavailable for hours. `npm run release` always runs it first. CI does not use that Mac:
+  this repository is public, and a stranger's pull request must never run code on it.

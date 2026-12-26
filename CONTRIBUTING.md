@@ -16,6 +16,9 @@ features and may break things, and a patch only fixes them.
 1. In a pull request, set the version with `npm version <x.y.z> --no-git-tag-version` and move the
    notes in [CHANGELOG.md](CHANGELOG.md) under it. Every release has a **Broken or limited**
    section, even if it says "nothing known".
-2. Merge it. CI repeats all checks on a Mac, sees a version without a tag, then tags the commit
-   and publishes the app with those notes and the work log. If any check fails,
-   nothing is tagged or published.
+2. Merge it, then on a Mac with Apple silicon run `git checkout main && git pull && npm run release`.
+   It repeats all checks, packages the app, and only then tags the commit and publishes it with
+   those notes and the work log. It needs the [GitHub CLI](https://cli.github.com), signed in.
+
+Run `npm run test:mac` before merging anything that touches windows, menus, packaging or Electron's
+version. App windows open and close by themselves for about a minute.

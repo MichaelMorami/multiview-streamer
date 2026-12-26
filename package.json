@@ -22,7 +22,9 @@
     "test:e2e": "npm run build && playwright test",
     "check": "npm run lint && npm run typecheck && npm test",
     "dist": "npm run build && electron-builder --publish never",
-    "worklog": "node scripts/worklog.mjs report"
+    "worklog": "node scripts/worklog.mjs report",
+    "test:mac": "scripts/test-mac.sh",
+    "release": "scripts/release.sh"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6",
