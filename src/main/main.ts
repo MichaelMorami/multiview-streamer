@@ -129,11 +129,11 @@ function sync(): void {
     });
     tiles.set(stream.id, tile);
     win.contentView.addChildView(tile.view);
+    // Back on top of the new stream. Not at other times, because it interrupts a drag.
+    if (board) win.contentView.addChildView(board);
   }
   keepAwake(state.streams.length > 0);
   if (board && state.streams.length < 2) setArranging(false);
-  // Adding a view that is there already moves it to the top, above any new stream.
-  if (board) win.contentView.addChildView(board);
   arrange();
 }
 
