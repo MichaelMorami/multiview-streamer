@@ -31,6 +31,7 @@ import { Tile } from './tile';
 
 const TOOLBAR_HEIGHT = 40;
 const STALL_MS = Number(process.env.MV_STALL_MS) || 20_000;
+const STILL_MS = Number(process.env.MV_STILL_MS) || 60_000;
 /** A hidden toolbar shows itself while the pointer is this close to the top of the window. */
 const PEEK_EDGE = 6;
 const PEEK_CHECK_MS = 150;
@@ -55,7 +56,7 @@ const tiles = new Map<string, Tile>();
 
 function configFor(stream: Stream): TileConfig {
   const { muted, volume } = soundFor(state, stream);
-  return { fill: stream.fill, audible: !muted, volume, stallMs: STALL_MS };
+  return { fill: stream.fill, audible: !muted, volume, stallMs: STALL_MS, stillMs: STILL_MS };
 }
 
 function dispatch(action: Action): void {
@@ -238,7 +239,8 @@ function registerIpc(): void {
   // Stream pages can only ask for their own tile's settings and say how their video is doing.
   ipcMain.handle('tile:hello', (event) => tileOf(event.sender.id)?.getConfig() ?? null);
   ipcMain.on('tile:health', (event, health: unknown) => {
-    if (health === 'playing' || health === 'stalled') tileOf(event.sender.id)?.onHealth(health);
+    if (health === 'playing' || health === 'stalled' || health === 'still')
+      tileOf(event.sender.id)?.onHealth(health);
   });
 }
 

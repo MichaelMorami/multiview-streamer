@@ -2,6 +2,20 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), plus a section on what is broken.
 
+## [0.4.0-alpha.1] - 2026-12-27
+
+### Added
+
+- A stream reloads by itself when its player drops the video to show an error, and when the picture
+  stands still or stays dark for a minute while the video claims to play.
+
+### Broken or limited
+
+- A break card that does not move, such as at half-time, is reloaded too: after 1 minute, then after
+  5 more, then every 15.
+- An error message shown over a paused video is not noticed.
+- Everything listed under 0.3.0 still applies.
+
 ## [0.3.0] - 2026-12-27
 
 ### Added

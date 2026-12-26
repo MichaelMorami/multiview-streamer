@@ -72,7 +72,17 @@ some other way is therefore not turned down in "others quiet", only in "main onl
 A stream reloads when its page fails to load, the server answers with an error, its process
 crashes or hangs, or the video stops moving for 20 seconds without being paused. Waits grow from 1
 second to 1 minute over eight tries, then the tile offers "Try again". A minute of playing resets
-the count. A player that shows its own error message and removes the video is not detected yet.
+the count.
+
+While only the video shows, two more things cause a reload:
+
+- **The video is gone** for 20 seconds, or never started because of an error. Players do this to show
+  a message of their own.
+- **The picture stands still** for a minute although time passes, such as a black screen. The helper
+  compares tiny copies of the picture. It may be a "back soon" card, so the next reloads for this
+  wait 5 and then 15 minutes, until the picture has moved for a minute.
+
+Not noticed: a player that pauses its video behind a message, because the user may have paused it.
 
 ## Tests
 
