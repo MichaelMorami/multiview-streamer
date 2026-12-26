@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest';
+import { retryDelay } from '../../src/shared/retry';
+import {
+  type AppState,
+  EMPTY_STATE,
+  MAX_STREAMS,
+  parseState,
+  placeStreams,
+  QUIET_VOLUME,
+  reduce,
+  type Stream,
+  soundFor,
+} from '../../src/shared/state';
+
+const url = (id: string) => `https://${id}.example/`;
+const withStreams = (...ids: string[]) =>
+  ids.reduce((s, id) => reduce(s, { type: 'add', id, url: url(id) }), EMPTY_STATE);
+const order = (s: AppState) => s.streams.map((x) => x.id).join('');
+const get = (s: AppState, id: string) => s.streams.find((x) => x.id === id) as Stream;
+
+describe('streams', () => {
+  it('makes the first stream the main one', () => {
+    expect(withStreams('a', 'b').mainId).toBe('a');
+  });
+
+  it('refuses bad links and more than the maximum', () => {
+    expect(reduce(EMPTY_STATE, { type: 'add', id: 'x', url: 'file:///x' })).toBe(EMPTY_STATE);
+    const full = withStreams(...Array.from({ length: MAX_STREAMS + 3 }, (_, i) => `s${i}`));
+    expect(full.streams).toHaveLength(MAX_STREAMS);
+  });
+
+  it('picks a new main stream when the main one is removed', () => {
+    const s = reduce(withStreams('a', 'b', 'c'), { type: 'remove', id: 'a' });
+    expect(s.mainId).toBe('b');
+    expect(reduce(withStreams('a'), { type: 'remove', id: 'a' }).mainId).toBeNull();
+  });
+});
+
+describe('changing the main stream', () => {
+  const area = { x: 0, y: 0, width: 1920, height: 1080 };
+
+  it('swaps two tiles and leaves the others where they were', () => {
+    const before = withStreams('a', 'b', 'c', 'd');
+    const after = reduce(before, { type: 'promote', id: 'd' });
+    expect(order(after)).toBe('dbca');
+    const [x, y] = [placeStreams(before, area), placeStreams(after, area)];
+    expect(y.get('d')).toEqual(x.get('a'));
+    expect(y.get('a')).toEqual(x.get('d'));
+    expect(y.get('b')).toEqual(x.get('b'));
+    expect(y.get('c')).toEqual(x.get('c'));
+  });
+
+  it('moves nothing in the equal layout', () => {
+    const before = reduce(withStreams('a', 'b', 'c'), { type: 'layout', layout: 'grid' });
+    const after = reduce(before, { type: 'promote', id: 'c' });
+    expect(after.mainId).toBe('c');
+    expect(placeStreams(after, area)).toEqual(placeStreams(before, area));
+  });
+});
+
+describe('sound', () => {
+  const s = withStreams('a', 'b');
+  it('plays the main stream in full and the others quietly by default', () => {
+    expect(soundFor(s, get(s, 'a'))).toEqual({ muted: false, volume: 1 });
+    expect(soundFor(s, get(s, 'b'))).toEqual({ muted: false, volume: QUIET_VOLUME });
+  });
+  it('can play the main stream only, or everything', () => {
+    const main = reduce(s, { type: 'sound', sound: 'main' });
+    expect(soundFor(main, get(main, 'b')).muted).toBe(true);
+    const all = reduce(s, { type: 'sound', sound: 'all' });
+    expect(soundFor(all, get(all, 'b'))).toEqual({ muted: false, volume: 1 });
+  });
+  it('always respects a stream that was muted by hand', () => {
+    const muted = reduce(s, { type: 'toggleMute', id: 'a' });
+    expect(soundFor(muted, get(muted, 'a')).muted).toBe(true);
+  });
+});
+
+describe('saved state', () => {
+  it('survives a round trip', () => {
+    const s = reduce(withStreams('a', 'b'), { type: 'toggleFill', id: 'b' });
+    expect(parseState(JSON.parse(JSON.stringify(s)))).toEqual(s);
+  });
+  it.each([null, 'x', 7, [], {}, { streams: 'no' }])('falls back to empty for %j', (raw) => {
+    expect(parseState(raw)).toEqual(EMPTY_STATE);
+  });
+  it('drops unsafe and duplicate streams and unknown settings', () => {
+    const s = parseState({
+      streams: [
+        { id: 'a', url: 'file:///x' },
+        { id: 'b', url: url('b') },
+        { id: 'b', url: url('c') },
+        3,
+      ],
+      mainId: 'gone',
+      layout: 'spiral',
+      sound: 'loud',
+    });
+    expect(s.streams).toEqual([{ id: 'b', url: url('b'), fill: true, muted: false }]);
+    expect(s).toMatchObject({ mainId: 'b', layout: 'focus', sound: 'quiet' });
+  });
+});
+
+describe('retries', () => {
+  it('waits longer each time and then gives up', () => {
+    const waits: number[] = [];
+    for (let i = 0, d = retryDelay(i); d !== null; d = retryDelay(++i)) waits.push(d);
+    expect(waits).toEqual([...waits].sort((a, b) => a - b));
+    expect(waits.length).toBeLessThan(12);
+  });
+});

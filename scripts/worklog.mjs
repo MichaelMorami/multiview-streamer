@@ -6,7 +6,8 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 
-const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
+const git = (...args) =>
+  execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
 const [command, argument] = process.argv.slice(2);
 const marker = () => git('rev-parse', '--git-path', 'worklog-start');
 const now = () => Math.floor(Date.now() / 1000);

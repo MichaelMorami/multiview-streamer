@@ -1,0 +1,28 @@
+appId: io.github.michaelmorami.multiview-streamer
+productName: MultiView Streamer
+directories:
+  output: release
+files:
+  - dist/**
+  - package.json
+  - "!node_modules"
+artifactName: MultiView-Streamer-${version}-${arch}.${ext}
+publish: null
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+mac:
+  category: public.app-category.video
+  # Signed ad hoc: free, but macOS asks the user to approve the first launch.
+  identity: "-"
+  hardenedRuntime: true
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  target:
+    - target: dmg
+      arch: arm64
+    - target: zip
+      arch: arm64

@@ -1,0 +1,159 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { _electron, test as base, type ElectronApplication, type Page } from '@playwright/test';
+import type { Snapshot } from '../../src/shared/ipc';
+
+/** A moving picture without a video file: a canvas feeding a <video>. */
+const PLAYER = `<!doctype html><title>Player</title><body style="margin:0">
+<div style="transform:translateX(20px);overflow:hidden;width:400px;height:240px">
+  <video id="v" autoplay muted playsinline style="width:400px;height:225px"></video></div>
+<div id="player-ad" style="position:fixed;inset:0;z-index:99999;background:red">Ad</div>
+<canvas id="c" width="320" height="180" hidden></canvas>
+<script>
+  const ctx = c.getContext('2d'); let n = 0;
+  const draw = () => { ctx.fillStyle = 'hsl(' + (n++ * 7 % 360) + ' 80% 50%)'; ctx.fillRect(0, 0, 320, 180); };
+  draw(); window.timer = setInterval(draw, 40);
+  window.stream = c.captureStream(25); v.srcObject = stream;
+</script>`;
+
+/** A live stream that stops sending: two seconds of video in a buffer that is never ended. */
+const FREEZES = `<!doctype html><title>Freezes</title><body style="margin:0">
+<video id="v" muted style="width:400px;height:225px"></video><canvas id="c" width="320" height="180" hidden></canvas>
+<script>
+  const ctx = c.getContext('2d'); let n = 0;
+  const timer = setInterval(() => { ctx.fillStyle = 'hsl(' + (n++ * 7) + ' 80% 50%)'; ctx.fillRect(0, 0, 320, 180); }, 40);
+  const type = 'video/webm;codecs=vp8', chunks = [], recorder = new MediaRecorder(c.captureStream(25), { mimeType: type });
+  recorder.ondataavailable = (e) => chunks.push(e.data);
+  recorder.onstop = async () => {
+    clearInterval(timer);
+    const data = await new Blob(chunks).arrayBuffer(), source = new MediaSource();
+    source.onsourceopen = () => { source.addSourceBuffer(type).appendBuffer(data); v.play(); };
+    v.src = URL.createObjectURL(source);
+  };
+  recorder.start(); setTimeout(() => recorder.stop(), 3500);
+</script>`;
+
+const page = (body: string) => `<!doctype html><title>Match page</title>
+<body style="margin:0;background:#fff"><div style="height:900px">Header and ads</div>${body}
+<div style="height:2000px">Comments</div>`;
+
+export interface Site {
+  /** A page on 127.0.0.1 whose player is in a frame from localhost, which is another site. */
+  match: string;
+  other: string;
+  flaky: string;
+  freezes: string;
+  hits(path: string): number;
+}
+
+export interface App {
+  app: ElectronApplication;
+  ui: Page;
+  add(url: string): Promise<void>;
+  snapshot(): Promise<Snapshot>;
+  /** Runs code in the first frame, of any stream page, whose address contains `where`. */
+  inFrame<T>(where: string, code: string): Promise<T>;
+  restart(): Promise<void>;
+}
+
+async function serve(): Promise<{ server: Server; site: Site }> {
+  const counts = new Map<string, number>();
+  const server = createServer((req, res) => {
+    const path = new URL(req.url ?? '/', 'http://x').pathname;
+    const hit = (counts.get(path) ?? 0) + 1;
+    counts.set(path, hit);
+    const { port } = server.address() as AddressInfo;
+    const other = `http://localhost:${port}`;
+    const pages: Record<string, string> = {
+      '/match': page(
+        `<div style="filter:blur(0);width:500px"><iframe src="${other}/player" width="500" height="300"></iframe></div>`,
+      ),
+      '/player': PLAYER,
+      '/freezes': FREEZES,
+      '/elsewhere': page('Elsewhere'),
+      '/flaky': page('Recovered'),
+    };
+    const html = pages[path];
+    const status = !html ? 404 : path === '/flaky' && hit === 1 ? 503 : 200;
+    res.writeHead(status, { 'content-type': 'text/html' }).end(html ?? 'none');
+  });
+  await new Promise<void>((done) => server.listen(0, done));
+  const { port } = server.address() as AddressInfo;
+  const own = `http://127.0.0.1:${port}`;
+  return {
+    server,
+    site: {
+      match: `${own}/match`,
+      other: `http://localhost:${port}/elsewhere`,
+      flaky: `${own}/flaky`,
+      freezes: `${own}/freezes`,
+      hits: (path) => counts.get(path) ?? 0,
+    },
+  };
+}
+
+export const test = base.extend<{ site: Site; mv: App }>({
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright requires a destructured argument.
+  site: async ({}, use) => {
+    const { server, site } = await serve();
+    await use(site);
+    server.closeAllConnections();
+    server.close();
+  },
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright requires a destructured argument.
+  mv: async ({}, use) => {
+    const profile = mkdtempSync(join(tmpdir(), 'multiview-'));
+    const launch = async () => {
+      const root = process.getuid?.() === 0 ? ['--no-sandbox'] : [];
+      const app = await _electron.launch({
+        args: ['.', `--user-data-dir=${profile}`, ...root],
+        env: { ...(process.env as Record<string, string>), MV_STALL_MS: '3000' },
+      });
+      // Streams restored at start count as windows too, and one of them can be the first.
+      const isUi = (p: Page) => p.url().endsWith('/index.html');
+      const ui =
+        app.windows().find(isUi) ?? (await app.waitForEvent('window', { predicate: isUi }));
+      await ui.locator('#toolbar').waitFor();
+      await ui.evaluate(() => {
+        const w = window as unknown as { last: unknown };
+        window.multiview.onSnapshot((s) => {
+          w.last = s;
+        });
+      });
+      return { app, ui };
+    };
+    const mv: App = {
+      ...(await launch()),
+      async add(url) {
+        await mv.ui.locator('#add').click();
+        await mv.ui.locator('#add-input').fill(url);
+        await mv.ui.locator('#add-input').press('Enter');
+        await mv.ui.locator('#add').waitFor();
+      },
+      snapshot: () => mv.ui.evaluate(() => (window as unknown as { last: Snapshot }).last),
+      inFrame: (where, code) =>
+        mv.app.evaluate(
+          async ({ webContents }, args) => {
+            const frame = webContents
+              .getAllWebContents()
+              .flatMap((wc) => wc.mainFrame.framesInSubtree)
+              .find((f) => f.url.includes(args.where));
+            return frame ? frame.executeJavaScript(args.code, true) : null;
+          },
+          { where, code },
+        ) as Promise<never>,
+      async restart() {
+        await mv.app.close();
+        Object.assign(mv, await launch());
+      },
+    };
+    await use(mv);
+    await mv.app.close();
+    rmSync(profile, { recursive: true, force: true });
+  },
+});
+
+export { expect } from '@playwright/test';

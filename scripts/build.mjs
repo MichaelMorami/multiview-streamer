@@ -1,0 +1,26 @@
+import { cp, mkdir, rm } from 'node:fs/promises';
+import { build } from 'esbuild';
+
+await rm('dist', { recursive: true, force: true });
+await mkdir('dist', { recursive: true });
+
+const common = { bundle: true, target: 'es2024', external: ['electron'], logLevel: 'warning' };
+
+await Promise.all([
+  // Sandboxed preloads must each be one CommonJS file.
+  build({
+    ...common,
+    platform: 'node',
+    format: 'cjs',
+    outExtension: { '.js': '.cjs' },
+    entryPoints: {
+      main: 'src/main/main.ts',
+      'ui-preload': 'src/ui/preload.ts',
+      'tile-preload': 'src/tile/preload.ts',
+    },
+    outdir: 'dist',
+  }),
+  build({ ...common, platform: 'browser', entryPoints: ['src/ui/ui.ts'], outdir: 'dist' }),
+  cp('src/ui/index.html', 'dist/index.html'),
+  cp('src/ui/style.css', 'dist/style.css'),
+]);

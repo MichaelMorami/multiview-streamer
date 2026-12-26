@@ -66,4 +66,6 @@ the count. A player that shows its own error message and removes the video is no
 - `tests/unit`: the shared functions. Layout is checked for 1 to 16 streams in five window shapes.
 - `tests/e2e`: the built app, driven against local pages that imitate stream sites: a player in a
   cross-site frame, an overlay advert, pop-ups, hijacks, a failing server, a crash and a freeze.
-- CI runs both, then packages the Mac app and checks that it starts.
+- Pull requests run both on Linux, where machines start in seconds. GitHub's free Mac machines can
+  take over ten minutes, so the Mac tests, packaging, signature and start-up are checked after each
+  merge and again before a release is published.

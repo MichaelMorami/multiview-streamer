@@ -1,0 +1,143 @@
+import { expect, test } from './fixtures';
+
+const VIDEO_BOX = `(() => { const r = document.querySelector('video').getBoundingClientRect();
+  return [r.x, r.y, r.width - innerWidth, r.height - innerHeight].map(Math.round).join(); })()`;
+const FRAME_BOX = VIDEO_BOX.replace("'video'", "'iframe'");
+
+test('adds streams, tells bad links apart, and remembers everything', async ({ mv, site }) => {
+  await expect(mv.ui.getByText('Nothing playing yet')).toBeVisible();
+  await mv.ui.locator('#empty-add').click();
+  await mv.ui.locator('#add-input').fill('not a link');
+  await mv.ui.locator('#add-input').press('Enter');
+  await expect(mv.ui.getByRole('alert')).toHaveText('That is not a web link.');
+  await mv.ui.locator('#add-cancel').click();
+
+  await mv.add(site.match);
+  await mv.add(site.other);
+  await expect(mv.ui.locator('.chip')).toHaveCount(2);
+  await expect(mv.ui.getByText('Nothing playing yet')).toBeHidden();
+  await mv.ui.locator('#sound').click();
+
+  await mv.restart();
+  await expect(mv.ui.locator('.chip')).toHaveCount(2);
+  await expect(mv.ui.locator('#sound')).toHaveText('Sound: main only');
+});
+
+test('never covers the toolbar or another stream', async ({ mv, site }) => {
+  for (let i = 0; i < 5; i++) await mv.add(site.match);
+  const { tiles } = await mv.snapshot();
+  const rects = Object.values(tiles).map((t) => t.rect);
+  expect(rects).toHaveLength(5);
+  for (const r of rects) expect(r.y).toBeGreaterThanOrEqual(40);
+
+  await mv.ui.locator('#hide').click();
+  await expect(mv.ui.locator('#toolbar')).toBeHidden();
+  const grown = Object.values((await mv.snapshot()).tiles).map((t) => t.rect);
+  expect(Math.min(...grown.map((r) => r.y))).toBeLessThan(40);
+});
+
+test('enlarges a video in a frame from another site, and gives the page back', async ({
+  mv,
+  site,
+}) => {
+  await mv.add(site.match);
+  await expect.poll(() => mv.inFrame('/player', VIDEO_BOX)).toBe('0,0,0,0');
+  await expect.poll(() => mv.inFrame('/match', FRAME_BOX)).toBe('0,0,0,0');
+  const ad = `getComputedStyle(document.getElementById('player-ad')).visibility`;
+  expect(await mv.inFrame('/player', ad)).toBe('hidden');
+
+  await mv.ui.getByRole('button', { name: 'Show the whole page' }).click();
+  await expect.poll(() => mv.inFrame('/player', ad)).toBe('visible');
+  const width = `document.querySelector('iframe').getBoundingClientRect().width`;
+  await expect.poll(() => mv.inFrame('/match', width)).toBeLessThan(510);
+  expect(await mv.inFrame('/player', `document.querySelector('video').style.cssText`)).toBe(
+    'width: 400px; height: 225px;',
+  );
+});
+
+test('blocks pop-ups, hijacks and dialogs, and lets the user follow a link', async ({
+  mv,
+  site,
+}) => {
+  await mv.add(site.match);
+  await expect.poll(() => mv.inFrame('/match', '1')).toBe(1);
+  await mv.inFrame('/match', `window.open('${site.other}'); alert('x'); 1`);
+  await mv.inFrame('/match', `location.href = '${site.other}'; 1`);
+  const follow = mv.ui.getByRole('button', { name: /tried to go to localhost/ });
+  await expect(follow).toBeVisible();
+  expect(site.hits('/elsewhere')).toBe(0);
+  expect(await mv.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(
+    1,
+  );
+  expect(Object.values((await mv.snapshot()).tiles)[0]?.blockedPopups).toBe(1);
+
+  await follow.click();
+  await expect.poll(() => site.hits('/elsewhere')).toBe(1);
+  await expect(follow).toBeHidden();
+});
+
+test('gives stream pages no access to the app or the device', async ({ mv, site }) => {
+  await mv.add(site.match);
+  await expect.poll(() => mv.inFrame('/player', '1')).toBe(1);
+  for (const where of ['/match', '/player']) {
+    const found = await mv.inFrame(
+      where,
+      `[typeof require, typeof process, typeof window.multiview].join()`,
+    );
+    expect(found).toBe('undefined,undefined,undefined');
+  }
+  const camera = await mv.inFrame(
+    '/player',
+    `navigator.permissions.query({ name: 'notifications' }).then((p) => p.state)`,
+  );
+  expect(camera).not.toBe('granted');
+});
+
+test('plays the main stream in full and the others quietly', async ({ mv, site }) => {
+  await mv.add(site.match);
+  const volume = `document.querySelector('video').volume`;
+  const muted = `document.querySelector('video').muted`;
+  await expect.poll(() => mv.inFrame('/player', muted)).toBe(false);
+  expect(await mv.inFrame('/player', volume)).toBe(1);
+
+  await mv.add(site.other);
+  await mv.ui.locator('.chip .name').nth(1).click();
+  await expect.poll(() => mv.inFrame<number>('/player', volume)).toBeCloseTo(0.15);
+  await mv.ui.locator('.chip .name').nth(1).click();
+  await expect.poll(() => mv.inFrame('/player', volume)).toBe(1);
+
+  await mv.ui.getByRole('button', { name: 'Mute', exact: true }).first().click();
+  const silent = () =>
+    mv.app.evaluate(({ webContents }) =>
+      webContents
+        .getAllWebContents()
+        .find((w) => w.getURL().includes('/match'))
+        ?.isAudioMuted(),
+    );
+  await expect.poll(silent).toBe(true);
+});
+
+test('reloads a page that the server failed to deliver', async ({ mv, site }) => {
+  await mv.add(site.flaky);
+  await expect.poll(() => site.hits('/flaky')).toBe(2);
+  const status = async () => Object.values((await mv.snapshot()).tiles).map((t) => t.status);
+  await expect.poll(status).toEqual(['ready']);
+});
+
+test('brings back a page that crashes', async ({ mv, site }) => {
+  await mv.add(site.match);
+  await expect.poll(() => mv.inFrame('/player', VIDEO_BOX)).toBe('0,0,0,0');
+  await mv.app.evaluate(({ webContents }) =>
+    webContents
+      .getAllWebContents()
+      .find((w) => w.getURL().includes('/match'))
+      ?.forcefullyCrashRenderer(),
+  );
+  await expect.poll(() => site.hits('/match')).toBe(2);
+  await expect.poll(() => mv.inFrame('/player', VIDEO_BOX)).toBe('0,0,0,0');
+});
+
+test('reloads a stream that freezes', async ({ mv, site }) => {
+  await mv.add(site.freezes);
+  await expect.poll(() => site.hits('/freezes'), { timeout: 25_000 }).toBeGreaterThan(1);
+});
