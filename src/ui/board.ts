@@ -63,6 +63,12 @@ function createGrip(id: string, edges: Edge[]): HTMLElement {
     const moves = edges.map((edge) => ({ edge, to: sideways(edge) ? to.x : to.y }));
     void api.send({ type: 'resize', id, edges: moves });
   };
+  // The last movement must count even if no further picture is drawn.
+  grip.addEventListener('pointerup', (event) => {
+    if (!grip.hasPointerCapture(event.pointerId)) return;
+    next = { x: event.clientX / innerWidth, y: event.clientY / innerHeight };
+    move();
+  });
   return grip;
 }
 
