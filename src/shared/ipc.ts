@@ -18,6 +18,10 @@ export interface Snapshot {
   toolbarVisible: boolean;
   /** The toolbar is hidden, and shows only while the pointer is at the top of the window. */
   toolbarPeeking: boolean;
+  /** The streams are covered by a layer on which they can be dragged. */
+  arranging: boolean;
+  /** The part of the window that belongs to the streams. */
+  stage: Rect;
   fullScreen: boolean;
   platform: string;
 }
@@ -35,6 +39,8 @@ export type Command =
         | 'followBlocked';
       id: string;
     }
+  | { type: 'swap'; id: string; with: string }
+  | { type: 'arranging'; on: boolean }
   | { type: 'layout'; layout: Layout }
   | { type: 'sound'; sound: SoundMode }
   | { type: 'toolbar'; visible: boolean };

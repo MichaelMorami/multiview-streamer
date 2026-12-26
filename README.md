@@ -22,6 +22,7 @@ is the main one, large and at full volume, while the rest stay small and quiet u
 | Add a stream                                               | Add stream       | Cmd+N                           |
 | Make a stream the main one                                 | its name         | Cmd+1 to Cmd+9                  |
 | Switch between one large and equal tiles                   | Layout           | Cmd+L                           |
+| Drag streams to other places                               | Arrange          | Cmd+D                           |
 | Change what you hear                                       | Sound            | Cmd+Shift+S                     |
 | Mute one stream                                            | its speaker icon | Cmd+Shift+M (main)              |
 | Show the whole page, to log in or use the site's controls  | its page icon    | Cmd+E (main)                    |

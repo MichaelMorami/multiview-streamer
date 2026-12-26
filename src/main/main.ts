@@ -10,8 +10,12 @@ import {
   type Session,
   screen,
   session,
+  type WebContents,
+  WebContentsView,
+  type WebPreferences,
 } from 'electron';
 import type { Command, Snapshot, TileConfig } from '../shared/ipc';
+import type { Rect } from '../shared/layout';
 import {
   type Action,
   type AppState,
@@ -53,6 +57,23 @@ let toolbarPeeking = false;
 let peekTimer: NodeJS.Timeout | undefined;
 let sleepBlocker: number | undefined;
 const tiles = new Map<string, Tile>();
+/** Lies over the streams while the user drags them around. They would keep the pointer otherwise. */
+let board: WebContentsView | undefined;
+
+const uiPreferences = (): WebPreferences => ({
+  preload: join(__dirname, 'ui-preload.cjs'),
+  sandbox: true,
+  contextIsolation: true,
+  nodeIntegration: false,
+  // The checker would download dictionaries, and the app only ever takes links.
+  spellcheck: false,
+});
+
+/** The app's own pages stay where they are. */
+function guardUi(contents: WebContents): void {
+  contents.on('will-navigate', (event) => event.preventDefault());
+  contents.setWindowOpenHandler(() => ({ action: 'deny' }));
+}
 
 function configFor(stream: Stream): TileConfig {
   const { muted, volume } = soundFor(state, stream);
@@ -91,14 +112,40 @@ function sync(): void {
     win.contentView.addChildView(tile.view);
   }
   keepAwake(state.streams.length > 0);
+  if (board && state.streams.length < 2) setArranging(false);
+  // Adding a view that is there already moves it to the top, above any new stream.
+  if (board) win.contentView.addChildView(board);
+  arrange();
+}
+
+/** The part of the window that belongs to the streams. */
+function stage(): Rect {
+  const [width = 0, height = 0] = win?.getContentSize() ?? [];
+  const top = toolbarVisible || toolbarPeeking ? TOOLBAR_HEIGHT : 0;
+  return { x: 0, y: top, width, height: Math.max(0, height - top) };
+}
+
+function setArranging(on: boolean): void {
+  if (!win || on === !!board || (on && state.streams.length < 2)) return;
+  if (board) {
+    win.contentView.removeChildView(board);
+    board.webContents.close();
+    board = undefined;
+  } else {
+    board = new WebContentsView({ webPreferences: uiPreferences() });
+    board.setBackgroundColor('#00000000');
+    guardUi(board.webContents);
+    win.contentView.addChildView(board);
+    void board.webContents.loadFile(join(__dirname, 'board.html'));
+    board.webContents.focus();
+  }
   arrange();
 }
 
 function arrange(): void {
   if (!win) return;
-  const [width = 0, height = 0] = win.getContentSize();
-  const top = toolbarVisible || toolbarPeeking ? TOOLBAR_HEIGHT : 0;
-  const area = { x: 0, y: top, width, height: Math.max(0, height - top) };
+  const area = stage();
+  board?.setBounds(area);
   for (const [id, rect] of placeStreams(state, area)) tiles.get(id)?.setRect(rect);
   publish();
 }
@@ -121,10 +168,13 @@ function publish(): void {
     ),
     toolbarVisible,
     toolbarPeeking,
+    arranging: !!board,
+    stage: stage(),
     fullScreen: win.isFullScreen(),
     platform: process.platform,
   };
   win.webContents.send('ui:snapshot', snapshot);
+  board?.webContents.send('ui:snapshot', snapshot);
 }
 
 function keepAwake(on: boolean): void {
@@ -197,6 +247,12 @@ function run(command: Command): boolean {
     case 'toggleMute':
       toggleMute(command.id);
       return true;
+    case 'swap':
+      dispatch({ type: 'swap', id: command.id, with: command.with });
+      return true;
+    case 'arranging':
+      setArranging(command.on === true);
+      return true;
     case 'toggleAds':
       toggleAds(command.id);
       return true;
@@ -230,7 +286,9 @@ function tileOf(contentsId: number): Tile | undefined {
 
 function registerIpc(): void {
   const fromUi = (event: IpcMainInvokeEvent) =>
-    event.sender === win?.webContents && event.senderFrame === win.webContents.mainFrame;
+    [win?.webContents, board?.webContents].some(
+      (ui) => ui && event.sender === ui && event.senderFrame === ui.mainFrame,
+    );
 
   ipcMain.handle('ui:command', (event, command: Command) => fromUi(event) && run(command));
   ipcMain.handle('ui:ready', (event) => {
@@ -300,22 +358,16 @@ function createWindow(): void {
     backgroundColor: '#0b0d10',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     trafficLightPosition: { x: 14, y: 13 },
-    webPreferences: {
-      preload: join(__dirname, 'ui-preload.cjs'),
-      sandbox: true,
-      contextIsolation: true,
-      nodeIntegration: false,
-      // The checker would download dictionaries, and the app only ever takes links.
-      spellcheck: false,
-    },
+    webPreferences: uiPreferences(),
   });
-  win.webContents.on('will-navigate', (event) => event.preventDefault());
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  guardUi(win.webContents);
   win.on('resize', arrange);
   win.on('enter-full-screen', arrange);
   win.on('leave-full-screen', arrange);
   win.on('closed', () => {
     win = undefined;
+    board?.webContents.close();
+    board = undefined;
     for (const tile of tiles.values()) tile.close();
     tiles.clear();
     clearInterval(peekTimer);
@@ -349,6 +401,7 @@ function installMenu(): void {
       toggleMuteMain: withMain((s) => toggleMute(s.id)),
       toggleAdsMain: withMain((s) => toggleAds(s.id)),
       toggleLayout: () => dispatch({ type: 'layout', layout: next(LAYOUTS, state.layout) }),
+      toggleArranging: () => setArranging(!board),
       cycleSound: () => dispatch({ type: 'sound', sound: next(SOUND_MODES, state.sound) }),
       toggleToolbar: () => setToolbar(!toolbarVisible),
     }),

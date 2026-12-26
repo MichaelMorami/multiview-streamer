@@ -36,6 +36,41 @@ describe('streams', () => {
   });
 });
 
+describe('swapping two streams', () => {
+  const swap = (s: AppState, id: string, other: string) =>
+    reduce(s, { type: 'swap', id, with: other });
+
+  it('trades two small ones and keeps the main one', () => {
+    const s = swap(withStreams('a', 'b', 'c', 'd'), 'b', 'd');
+    expect(order(s)).toBe('adcb');
+    expect(s.mainId).toBe('a');
+  });
+
+  it('makes a stream the main one when it moves to the large place, from either side', () => {
+    for (const [from, to] of [
+      ['a', 'c'],
+      ['c', 'a'],
+    ] as const) {
+      const s = swap(withStreams('a', 'b', 'c'), from, to);
+      expect(order(s)).toBe('cba');
+      expect(s.mainId).toBe('c');
+    }
+  });
+
+  it('leaves the main stream as it is in the equal layout, where all places are alike', () => {
+    const grid = reduce(withStreams('a', 'b', 'c'), { type: 'layout', layout: 'grid' });
+    const s = swap(grid, 'a', 'c');
+    expect(order(s)).toBe('cba');
+    expect(s.mainId).toBe('a');
+  });
+
+  it('ignores a stream that is gone, and one dropped on itself', () => {
+    const s = withStreams('a', 'b');
+    expect(swap(s, 'a', 'x')).toBe(s);
+    expect(swap(s, 'b', 'b')).toBe(s);
+  });
+});
+
 describe('changing the main stream', () => {
   const area = { x: 0, y: 0, width: 1920, height: 1080 };
 

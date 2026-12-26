@@ -226,3 +226,31 @@ test('leaves a playing stream, and a page shown whole, alone', async ({ mv, site
   expect(site.hits('/match')).toBe(1);
   expect(site.hits('/errors')).toBe(1);
 });
+
+test('swaps two streams that are dragged onto each other', async ({ mv, site }) => {
+  await expect(mv.ui.getByRole('button', { name: 'Arrange' })).toBeHidden();
+  for (const url of [site.match, site.other, site.other]) await mv.add(url);
+  const before = await mv.snapshot();
+  const [main, second, third] = before.state.streams.map((s) => s.id) as [string, string, string];
+  const board = await mv.arrange();
+  const drag = async (from: string, to: string) => {
+    const [a, b] = [board.locator(`[data-id="${from}"]`), board.locator(`[data-id="${to}"]`)];
+    await a.dragTo(b, { force: true });
+  };
+  const places = async () => {
+    const { tiles } = await mv.snapshot();
+    return [main, second, third].map((id) => tiles[id]?.rect);
+  };
+  const [large, upper, lower] = await places();
+
+  await drag(second, third);
+  await expect.poll(places).toEqual([large, lower, upper]);
+  await drag(third, main);
+  await expect.poll(places).toEqual([upper, lower, large]);
+  expect((await mv.snapshot()).state.mainId).toBe(third);
+
+  // The page closes while the key is still being pressed.
+  await board.keyboard.press('Escape').catch(() => {});
+  await expect(mv.ui.getByRole('button', { name: 'Arrange' })).toBeVisible();
+  expect((await mv.snapshot()).arranging).toBe(false);
+});
