@@ -2,6 +2,19 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), plus a section on what is broken.
 
+## [0.2.0] - 2026-12-27
+
+### Added
+
+- A download for Macs with an Intel processor (`x64`), next to the one for Apple silicon (`arm64`).
+
+### Broken or limited
+
+- The Intel app has not been tried on a real Intel Mac yet. Several streams at once may be too much
+  for an older one.
+- Needs macOS 13 or later. That was already so in 0.1.0, but was not written down.
+- Everything listed under 0.1.0 still applies, except that Intel Macs are now supported.
+
 ## [0.1.0] - 2026-12-26
 
 First version: watch several streams in one Mac window.
