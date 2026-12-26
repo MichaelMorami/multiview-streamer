@@ -78,7 +78,10 @@ async function serve(): Promise<{ server: Server; site: Site }> {
     };
     const html = pages[path];
     const status = !html ? 404 : path === '/flaky' && hit === 1 ? 503 : 200;
-    res.writeHead(status, { 'content-type': 'text/html' }).end(html ?? 'none');
+    res.writeHead(status, { 'content-type': 'text/html' });
+    // Deliver the page in two parts, because on a slow network a frame exists before its content.
+    res.write('<!doctype html><title>Loading</title>'.padEnd(2048));
+    setTimeout(() => res.end(html ?? 'none'), 300);
   });
   await new Promise<void>((done) => server.listen(0, done));
   const { port } = server.address() as AddressInfo;
@@ -141,7 +144,10 @@ export const test = base.extend<{ site: Site; mv: App }>({
               .getAllWebContents()
               .flatMap((wc) => wc.mainFrame.framesInSubtree)
               .find((f) => f.url.includes(args.where));
-            return frame ? frame.executeJavaScript(args.code, true) : null;
+            // Until the page has been read in, there is nothing to ask it. Callers poll.
+            if (!frame) return null;
+            const phase = await frame.executeJavaScript('document.readyState');
+            return phase === 'loading' ? null : frame.executeJavaScript(args.code, true);
           },
           { where, code },
         ) as Promise<never>,

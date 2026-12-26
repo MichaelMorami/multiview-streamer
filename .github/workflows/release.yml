@@ -1,9 +1,9 @@
 name: Release
-# Publishes a version once, when a change to package.json that raises it reaches main.
+# Publishes the version in package.json once. Every merge looks, so that a fix for a failed release
+# sets it off again.
 on:
   push:
     branches: [main]
-    paths: [package.json, .github/workflows/release.yml]
 permissions:
   contents: read
 concurrency:
