@@ -15,7 +15,7 @@ const SIDE_BY_SIDE_SLACK = 0.02;
 /** Neighbours compute a shared edge by different sums, so drop float noise before rounding. */
 const pixel = (value: number) => Math.round(Number(value.toFixed(4)));
 
-function place(x: number, y: number, width: number, height: number): Rect {
+export function place(x: number, y: number, width: number, height: number): Rect {
   // Round the edges, not the size, so that neighbouring tiles never overlap or leave a seam.
   const left = pixel(x);
   const top = pixel(y);

@@ -1,5 +1,6 @@
 // The layer that covers the streams while the user arranges them.
 import type { Snapshot } from '../shared/ipc';
+import type { Edge } from '../shared/resize';
 import { hostOf } from '../shared/url';
 
 const api = window.multiview;
@@ -28,11 +29,54 @@ function letGo(): void {
   if (latest) render(latest);
 }
 
+/** Edges and corners. A corner moves two edges at once. */
+const GRIPS: Edge[][] = [
+  ['left'],
+  ['right'],
+  ['top'],
+  ['bottom'],
+  ['left', 'top'],
+  ['right', 'top'],
+  ['left', 'bottom'],
+  ['right', 'bottom'],
+];
+
+function createGrip(id: string, edges: Edge[]): HTMLElement {
+  const grip = document.createElement('div');
+  grip.className = `grip ${edges.join(' ')}`;
+  let next: { x: number; y: number } | undefined;
+  grip.addEventListener('pointerdown', (event) => {
+    event.stopPropagation();
+    if (event.button === 0) grip.setPointerCapture(event.pointerId);
+  });
+  grip.addEventListener('pointermove', (event) => {
+    if (!grip.hasPointerCapture(event.pointerId)) return;
+    // Resizing every stream is work, so do it once for each picture on the screen.
+    if (!next) requestAnimationFrame(move);
+    next = { x: event.clientX / innerWidth, y: event.clientY / innerHeight };
+  });
+  const move = () => {
+    const to = next;
+    next = undefined;
+    if (!to) return;
+    const sideways = (edge: Edge) => edge === 'left' || edge === 'right';
+    const moves = edges.map((edge) => ({ edge, to: sideways(edge) ? to.x : to.y }));
+    void api.send({ type: 'resize', id, edges: moves });
+  };
+  // The last movement must count even if no further picture is drawn.
+  grip.addEventListener('pointerup', (event) => {
+    if (!grip.hasPointerCapture(event.pointerId)) return;
+    next = { x: event.clientX / innerWidth, y: event.clientY / innerHeight };
+    move();
+  });
+  return grip;
+}
+
 function createBox(id: string): HTMLElement {
   const box = document.createElement('div');
   box.className = 'tile';
   box.dataset.id = id;
-  box.append(document.createElement('span'));
+  box.append(document.createElement('span'), ...GRIPS.map((edges) => createGrip(id, edges)));
   box.addEventListener('pointerdown', (event) => {
     if (event.button !== 0) return;
     held = { id, x: event.clientX, y: event.clientY };

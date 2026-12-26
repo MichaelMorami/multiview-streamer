@@ -2,6 +2,20 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), plus a section on what is broken.
 
+## [0.4.0-alpha.3] - 2026-12-27
+
+### Added
+
+- Under **Arrange**, drag the edge or corner of a stream to resize it. The streams beside it give or
+  take the room, and an edge next to empty space can grow into it. **Reset sizes** goes back to the
+  automatic arrangement.
+- Your sizes are remembered for each layout and number of streams.
+
+### Broken or limited
+
+- A video is never stretched, so a tile that is not 16:9 has black bars.
+- Everything listed under 0.4.0-alpha.2 still applies.
+
 ## [0.4.0-alpha.2] - 2026-12-27
 
 ### Added

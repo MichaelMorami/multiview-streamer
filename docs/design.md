@@ -17,7 +17,7 @@ main process (src/main)         owns the state, the window and the streams
  └─ store.ts   streams.json in the app's data folder
 interface (src/ui)              draws the toolbar, placeholders and drag layer; sends commands, holds no state
 page helper (src/tile)          runs in every frame of a stream page, isolated from its scripts
-shared (src/shared)             plain functions: layout, state changes, links, retry times
+shared (src/shared)             plain functions: layout, resizing, state changes, links, retry times
 ```
 
 Everything that can be a plain function is one, in `src/shared`, where it is unit tested. This is
@@ -34,6 +34,11 @@ updates or removes tiles to match and saves the state.
 - **Equal:** the column count that gives the largest 16:9 tile, and more columns when it is a tie.
 
 Choosing a new main stream swaps two tiles. In the equal layout nothing moves, only the sound.
+
+Sizes set by hand replace the automatic layout for that layout and number of streams. They belong to
+places, not to streams, and are stored as shares of the stage, so they follow the window's size.
+Dragging an edge (`resize.ts`) moves everything that touches it on either side, so tiles can never
+overlap.
 
 Stream pages keep the pointer to themselves, so dragging needs a layer above them. **Arrange** puts
 a see-through page of the app's own (`board.ts`) there, and removes it afterwards.

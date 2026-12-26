@@ -16,11 +16,13 @@ import {
 } from 'electron';
 import type { Command, Snapshot, TileConfig } from '../shared/ipc';
 import type { Rect } from '../shared/layout';
+import { dragEdge, type Edge, toShares } from '../shared/resize';
 import {
   type Action,
   type AppState,
   LAYOUTS,
   MAX_STREAMS,
+  ownSizes,
   placeStreams,
   reduce,
   SOUND_MODES,
@@ -55,6 +57,7 @@ let state: AppState;
 let toolbarVisible = true;
 let toolbarPeeking = false;
 let peekTimer: NodeJS.Timeout | undefined;
+let saveTimer: NodeJS.Timeout | undefined;
 let sleepBlocker: number | undefined;
 const tiles = new Map<string, Tile>();
 /** Lies over the streams while the user drags them around. They would keep the pointer otherwise. */
@@ -84,8 +87,24 @@ function dispatch(action: Action): void {
   const previous = state;
   state = reduce(state, action);
   if (state === previous) return;
-  saveState(stateFile, state);
+  // Dragging an edge changes the state many times a second, so that is saved when it pauses.
+  clearTimeout(saveTimer);
+  if (action.type === 'resize') saveTimer = setTimeout(save, 500);
+  else save();
   sync();
+}
+
+function save(): void {
+  clearTimeout(saveTimer);
+  saveState(stateFile, state);
+}
+
+function resize(id: string, edges: { edge: Edge; to: number }[]): void {
+  const places = placeStreams(state, stage());
+  const index = [...places.keys()].indexOf(id);
+  let sizes = ownSizes(state) ?? toShares([...places.values()], stage());
+  for (const { edge, to } of edges) sizes = dragEdge(sizes, index, edge, to);
+  dispatch({ type: 'resize', sizes });
 }
 
 /** Makes the tiles on screen match the state. */
@@ -110,11 +129,11 @@ function sync(): void {
     });
     tiles.set(stream.id, tile);
     win.contentView.addChildView(tile.view);
+    // Back on top of the new stream. Not at other times, because it interrupts a drag.
+    if (board) win.contentView.addChildView(board);
   }
   keepAwake(state.streams.length > 0);
   if (board && state.streams.length < 2) setArranging(false);
-  // Adding a view that is there already moves it to the top, above any new stream.
-  if (board) win.contentView.addChildView(board);
   arrange();
 }
 
@@ -250,6 +269,12 @@ function run(command: Command): boolean {
     case 'swap':
       dispatch({ type: 'swap', id: command.id, with: command.with });
       return true;
+    case 'resize':
+      resize(command.id, command.edges);
+      return true;
+    case 'resetSizes':
+      dispatch({ type: 'resetSizes' });
+      return true;
     case 'arranging':
       setArranging(command.on === true);
       return true;
@@ -366,6 +391,7 @@ function createWindow(): void {
   win.on('leave-full-screen', arrange);
   win.on('closed', () => {
     win = undefined;
+    save();
     board?.webContents.close();
     board = undefined;
     for (const tile of tiles.values()) tile.close();

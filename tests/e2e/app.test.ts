@@ -227,6 +227,9 @@ test('leaves a playing stream, and a page shown whole, alone', async ({ mv, site
   expect(site.hits('/errors')).toBe(1);
 });
 
+/** The real pointer of the test machine rests on the window, and now and then it breaks up a drag. */
+const untilDone = (attempt: () => Promise<void>) => expect(attempt).toPass({ timeout: 20_000 });
+
 test('swaps two streams that are dragged onto each other', async ({ mv, site }) => {
   await expect(mv.ui.getByRole('button', { name: 'Arrange' })).toBeHidden();
   for (const url of [site.match, site.other, site.other]) await mv.add(url);
@@ -243,14 +246,47 @@ test('swaps two streams that are dragged onto each other', async ({ mv, site }) 
   };
   const [large, upper, lower] = await places();
 
-  await drag(second, third);
-  await expect.poll(places).toEqual([large, lower, upper]);
-  await drag(third, main);
-  await expect.poll(places).toEqual([upper, lower, large]);
+  await untilDone(async () => {
+    await drag(second, third);
+    await expect.poll(places, { timeout: 3_000 }).toEqual([large, lower, upper]);
+  });
+  await untilDone(async () => {
+    await drag(third, main);
+    await expect.poll(places, { timeout: 3_000 }).toEqual([upper, lower, large]);
+  });
   expect((await mv.snapshot()).state.mainId).toBe(third);
 
   // The page closes while the key is still being pressed.
   await board.keyboard.press('Escape').catch(() => {});
   await expect(mv.ui.getByRole('button', { name: 'Arrange' })).toBeVisible();
   expect((await mv.snapshot()).arranging).toBe(false);
+});
+
+test('resizes streams by dragging their edges, remembers it and resets it', async ({
+  mv,
+  site,
+}) => {
+  for (const url of [site.match, site.other, site.other]) await mv.add(url);
+  const main = (await mv.snapshot()).state.mainId as string;
+  const width = async () => (await mv.snapshot()).tiles[main]?.rect.width ?? 0;
+  const before = await width();
+  const board = await mv.arrange();
+  const grip = board.locator(`[data-id="${main}"] .grip.right:not(.top, .bottom)`);
+  const from = await grip.boundingBox();
+  if (!from) throw new Error('No grip');
+  await untilDone(async () => {
+    const now = await grip.boundingBox();
+    await board.mouse.move((now?.x ?? 0) + 6, from.y + 300);
+    await board.mouse.down();
+    await board.mouse.move(from.x - 194, from.y + 300, { steps: 6 });
+    await board.mouse.up();
+    await expect.poll(width, { timeout: 3_000 }).toBeLessThan(before - 180);
+  });
+  const after = await width();
+
+  await mv.restart();
+  await expect.poll(width).toBe(after);
+  await mv.arrange();
+  await mv.ui.getByRole('button', { name: 'Reset sizes' }).click();
+  await expect.poll(width).toBe(before);
 });
