@@ -172,7 +172,14 @@ export class Tile {
   /** Keeps the page inside its tile. */
   private guard(): void {
     const wc = this.contents;
-    wc.setWindowOpenHandler(() => {
+    wc.setWindowOpenHandler(({ url }) => {
+      if (this.isBrowsing(url)) {
+        // Not from within the handler, which has to answer before the page can go away.
+        setImmediate(() => {
+          if (!this.closed) wc.loadURL(url).catch(() => {});
+        });
+        return { action: 'deny' };
+      }
       this.blockedPopups++;
       this.events.changed();
       return { action: 'deny' };
@@ -189,6 +196,18 @@ export class Tile {
     });
     // Pages may not hold the tile open with "are you sure you want to leave?".
     wc.on('will-prevent-unload', (event) => event.preventDefault());
+  }
+
+  /**
+   * Whether a request for a new window looks like following a link: to another page of the same site,
+   * before any video plays. Sites often open their matches that way.
+   */
+  private isBrowsing(url: string): boolean {
+    const current = this.contents.getURL();
+    const page = (link: string) => link.replace(/#.*/, '');
+    return (
+      !this.playingSince && isWebUrl(url) && isSameSite(url, current) && page(url) !== page(current)
+    );
   }
 
   private watch(): void {

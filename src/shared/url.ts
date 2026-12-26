@@ -40,3 +40,8 @@ export function hostOf(url: string): string {
     return url;
   }
 }
+
+/** The front page of the site that a link belongs to. */
+export function siteOf(url: string): string | null {
+  return isWebUrl(url) ? `${new URL(url).origin}/` : null;
+}

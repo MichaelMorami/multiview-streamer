@@ -1,6 +1,6 @@
 import type { Command, Snapshot, TileInfo, UiApi } from '../shared/ipc';
 import { MAX_STREAMS, ownSizes, type SoundMode, type Stream } from '../shared/state';
-import { hostOf } from '../shared/url';
+import { hostOf, siteOf } from '../shared/url';
 
 declare global {
   interface Window {
@@ -35,6 +35,7 @@ const ICONS = {
   video: 'M2 4h12v8H2zM7 6.3v3.4L10 8z',
   page: 'M2 3h12v10H2zM2 6h12M4.5 8.5h7M4.5 10.5h4',
   reload: 'M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.8h-2.8',
+  star: 'M8 2l1.8 3.9 4.2.5-3.1 2.9.8 4.2L8 11.4l-3.7 2.1.8-4.2L2 6.4l4.2-.5z',
   close: 'M4 4l8 8M12 4l-8 8',
   adverts: 'M8 2l5 2v4c0 3-2 5-5 6-3-1-5-3-5-6V4zM3 13L13 3',
   leave: 'M6 3H3v10h10v-3M9 3h4v4M13 3L7.5 8.5',
@@ -69,7 +70,29 @@ function button(label: string, content: Node | string, command: Command, classNa
   return element;
 }
 
-function chip(stream: Stream, info: TileInfo | undefined, index: number, isMain: boolean) {
+function favourite(site: string): HTMLElement {
+  const element = document.createElement('div');
+  element.className = 'favourite';
+  const host = hostOf(site);
+  const open = document.createElement('button');
+  open.type = 'button';
+  open.title = `Open ${host} as a new stream`;
+  open.textContent = host;
+  open.addEventListener('click', () => void add(site));
+  element.append(
+    open,
+    button(`Remove ${host} from favourites`, icon('close'), { type: 'toggleFavourite', url: site }),
+  );
+  return element;
+}
+
+function chip(
+  stream: Stream,
+  info: TileInfo | undefined,
+  index: number,
+  isMain: boolean,
+  isFavourite: boolean,
+) {
   const { id } = stream;
   const element = document.createElement('div');
   element.className = isMain ? 'chip main' : 'chip';
@@ -87,7 +110,14 @@ function chip(stream: Stream, info: TileInfo | undefined, index: number, isMain:
     const label = 'Adverts are allowed here. Click to block them.';
     element.append(button(label, icon('adverts'), { type: 'toggleAds', id }, 'off'));
   }
+  const host = hostOf(stream.url);
   element.append(
+    button(
+      isFavourite ? `Remove ${host} from favourites` : `Add ${host} to favourites`,
+      icon('star'),
+      { type: 'toggleFavourite', url: stream.url },
+      isFavourite ? 'star on' : 'star',
+    ),
     button(
       stream.muted ? 'Unmute' : 'Mute',
       icon(stream.muted ? 'muted' : 'sound'),
@@ -129,6 +159,7 @@ function placeholder(stream: Stream, info: TileInfo) {
 
 let latest: Snapshot | undefined;
 let lastChips = '';
+let lastFavourites = '';
 
 function render(snapshot: Snapshot): void {
   latest = snapshot;
@@ -152,7 +183,15 @@ function render(snapshot: Snapshot): void {
   soundButton.textContent = SOUND_LABELS[state.sound];
 
   // Snapshots come often while resizing; rebuilding unchanged chips would lose hover and focus.
+  const favouriteKey = JSON.stringify(state.favourites);
+  if (favouriteKey !== lastFavourites) {
+    lastFavourites = favouriteKey;
+    for (const list of document.querySelectorAll('.favourites')) {
+      list.replaceChildren(...state.favourites.map(favourite));
+    }
+  }
   const chipKey = JSON.stringify([
+    state.favourites,
     state.streams,
     state.mainId,
     state.streams.map(({ id }) => {
@@ -162,8 +201,11 @@ function render(snapshot: Snapshot): void {
   ]);
   if (chipKey !== lastChips) {
     lastChips = chipKey;
+    const isFavourite = (s: Stream) => state.favourites.includes(siteOf(s.url) ?? '');
     chips.replaceChildren(
-      ...state.streams.map((s, i) => chip(s, tiles[s.id], i, s.id === state.mainId)),
+      ...state.streams.map((s, i) =>
+        chip(s, tiles[s.id], i, s.id === state.mainId, isFavourite(s)),
+      ),
     );
   }
   placeholders.replaceChildren(
@@ -191,7 +233,11 @@ byId('empty-add').addEventListener('click', () => showAdd(true));
 byId('add-cancel').addEventListener('click', () => showAdd(false));
 addForm.addEventListener('submit', async (event) => {
   event.preventDefault();
-  if (await api.send({ type: 'add', input: addInput.value })) {
+  await add(addInput.value);
+});
+
+async function add(input: string): Promise<void> {
+  if (await api.send({ type: 'add', input })) {
     showAdd(false);
   } else {
     addInput.setAttribute('aria-invalid', 'true');
@@ -201,7 +247,7 @@ addForm.addEventListener('submit', async (event) => {
         : 'That is not a web link.';
     addInput.select();
   }
-});
+}
 addForm.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') showAdd(false);
 });

@@ -116,6 +116,7 @@ async function serve(): Promise<{ server: Server; site: Site }> {
       '/fine.js': '',
       '/list.txt': '/ad.js$script\n',
       '/elsewhere': page('Elsewhere'),
+      '/': page('<a href="/match" target="_blank" style="position:fixed;inset:0">Tonight</a>'),
       '/flaky': page('Recovered'),
     };
     const html = pages[path];

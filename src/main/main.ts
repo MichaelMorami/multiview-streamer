@@ -275,6 +275,9 @@ function run(command: Command): boolean {
     case 'resetSizes':
       dispatch({ type: 'resetSizes' });
       return true;
+    case 'toggleFavourite':
+      dispatch({ type: 'toggleFavourite', url: String(command.url) });
+      return true;
     case 'arranging':
       setArranging(command.on === true);
       return true;

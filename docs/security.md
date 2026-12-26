@@ -8,16 +8,16 @@ The computer and its files, the app's own window and state, and the user's atten
 
 ## Rules, and where they are enforced
 
-| A stream page cannot                                                     | Because                                                                             | Where               |
-| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- | ------------------- |
-| run code on the computer                                                 | sandboxed process, no Node access, isolated helper                                  | `tile.ts`           |
-| reach the app's interface                                                | separate view and session; commands are accepted only from the app's own pages      | `main.ts`           |
-| open windows or pop-ups                                                  | every request for a new window is denied                                            | `tile.ts`           |
-| send the tile to another site                                            | navigation to a different registrable domain is stopped, and the user is offered it | `tile.ts`           |
-| open other apps or use `file:` and similar links                         | only `http` and `https` are accepted                                                | `url.ts`, `tile.ts` |
-| use the camera, microphone, location, notifications, clipboard and so on | only fullscreen, protected media and a player's own cookies are permitted           | `main.ts`           |
-| download files                                                           | every download is cancelled                                                         | `main.ts`           |
-| block the app with dialogs                                               | dialogs and "leave this page?" prompts are off                                      | `tile.ts`           |
+| A stream page cannot                                                     | Because                                                                                                   | Where               |
+| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- | ------------------- |
+| run code on the computer                                                 | sandboxed process, no Node access, isolated helper                                                        | `tile.ts`           |
+| reach the app's interface                                                | separate view and session; commands are accepted only from the app's own pages                            | `main.ts`           |
+| open windows or pop-ups                                                  | every request for a new window is denied; a link within the site may open in the tile until a video plays | `tile.ts`           |
+| send the tile to another site                                            | navigation to a different registrable domain is stopped, and the user is offered it                       | `tile.ts`           |
+| open other apps or use `file:` and similar links                         | only `http` and `https` are accepted                                                                      | `url.ts`, `tile.ts` |
+| use the camera, microphone, location, notifications, clipboard and so on | only fullscreen, protected media and a player's own cookies are permitted                                 | `main.ts`           |
+| download files                                                           | every download is cancelled                                                                               | `main.ts`           |
+| block the app with dialogs                                               | dialogs and "leave this page?" prompts are off                                                            | `tile.ts`           |
 
 The interface page has a strict content security policy, loads nothing from the network, and shows
 page titles as text, never as HTML. The packaged app cannot be started as plain Node, and it only
@@ -32,7 +32,7 @@ worst result is a wrong element enlarged in its own tile, or its own tile reload
 
 ## Data
 
-`streams.json` holds the links, readable only by the user's account. A link can contain a personal
+`streams.json` holds the links and favourite sites, readable only by the user's account. A link can contain a personal
 token, so do not post that file in an issue. Cookies stay in the app's own profile, shared between
 stream tiles but not with your normal browser. The app sends nothing about you
 anywhere. Its only requests of its own fetch the advert lists from GitHub, once a day.

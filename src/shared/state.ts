@@ -1,8 +1,9 @@
 import { focusLayout, gridLayout, place, type Rect } from './layout';
 import { areShares } from './resize';
-import { isWebUrl } from './url';
+import { isWebUrl, siteOf } from './url';
 
 export const MAX_STREAMS = 16;
+export const MAX_FAVOURITES = 50;
 /** How loud the other streams are next to the main one in "quiet others" mode. */
 export const QUIET_VOLUME = 0.15;
 
@@ -29,6 +30,8 @@ export interface AppState {
   sound: SoundMode;
   /** Sizes set by hand, for each layout and number of streams, as shares of the stage. */
   sizes: Record<string, Rect[]>;
+  /** Front pages of the sites that the user likes, oldest first. */
+  favourites: string[];
 }
 
 export type Action =
@@ -42,6 +45,7 @@ export type Action =
   | { type: 'toggleAds'; id: string }
   | { type: 'resize'; sizes: Rect[] }
   | { type: 'resetSizes' }
+  | { type: 'toggleFavourite'; url: string }
   | { type: 'layout'; layout: Layout }
   | { type: 'sound'; sound: SoundMode };
 
@@ -52,6 +56,7 @@ export const EMPTY_STATE: AppState = {
   layout: 'focus',
   sound: 'quiet',
   sizes: {},
+  favourites: [],
 };
 
 const sizesKey = (layout: Layout, count: number) => `${layout}-${count}`;
@@ -133,6 +138,15 @@ export function reduce(state: AppState, action: Action): AppState {
       const { [sizesKey(state.layout, state.streams.length)]: _dropped, ...sizes } = state.sizes;
       return { ...state, sizes };
     }
+    case 'toggleFavourite': {
+      const site = siteOf(action.url);
+      if (!site) return state;
+      if (state.favourites.includes(site)) {
+        return { ...state, favourites: state.favourites.filter((f) => f !== site) };
+      }
+      if (state.favourites.length >= MAX_FAVOURITES) return state;
+      return { ...state, favourites: [...state.favourites, site] };
+    }
     case 'layout':
       return { ...state, layout: action.layout };
     case 'sound':
@@ -165,6 +179,13 @@ export function placeStreams(state: AppState, area: Rect): Map<string, Rect> {
 
 function oneOf<T extends string>(options: readonly T[], value: unknown, fallback: T): T {
   return options.includes(value as T) ? (value as T) : fallback;
+}
+
+function parseFavourites(raw: unknown): string[] {
+  const sites = (Array.isArray(raw) ? raw : []).map((f) =>
+    typeof f === 'string' ? siteOf(f) : null,
+  );
+  return [...new Set(sites.filter((site) => site !== null))].slice(0, MAX_FAVOURITES);
 }
 
 function parseSizes(raw: unknown): AppState['sizes'] {
@@ -207,6 +228,7 @@ export function parseState(raw: unknown): AppState {
     mainId,
     layout: oneOf(LAYOUTS, data.layout, EMPTY_STATE.layout),
     sizes: parseSizes(data.sizes),
+    favourites: parseFavourites(data.favourites),
     sound: oneOf(SOUND_MODES, data.sound, EMPTY_STATE.sound),
   };
 }
