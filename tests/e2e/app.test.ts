@@ -254,3 +254,29 @@ test('swaps two streams that are dragged onto each other', async ({ mv, site }) 
   await expect(mv.ui.getByRole('button', { name: 'Arrange' })).toBeVisible();
   expect((await mv.snapshot()).arranging).toBe(false);
 });
+
+test('resizes streams by dragging their edges, remembers it and resets it', async ({
+  mv,
+  site,
+}) => {
+  for (const url of [site.match, site.other, site.other]) await mv.add(url);
+  const main = (await mv.snapshot()).state.mainId as string;
+  const width = async () => (await mv.snapshot()).tiles[main]?.rect.width ?? 0;
+  const before = await width();
+  const board = await mv.arrange();
+  const grip = board.locator(`[data-id="${main}"] .grip.right:not(.top, .bottom)`);
+  const box = await grip.boundingBox();
+  if (!box) throw new Error('No grip');
+  await board.mouse.move(box.x + 6, box.y + 300);
+  await board.mouse.down();
+  await board.mouse.move(box.x - 194, box.y + 300, { steps: 6 });
+  await board.mouse.up();
+  await expect.poll(width).toBeLessThan(before - 180);
+  const after = await width();
+
+  await mv.restart();
+  await expect.poll(width).toBe(after);
+  await mv.arrange();
+  await mv.ui.getByRole('button', { name: 'Reset sizes' }).click();
+  await expect.poll(width).toBe(before);
+});

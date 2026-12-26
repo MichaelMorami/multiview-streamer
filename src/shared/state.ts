@@ -1,4 +1,5 @@
-import { focusLayout, gridLayout, type Rect } from './layout';
+import { focusLayout, gridLayout, place, type Rect } from './layout';
+import { areShares } from './resize';
 import { isWebUrl } from './url';
 
 export const MAX_STREAMS = 16;
@@ -26,6 +27,8 @@ export interface AppState {
   mainId: string | null;
   layout: Layout;
   sound: SoundMode;
+  /** Sizes set by hand, for each layout and number of streams, as shares of the stage. */
+  sizes: Record<string, Rect[]>;
 }
 
 export type Action =
@@ -37,6 +40,8 @@ export type Action =
   | { type: 'toggleFill'; id: string }
   | { type: 'toggleMute'; id: string }
   | { type: 'toggleAds'; id: string }
+  | { type: 'resize'; sizes: Rect[] }
+  | { type: 'resetSizes' }
   | { type: 'layout'; layout: Layout }
   | { type: 'sound'; sound: SoundMode };
 
@@ -46,7 +51,15 @@ export const EMPTY_STATE: AppState = {
   mainId: null,
   layout: 'focus',
   sound: 'quiet',
+  sizes: {},
 };
+
+const sizesKey = (layout: Layout, count: number) => `${layout}-${count}`;
+
+/** The sizes set by hand for what is on screen now, if there are any. */
+export function ownSizes(state: AppState): Rect[] | undefined {
+  return state.sizes[sizesKey(state.layout, state.streams.length)];
+}
 
 function edit(state: AppState, id: string, change: (s: Stream) => Stream): AppState {
   return { ...state, streams: state.streams.map((s) => (s.id === id ? change(s) : s)) };
@@ -110,6 +123,16 @@ export function reduce(state: AppState, action: Action): AppState {
       return edit(state, action.id, (s) => ({ ...s, muted: !s.muted }));
     case 'toggleAds':
       return edit(state, action.id, (s) => ({ ...s, blockAds: !s.blockAds }));
+    case 'resize': {
+      const count = state.streams.length;
+      if (count < 2 || !areShares(action.sizes, count)) return state;
+      const key = sizesKey(state.layout, count);
+      return { ...state, sizes: { ...state.sizes, [key]: action.sizes } };
+    }
+    case 'resetSizes': {
+      const { [sizesKey(state.layout, state.streams.length)]: _dropped, ...sizes } = state.sizes;
+      return { ...state, sizes };
+    }
     case 'layout':
       return { ...state, layout: action.layout };
     case 'sound':
@@ -126,16 +149,35 @@ export function soundFor(state: AppState, stream: Stream): { muted: boolean; vol
 export function placeStreams(state: AppState, area: Rect): Map<string, Rect> {
   const { streams, mainId } = state;
   const ids = streams.map((s) => s.id);
-  if (state.layout === 'grid' || !mainId) {
-    const rects = gridLayout(ids.length, area);
-    return new Map(rects.map((r, i) => [ids[i] as string, r]));
-  }
-  const order = [mainId, ...ids.filter((id) => id !== mainId)];
-  return new Map(focusLayout(order.length, area).map((r, i) => [order[i] as string, r]));
+  const focus = state.layout === 'focus' && mainId;
+  const order = focus ? [mainId, ...ids.filter((id) => id !== mainId)] : ids;
+  const own = ownSizes(state)?.map((r) =>
+    place(
+      area.x + r.x * area.width,
+      area.y + r.y * area.height,
+      r.width * area.width,
+      r.height * area.height,
+    ),
+  );
+  const rects = own ?? (focus ? focusLayout : gridLayout)(order.length, area);
+  return new Map(rects.map((r, i) => [order[i] as string, r]));
 }
 
 function oneOf<T extends string>(options: readonly T[], value: unknown, fallback: T): T {
   return options.includes(value as T) ? (value as T) : fallback;
+}
+
+function parseSizes(raw: unknown): AppState['sizes'] {
+  const sizes: AppState['sizes'] = {};
+  if (typeof raw !== 'object' || raw === null) return sizes;
+  for (const layout of LAYOUTS) {
+    for (let count = 2; count <= MAX_STREAMS; count++) {
+      const key = sizesKey(layout, count);
+      const value = (raw as Record<string, unknown>)[key];
+      if (areShares(value, count)) sizes[key] = value;
+    }
+  }
+  return sizes;
 }
 
 /** Reads saved state without trusting it: anything malformed is dropped. */
@@ -164,6 +206,7 @@ export function parseState(raw: unknown): AppState {
     streams,
     mainId,
     layout: oneOf(LAYOUTS, data.layout, EMPTY_STATE.layout),
+    sizes: parseSizes(data.sizes),
     sound: oneOf(SOUND_MODES, data.sound, EMPTY_STATE.sound),
   };
 }

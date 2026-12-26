@@ -1,5 +1,5 @@
 import type { Command, Snapshot, TileInfo, UiApi } from '../shared/ipc';
-import { MAX_STREAMS, type SoundMode, type Stream } from '../shared/state';
+import { MAX_STREAMS, ownSizes, type SoundMode, type Stream } from '../shared/state';
 import { hostOf } from '../shared/url';
 
 declare global {
@@ -23,6 +23,7 @@ const addError = byId('add-error');
 const chips = byId('chips');
 const placeholders = byId('placeholders');
 const empty = byId('empty');
+const resetButton = byId('reset-sizes');
 const arrangeButton = byId('arrange');
 const layoutButton = byId('layout');
 const soundButton = byId('sound');
@@ -143,6 +144,7 @@ function render(snapshot: Snapshot): void {
     ? 'Hide the toolbar. Move the pointer to the top of the window to see it again.'
     : 'Keep the toolbar in view';
   empty.hidden = state.streams.length > 0;
+  resetButton.hidden = !snapshot.arranging || !ownSizes(state);
   arrangeButton.hidden = state.streams.length < 2;
   arrangeButton.textContent = snapshot.arranging ? 'Done' : 'Arrange';
   arrangeButton.classList.toggle('primary', snapshot.arranging);
@@ -203,7 +205,9 @@ addForm.addEventListener('submit', async (event) => {
 addForm.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') showAdd(false);
 });
-arrangeButton.title = 'Drag streams to other places';
+resetButton.title = 'Let the app choose the sizes again';
+resetButton.addEventListener('click', () => void api.send({ type: 'resetSizes' }));
+arrangeButton.title = 'Drag streams to other places, and their edges to resize them';
 arrangeButton.addEventListener('click', () => {
   if (latest) void api.send({ type: 'arranging', on: !latest.arranging });
 });

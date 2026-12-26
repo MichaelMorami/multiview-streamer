@@ -1,4 +1,5 @@
 import type { Rect } from './layout';
+import type { Edge } from './resize';
 import type { AppState, Layout, SoundMode } from './state';
 
 export type TileStatus = 'loading' | 'ready' | 'reconnecting' | 'failed';
@@ -40,6 +41,8 @@ export type Command =
       id: string;
     }
   | { type: 'swap'; id: string; with: string }
+  | { type: 'resize'; id: string; edges: { edge: Edge; to: number }[] }
+  | { type: 'resetSizes' }
   | { type: 'arranging'; on: boolean }
   | { type: 'layout'; layout: Layout }
   | { type: 'sound'; sound: SoundMode }

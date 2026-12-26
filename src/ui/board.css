@@ -44,3 +44,62 @@ body {
   border: 3px solid var(--accent);
   background: rgb(79 209 139 / 30%);
 }
+.grip {
+  position: absolute;
+  touch-action: none;
+}
+.grip.left,
+.grip.right {
+  top: 0;
+  bottom: 0;
+  width: 12px;
+  cursor: ew-resize;
+}
+.grip.top,
+.grip.bottom {
+  right: 0;
+  left: 0;
+  height: 12px;
+  cursor: ns-resize;
+}
+.grip.left {
+  left: 0;
+}
+.grip.right {
+  right: 0;
+}
+.grip.top {
+  top: 0;
+}
+.grip.bottom {
+  bottom: 0;
+}
+.grip:hover {
+  background: rgb(79 209 139 / 70%);
+}
+/* Corners lie over the edges. */
+.grip:is(.left, .right):is(.top, .bottom) {
+  width: 20px;
+  height: 20px;
+  cursor: nwse-resize;
+}
+.grip.left.top,
+.grip.right.top {
+  bottom: auto;
+}
+.grip.left.bottom,
+.grip.right.bottom {
+  top: auto;
+}
+.grip.left.top,
+.grip.left.bottom {
+  right: auto;
+}
+.grip.right.top,
+.grip.right.bottom {
+  left: auto;
+}
+.grip.right.top,
+.grip.left.bottom {
+  cursor: nesw-resize;
+}
