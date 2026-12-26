@@ -39,7 +39,7 @@ release() {
   cd "$work/source"
   node scripts/release-notes.mjs "$tag" > "$work/notes.md"
   # Kept, so that a failure can be looked at afterwards.
-  scripts/test-mac.sh 2>&1 | tee "$here/release.log" ||
+  "$here/scripts/test-mac.sh" "$work/source" 2>&1 | tee "$here/release.log" ||
     fail "a check failed for $tag. The details are in release.log."
 
   # Every release is for both kinds of Mac.
