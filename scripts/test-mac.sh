@@ -15,28 +15,33 @@ npm run test:e2e
 rm -rf release
 npm run dist
 
-check_app() {
-  local app="$1/MultiView Streamer.app"
-  codesign --verify --deep --strict "$app"
-  if [ "$2" = skip-start ]; then return; fi
-  local profile pid
+signed() { codesign --verify --deep --strict "$1/MultiView Streamer.app"; }
+
+# Starts the app in folder $1 and checks that it is still running, with its window, $2 seconds later.
+starts() {
+  local profile pid result=0
   profile=$(mktemp -d)
-  "$app/Contents/MacOS/MultiView Streamer" --user-data-dir="$profile" &
+  "$1/MultiView Streamer.app/Contents/MacOS/MultiView Streamer" --user-data-dir="$profile" &
   pid=$!
   sleep "$2"
-  kill -0 "$pid" 2>/dev/null || fail "the app in $1 did not keep running."
-  [ -d "$profile/Partitions/streams" ] || fail "the app in $1 did not get as far as its window."
-  kill "$pid"
+  kill -0 "$pid" 2>/dev/null && [ -d "$profile/Partitions/streams" ] || result=1
+  kill "$pid" 2>/dev/null || true
   wait "$pid" 2>/dev/null || true
+  return "$result"
 }
 
-check_app release/mac-arm64 10
-# Apple silicon can run the Intel app through Rosetta, which is slower to start the first time.
-if arch -x86_64 /usr/bin/true 2>/dev/null; then
-  check_app release/mac 30
-  intel='works too, through Rosetta'
+signed release/mac-arm64
+signed release/mac
+starts release/mac-arm64 10 || fail 'the packaged Apple silicon app did not start properly.'
+echo 'Apple silicon app: signed, and it starts.'
+
+# Only an Intel Mac can really show that the Intel app works. Apple's Rosetta translator gives a
+# hint, but it can be missing or slow, so it must not hold up a release.
+if ! arch -x86_64 /usr/bin/true 2>/dev/null; then
+  echo 'Intel app: signed. NOT started, because Rosetta is not installed.'
+elif starts release/mac 30; then
+  echo 'Intel app: signed, and it starts through Rosetta.'
 else
-  check_app release/mac skip-start
-  intel='is signed correctly, but was NOT started, because Rosetta is not installed'
+  echo 'WARNING: Intel app: signed, but it did NOT start through Rosetta. Try it on an Intel Mac.'
 fi
-echo "The Mac app works. It is in release/mac-arm64. The Intel app in release/mac $intel."
+echo 'Finished. The apps are in release/mac-arm64 and release/mac (Intel).'

@@ -18,7 +18,7 @@ features and may break things, and a patch only fixes them.
    section, even if it says "nothing known".
 2. Merge it, then on a Mac with Apple silicon run `git checkout main && git pull && npm run release`.
    It repeats all checks, packages the app, and only then tags the commit and publishes it with
-   those notes and the work log. It needs the [GitHub CLI](https://cli.github.com), signed in.
+   those notes and the work log, always for both Apple silicon and Intel. It needs the [GitHub CLI](https://cli.github.com), signed in.
 
 Run `npm run test:mac` before merging anything that touches windows, menus, packaging or Electron's
 version. App windows open and close by themselves for about a minute.

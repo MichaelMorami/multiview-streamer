@@ -15,7 +15,19 @@ git fetch --quiet --tags origin main
 notes=$(node scripts/release-notes.mjs "$tag")
 commit=$(git rev-parse HEAD)
 
-scripts/test-mac.sh
+# Kept, so that a failure can be looked at afterwards.
+scripts/test-mac.sh 2>&1 | tee release.log || fail 'a check failed. The details are in release.log.'
+
+# Every release is for both kinds of Mac.
+version=${tag#v}
+files=()
+for arch in arm64 x64; do
+  for kind in dmg zip; do
+    file="release/MultiView-Streamer-$version-$arch.$kind"
+    [ -s "$file" ] || fail "$file is missing."
+    files+=("$file")
+  done
+done
 
 work=$(mktemp -d)
 # The work log reads the tag, so make it here first. Publishing creates it on GitHub.
@@ -25,4 +37,4 @@ trap undo ERR
 printf '%s\n\n### Work log\n\n%s\n' "$notes" "$(node scripts/worklog.mjs summary "$tag")" > "$work/notes.md"
 node scripts/worklog.mjs report > "$work/worklog.csv"
 gh release create "$tag" --target "$commit" --title "$tag" --notes-file "$work/notes.md" \
-  release/*.dmg release/*.zip "$work/worklog.csv"
+  "${files[@]}" "$work/worklog.csv"

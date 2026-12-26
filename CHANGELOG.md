@@ -10,8 +10,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com), plus a sectio
 
 ### Broken or limited
 
-- The Intel app has not been tried on a real Intel Mac yet. Several streams at once may be too much
-  for an older one.
+- The Intel app has had one short try on a real Intel Mac, where it worked. Several streams at once
+  may be too much for an older one.
 - Needs macOS 13 or later. That was already so in 0.1.0, but was not written down.
 - Everything listed under 0.1.0 still applies, except that Intel Macs are now supported.
 
