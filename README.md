@@ -47,7 +47,8 @@ npm install
 npm start          # build and run
 npm run check      # lint, types, unit tests
 npm run test:e2e   # drives the real app against local test pages
-npm run dist       # package for macOS
+npm run test:mac   # tests, packages and starts the Mac app (on a Mac)
+npm run release    # does that, then publishes the version (maintainer)
 ```
 
 [Principles](docs/principles.md) · [Design](docs/design.md) · [Security](docs/security.md) ·
