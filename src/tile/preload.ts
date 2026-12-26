@@ -11,6 +11,11 @@ const TAKEOVER = 1.5;
 const CLAIM_MS = 5_000;
 const CLAIM = 'multiview:has-video';
 const PLAYING_REPORT_TICKS = 10;
+const PICTURE_TICKS = 3;
+/** Pictures are compared at this size, where compression noise averages out. */
+const SAMPLE = { width: 32, height: 18 };
+/** Of 255. A colour that differs by more than this somewhere means that the picture moved. */
+const SAMPLE_NOISE = 10;
 
 /**
  * Added as a user style, the only kind that a page cannot overrule. Hiding covers elements outside
@@ -76,7 +81,13 @@ const ANCESTOR_STYLE: Record<string, string> = {
 
 type Target = HTMLVideoElement | HTMLIFrameElement;
 
-let config: TileConfig = { fill: false, audible: false, volume: 1, stallMs: 20_000 };
+let config: TileConfig = {
+  fill: false,
+  audible: false,
+  volume: 1,
+  stallMs: 20_000,
+  stillMs: 60_000,
+};
 let ready = false;
 let target: Target | null = null;
 let targetArea = 0;
@@ -87,6 +98,10 @@ const claims = new Map<MessageEventSource, number>();
 const undo: (() => void)[] = [];
 const volumes = new WeakMap<HTMLMediaElement, { chosen: number; applied: number }>();
 const progress = { time: -1, at: 0, moved: false };
+const picture = { pixels: null as Uint8ClampedArray | null, at: 0, readable: true };
+/** Whether this page has shown a video, and since when there has been none to show. */
+const presence = { seen: false, missingSince: 0 };
+let sampler: OffscreenCanvasRenderingContext2D | null = null;
 
 /** All matching elements, including those inside open shadow roots. */
 function find<T extends Element>(selector: string, root: ParentNode = document): T[] {
@@ -129,6 +144,8 @@ function chooseTarget(): void {
     targetArea = bestArea;
     progress.time = -1;
     progress.moved = false;
+    picture.pixels = null;
+    picture.readable = true;
     if (best instanceof HTMLVideoElement && config.audible) best.muted = false;
   } else if (!current) {
     target = null;
@@ -223,7 +240,51 @@ function report(health: TileHealth): void {
   ipcRenderer.send('tile:health', health);
 }
 
+/** Notices a player that took its video away, or never got it going, usually to show an error. */
+function checkPresence(): void {
+  if (target) {
+    presence.missingSince = 0;
+    if (progress.moved || target instanceof HTMLIFrameElement) presence.seen = true;
+    return;
+  }
+  const broken = presence.seen || find<HTMLVideoElement>('video').some((video) => video.error);
+  // While the whole page shows, the user may be logging in or choosing something else to watch.
+  if (!broken || !config.fill) {
+    presence.missingSince = 0;
+    return;
+  }
+  presence.missingSince ||= Date.now();
+  if (Date.now() - presence.missingSince > config.stallMs) {
+    presence.missingSince = 0;
+    report('stalled');
+  }
+}
+
+/** Compares the picture with the last different one, which was seen at `picture.at`. */
+function samplePicture(video: HTMLVideoElement): void {
+  if (!picture.readable) return;
+  const { width, height } = SAMPLE;
+  sampler ??= new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true });
+  if (!sampler) return;
+  let pixels: Uint8ClampedArray;
+  try {
+    sampler.drawImage(video, 0, 0, width, height);
+    pixels = sampler.getImageData(0, 0, width, height).data;
+  } catch {
+    // A video file straight from another site may be shown but not read.
+    picture.readable = false;
+    sampler = null;
+    return;
+  }
+  const old = picture.pixels;
+  if (old && !pixels.some((value, i) => Math.abs(value - (old[i] as number)) > SAMPLE_NOISE))
+    return;
+  picture.pixels = pixels;
+  picture.at = Date.now();
+}
+
 function checkHealth(): void {
+  checkPresence();
   if (!(target instanceof HTMLVideoElement)) return;
   const video = target;
   const now = Date.now();
@@ -231,7 +292,15 @@ function checkHealth(): void {
     if (progress.time >= 0) progress.moved = true;
     progress.time = video.currentTime;
     progress.at = now;
-    if (progress.moved && ticks % PLAYING_REPORT_TICKS === 0) report('playing');
+    if (!progress.moved) return;
+    if (ticks % PICTURE_TICKS === 0) samplePicture(video);
+    const stillFor = picture.pixels && picture.readable ? now - picture.at : 0;
+    if (config.fill && stillFor > config.stillMs) {
+      picture.pixels = null;
+      report('still');
+    } else if (ticks % PLAYING_REPORT_TICKS === 0 && stillFor < PLAYING_REPORT_TICKS * TICK_MS) {
+      report('playing');
+    }
     return;
   }
   if (!progress.moved) return;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { retryDelay } from '../../src/shared/retry';
+import { retryDelay, stillWait } from '../../src/shared/retry';
 import {
   type AppState,
   EMPTY_STATE,
@@ -109,5 +109,11 @@ describe('retries', () => {
     for (let i = 0, d = retryDelay(i); d !== null; d = retryDelay(++i)) waits.push(d);
     expect(waits).toEqual([...waits].sort((a, b) => a - b));
     expect(waits.length).toBeLessThan(12);
+  });
+
+  it('reloads a still picture at once, then ever less often', () => {
+    const waits = [0, 1, 2, 3].map(stillWait);
+    expect(waits[0]).toBe(0);
+    expect(waits).toEqual([0, 300_000, 900_000, 900_000]);
   });
 });

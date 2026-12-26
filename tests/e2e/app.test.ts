@@ -204,3 +204,25 @@ test('reloads a stream that freezes', async ({ mv, site }) => {
   await mv.add(site.freezes);
   await expect.poll(() => site.hits('/freezes'), { timeout: 25_000 }).toBeGreaterThan(1);
 });
+
+test('reloads a stream whose picture stands still, but not over and over', async ({ mv, site }) => {
+  await mv.add(site.still);
+  await expect.poll(() => site.hits('/still'), { timeout: 25_000 }).toBe(2);
+  await mv.ui.waitForTimeout(9_000);
+  expect(site.hits('/still')).toBe(2);
+});
+
+test('reloads a player that swaps its video for an error', async ({ mv, site }) => {
+  await mv.add(site.errors);
+  await expect.poll(() => site.hits('/errors'), { timeout: 25_000 }).toBeGreaterThan(1);
+});
+
+test('leaves a playing stream, and a page shown whole, alone', async ({ mv, site }) => {
+  await mv.add(site.match);
+  await mv.add(site.errors);
+  await mv.ui.getByRole('button', { name: 'Show the whole page' }).nth(1).click();
+  await expect.poll(() => mv.inFrame('/player', VIDEO_BOX)).toBe('0,0,0,0');
+  await mv.ui.waitForTimeout(11_000);
+  expect(site.hits('/match')).toBe(1);
+  expect(site.hits('/errors')).toBe(1);
+});

@@ -51,6 +51,9 @@ export interface TileConfig {
   audible: boolean;
   volume: number;
   stallMs: number;
+  /** How long the picture may stay the same while the video says that it is playing. */
+  stillMs: number;
 }
 
-export type TileHealth = 'playing' | 'stalled';
+/** Playing means that the picture moves. Still means that it does not, although time passes. */
+export type TileHealth = 'playing' | 'stalled' | 'still';

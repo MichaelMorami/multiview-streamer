@@ -49,6 +49,17 @@ const STUBBORN = PLAYER.replace(
 </script><script>`,
 );
 
+/** Time passes, but the picture is always the same, as when only the sound survives. */
+const STILL = PLAYER.replace(
+  "'hsl(' + (n++ * 7 % 360) + ' 80% 50%)'",
+  "n++ % 2 ? '#101010' : '#111111'",
+);
+
+/** After a few seconds, the player swaps its video for a message. */
+const ERRORS = `${PLAYER}<script>
+  setTimeout(() => { v.parentNode.textContent = 'Error 232011'; }, 4500);
+</script>`;
+
 const page = (body: string) => `<!doctype html><title>Match page</title>
 <body style="margin:0;background:#fff"><div style="height:900px">Header and ads</div>${body}
 <div style="height:2000px">Comments</div>`;
@@ -62,6 +73,8 @@ export interface Site {
   stubborn: string;
   adverts: string;
   adLists: string;
+  still: string;
+  errors: string;
   hits(path: string): number;
 }
 
@@ -92,6 +105,8 @@ async function serve(): Promise<{ server: Server; site: Site }> {
       '/player': PLAYER,
       '/freezes': FREEZES,
       '/stubborn': STUBBORN,
+      '/still': STILL,
+      '/errors': ERRORS,
       '/adverts': page(
         `<script src="${other}/ad.js"></script><script src="${other}/fine.js"></script>`,
       ),
@@ -119,6 +134,8 @@ async function serve(): Promise<{ server: Server; site: Site }> {
       flaky: `${own}/flaky`,
       freezes: `${own}/freezes`,
       stubborn: `${own}/stubborn`,
+      still: `${own}/still`,
+      errors: `${own}/errors`,
       adverts: `${own}/adverts`,
       adLists: `${own}/list.txt`,
       hits: (path) => counts.get(path) ?? 0,
@@ -143,6 +160,7 @@ export const test = base.extend<{ site: Site; mv: App }>({
         env: {
           ...(process.env as Record<string, string>),
           MV_STALL_MS: '3000',
+          MV_STILL_MS: '5000',
           MV_AD_LISTS: site.adLists,
         },
       });

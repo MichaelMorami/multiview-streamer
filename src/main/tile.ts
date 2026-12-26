@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { type Session, type WebContents, WebContentsView } from 'electron';
 import type { TileConfig, TileHealth, TileStatus } from '../shared/ipc';
 import type { Rect } from '../shared/layout';
-import { retryDelay } from '../shared/retry';
+import { retryDelay, stillWait } from '../shared/retry';
 import { hostOf, isSameSite, isWebUrl } from '../shared/url';
 
 /** A stream that has played this long is healthy, so its retry count starts over. */
@@ -29,6 +29,8 @@ export class Tile {
   private attempt = 0;
   private retryTimer: NodeJS.Timeout | undefined;
   private playingSince = 0;
+  private stillReloads = 0;
+  private stillReloadAt = 0;
   private loadFailed = false;
   private closed = false;
 
@@ -110,8 +112,19 @@ export class Tile {
       this.scheduleRetry();
       return;
     }
+    if (health === 'still') {
+      this.playingSince = 0;
+      if (this.retryTimer || Date.now() - this.stillReloadAt < stillWait(this.stillReloads)) return;
+      this.stillReloads++;
+      this.stillReloadAt = Date.now();
+      this.load();
+      return;
+    }
     this.playingSince ||= Date.now();
-    if (Date.now() - this.playingSince > HEALTHY_MS) this.attempt = 0;
+    if (Date.now() - this.playingSince > HEALTHY_MS) {
+      this.attempt = 0;
+      this.stillReloads = 0;
+    }
   }
 
   close(): void {
