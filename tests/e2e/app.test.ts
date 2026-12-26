@@ -55,6 +55,69 @@ test('enlarges a video in a frame from another site, and gives the page back', a
   );
 });
 
+test('shows the video above adverts that insist on covering it', async ({ mv, site }) => {
+  await mv.add(site.stubborn);
+  const middle = () =>
+    mv.app.evaluate(async ({ webContents }) => {
+      const page = webContents.getAllWebContents().find((w) => w.getURL().endsWith('/stubborn'));
+      const image = await page?.capturePage().catch(() => null);
+      if (!image || image.isEmpty()) return 'nothing';
+      const { width, height } = image.getSize();
+      const [b = 0, g = 0, r = 0] = image
+        .crop({ x: width >> 1, y: height >> 1, width: 1, height: 1 })
+        .toBitmap();
+      return Math.max(r, g, b) - Math.min(r, g, b) > 60 ? 'video' : 'advert';
+    });
+  await expect.poll(middle).toBe('video');
+
+  await mv.ui.getByRole('button', { name: 'Show the whole page' }).click();
+  await expect.poll(middle).toBe('advert');
+});
+
+test('refuses requests to advert addresses, unless they are allowed', async ({ mv, site }) => {
+  await expect.poll(() => site.hits('/list.txt')).toBe(1);
+  await mv.add(site.adverts);
+  await expect.poll(() => site.hits('/fine.js')).toBe(1);
+  expect(site.hits('/ad.js')).toBe(0);
+
+  await mv.menu('Streams', 'Block or Allow Adverts in Main');
+  await expect.poll(() => site.hits('/ad.js')).toBe(1);
+  const block = mv.ui.getByRole('button', { name: /Adverts are allowed here/ });
+  await block.click();
+  await expect(block).toBeHidden();
+  await expect.poll(() => site.hits('/fine.js')).toBe(3);
+  expect(site.hits('/ad.js')).toBe(1);
+});
+
+test('brings a hidden toolbar back when the pointer goes to the top', async ({ mv, site }) => {
+  const point = (x: number, y: number) =>
+    mv.app.evaluate(
+      ({ screen, BrowserWindow }, p) => {
+        const area = BrowserWindow.getAllWindows()[0]?.getContentBounds() ?? { x: 0, y: 0 };
+        screen.getCursorScreenPoint = () => ({ x: area.x + p.x, y: area.y + p.y });
+      },
+      { x, y },
+    );
+  const bar = mv.ui.locator('#toolbar');
+  await mv.add(site.match);
+  await point(300, 300);
+  await mv.ui.locator('#hide').click();
+  await expect(bar).toBeHidden();
+  await point(300, 2);
+  await expect(bar).toBeVisible();
+  await point(300, 25);
+  await mv.ui.waitForTimeout(400);
+  await expect(bar).toBeVisible();
+  await point(300, 200);
+  await expect(bar).toBeHidden();
+
+  await point(300, 2);
+  await mv.ui.getByRole('button', { name: 'Keep' }).click();
+  await point(300, 200);
+  await mv.ui.waitForTimeout(400);
+  await expect(bar).toBeVisible();
+});
+
 test('blocks pop-ups, hijacks and dialogs, and lets the user follow a link', async ({
   mv,
   site,

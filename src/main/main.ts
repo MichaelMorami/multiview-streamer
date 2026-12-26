@@ -8,6 +8,7 @@ import {
   Menu,
   powerSaveBlocker,
   type Session,
+  screen,
   session,
 } from 'electron';
 import type { Command, Snapshot, TileConfig } from '../shared/ipc';
@@ -23,20 +24,32 @@ import {
   soundFor,
 } from '../shared/state';
 import { parseStreamUrl } from '../shared/url';
+import { AdBlocker } from './adblock';
 import { buildMenu } from './menu';
 import { loadState, saveState } from './store';
 import { Tile } from './tile';
 
 const TOOLBAR_HEIGHT = 40;
 const STALL_MS = Number(process.env.MV_STALL_MS) || 20_000;
+/** A hidden toolbar shows itself while the pointer is this close to the top of the window. */
+const PEEK_EDGE = 6;
+const PEEK_CHECK_MS = 150;
 /** What a streaming page may use. Everything else (camera, location, notifications…) is refused. */
-const ALLOWED_PERMISSIONS = new Set(['fullscreen', 'mediaKeySystem']);
+const ALLOWED_PERMISSIONS = new Set([
+  'fullscreen',
+  'mediaKeySystem',
+  // Lets an embedded player use its own cookies, which the engine permits here in any case.
+  'storage-access',
+  'top-level-storage-access',
+]);
 
 let win: BrowserWindow | undefined;
 let streamSession: Session;
 let stateFile = '';
 let state: AppState;
 let toolbarVisible = true;
+let toolbarPeeking = false;
+let peekTimer: NodeJS.Timeout | undefined;
 let sleepBlocker: number | undefined;
 const tiles = new Map<string, Tile>();
 
@@ -83,7 +96,7 @@ function sync(): void {
 function arrange(): void {
   if (!win) return;
   const [width = 0, height = 0] = win.getContentSize();
-  const top = toolbarVisible ? TOOLBAR_HEIGHT : 0;
+  const top = toolbarVisible || toolbarPeeking ? TOOLBAR_HEIGHT : 0;
   const area = { x: 0, y: top, width, height: Math.max(0, height - top) };
   for (const [id, rect] of placeStreams(state, area)) tiles.get(id)?.setRect(rect);
   publish();
@@ -106,6 +119,7 @@ function publish(): void {
       ]),
     ),
     toolbarVisible,
+    toolbarPeeking,
     fullScreen: win.isFullScreen(),
     platform: process.platform,
   };
@@ -123,7 +137,29 @@ function keepAwake(on: boolean): void {
 
 function setToolbar(visible: boolean): void {
   toolbarVisible = visible;
-  if (process.platform === 'darwin') win?.setWindowButtonVisibility(visible);
+  toolbarPeeking = false;
+  clearInterval(peekTimer);
+  // The streams cover the window and keep pointer events to themselves, so look where it is.
+  if (!visible) peekTimer = setInterval(updatePeek, PEEK_CHECK_MS);
+  showWindowButtons();
+  arrange();
+}
+
+function showWindowButtons(): void {
+  if (process.platform !== 'darwin') return;
+  win?.setWindowButtonVisibility(toolbarVisible || toolbarPeeking);
+}
+
+function updatePeek(): void {
+  if (!win) return;
+  const pointer = screen.getCursorScreenPoint();
+  const { x, y, width } = win.getContentBounds();
+  const depth = pointer.y - y;
+  const inside = pointer.x >= x && pointer.x < x + width && depth >= 0;
+  const peek = inside && depth < (toolbarPeeking ? TOOLBAR_HEIGHT : PEEK_EDGE);
+  if (peek === toolbarPeeking) return;
+  toolbarPeeking = peek;
+  showWindowButtons();
   arrange();
 }
 
@@ -135,6 +171,11 @@ function promote(id: string): void {
 function toggleMute(id: string): void {
   dispatch({ type: 'toggleMute', id });
   if (state.streams.find((s) => s.id === id)?.muted === false) tiles.get(id)?.unmute();
+}
+
+function toggleAds(id: string): void {
+  dispatch({ type: 'toggleAds', id });
+  tiles.get(id)?.reload();
 }
 
 function next<T>(options: readonly T[], current: T): T {
@@ -155,6 +196,9 @@ function run(command: Command): boolean {
     case 'toggleMute':
       toggleMute(command.id);
       return true;
+    case 'toggleAds':
+      toggleAds(command.id);
+      return true;
     case 'remove':
     case 'toggleFill':
       dispatch({ type: command.type, id: command.id });
@@ -171,8 +215,8 @@ function run(command: Command): boolean {
     case 'sound':
       if (SOUND_MODES.includes(command.sound)) dispatch(command);
       return true;
-    case 'hideToolbar':
-      setToolbar(false);
+    case 'toolbar':
+      setToolbar(command.visible === true);
       return true;
     default:
       return false;
@@ -204,8 +248,34 @@ function createStreamSession(): Session {
   s.setUserAgent(
     s
       .getUserAgent()
-      .replace(/ (?!Chrome|Safari|Mozilla|AppleWebKit)[\w-]+\/[\d.]+(?= (Chrome|Safari))/g, ''),
+      .replace(/ (?!Chrome|Safari|Mozilla|AppleWebKit)[\w-]+\/[\d.]+(?= (Chrome|Safari))/g, '')
+      // Like Chrome, give only the major version.
+      .replace(/(Chrome\/\d+)[\d.]+/, '$1.0.0.0'),
   );
+  // Browsers with this engine send these with every secure request, and Electron leaves them out.
+  const major = process.versions.chrome?.split('.')[0];
+  const platform = { darwin: 'macOS', win32: 'Windows' }[process.platform as string] ?? 'Linux';
+  s.webRequest.onBeforeSendHeaders({ urls: ['https://*/*'] }, ({ requestHeaders }, done) =>
+    done({
+      requestHeaders: {
+        ...requestHeaders,
+        'sec-ch-ua': `"Chromium";v="${major}"`,
+        'sec-ch-ua-mobile': '?0',
+        'sec-ch-ua-platform': `"${platform}"`,
+      },
+    }),
+  );
+  const adBlocker = new AdBlocker(
+    join(app.getPath('userData'), 'advert-lists.bin'),
+    process.env.MV_AD_LISTS?.split(' '),
+  );
+  void adBlocker.start();
+  s.webRequest.onBeforeRequest((details, done) => {
+    const allowed = state.streams.some(
+      ({ id, blockAds }) => !blockAds && tiles.get(id)?.contents.id === details.webContentsId,
+    );
+    done({ cancel: !allowed && adBlocker.blocks(details) });
+  });
   s.setPermissionRequestHandler((_wc, permission, done) =>
     done(ALLOWED_PERMISSIONS.has(permission)),
   );
@@ -246,6 +316,7 @@ function createWindow(): void {
     win = undefined;
     for (const tile of tiles.values()) tile.close();
     tiles.clear();
+    clearInterval(peekTimer);
     keepAwake(false);
   });
   void win.loadFile(join(__dirname, 'index.html'));
@@ -274,6 +345,7 @@ function installMenu(): void {
       },
       toggleFillMain: withMain((s) => dispatch({ type: 'toggleFill', id: s.id })),
       toggleMuteMain: withMain((s) => toggleMute(s.id)),
+      toggleAdsMain: withMain((s) => toggleAds(s.id)),
       toggleLayout: () => dispatch({ type: 'layout', layout: next(LAYOUTS, state.layout) }),
       cycleSound: () => dispatch({ type: 'sound', sound: next(SOUND_MODES, state.sound) }),
       toggleToolbar: () => setToolbar(!toolbarVisible),

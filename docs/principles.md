@@ -16,7 +16,8 @@ When two ideas conflict, the one higher on this list wins.
 5. **Pages are guests.** A stream page may play video in its tile. It may not open windows, take
    over the app or reach the computer. See [security.md](security.md).
 6. **Free to build and run.** No paid APIs, services, software or accounts, and no server of ours.
-7. **Private.** No accounts, analytics or telemetry. What you watch stays on your computer.
+7. **Private.** No accounts, analytics or telemetry. What you watch stays on your computer. The
+   app itself only fetches the public advert lists.
 8. **Small.** A feature earns its place by being used. The simplest version ships first.
 
 ## Not goals

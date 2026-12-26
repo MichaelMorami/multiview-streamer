@@ -2,6 +2,29 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), plus a section on what is broken.
 
+## [0.3.0] - 2026-12-27
+
+### Added
+
+- Adverts are blocked by address, using the public EasyList and uBlock Origin lists. If a player
+  refuses to start without its adverts, allow them for the main stream with Cmd+Shift+A.
+
+### Fixed
+
+- Adverts that force themselves on top no longer cover a stream whose video has started.
+- A hidden toolbar comes back while the pointer is at the top of the window. **Keep** makes it stay.
+- Two equal streams sit side by side, unless stacking makes them clearly larger.
+- Embedded players may ask to use their own cookies, and sites are told about the browser engine
+  the way Chromium browsers do it. Some streams may have failed for lack of this.
+
+### Broken or limited
+
+- Adverts inside the video itself still show. So do ones placed over a page that has not started
+  its video yet, if their address is not on the lists.
+- The first start needs a few seconds to fetch the lists, and adverts can show until then.
+- Some streams that work in Chrome may still show an error here.
+- Everything else listed under 0.2.0 still applies.
+
 ## [0.2.0] - 2026-12-27
 
 ### Added

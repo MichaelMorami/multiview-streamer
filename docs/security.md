@@ -15,7 +15,7 @@ The computer and its files, the app's own window and state, and the user's atten
 | open windows or pop-ups                                                  | every request for a new window is denied                                            | `tile.ts`           |
 | send the tile to another site                                            | navigation to a different registrable domain is stopped, and the user is offered it | `tile.ts`           |
 | open other apps or use `file:` and similar links                         | only `http` and `https` are accepted                                                | `url.ts`, `tile.ts` |
-| use the camera, microphone, location, notifications, clipboard and so on | only fullscreen and media keys are permitted                                        | `main.ts`           |
+| use the camera, microphone, location, notifications, clipboard and so on | only fullscreen, protected media and a player's own cookies are permitted           | `main.ts`           |
 | download files                                                           | every download is cancelled                                                         | `main.ts`           |
 | block the app with dialogs                                               | dialogs and "leave this page?" prompts are off                                      | `tile.ts`           |
 
@@ -34,10 +34,12 @@ worst result is a wrong element enlarged in its own tile, or its own tile reload
 
 `streams.json` holds the links, readable only by the user's account. A link can contain a personal
 token, so do not post that file in an issue. Cookies stay in the app's own profile, shared between
-stream tiles but not with your normal browser. The app sends nothing anywhere itself.
+stream tiles but not with your normal browser. The app sends nothing about you
+anywhere. Its only requests of its own fetch the advert lists from GitHub, once a day.
 
 ## Accepted risks
 
+- The advert lists come from others. A bad one could stop a stream from loading, but not run code.
 - Pages can still show misleading content inside their tile, and can track visits across tiles.
 - `nodeIntegrationInSubFrames` is on. In a sandboxed page it only loads the helper in frames; it
   does not give them Node.

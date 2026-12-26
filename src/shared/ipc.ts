@@ -16,6 +16,8 @@ export interface Snapshot {
   state: AppState;
   tiles: Record<string, TileInfo>;
   toolbarVisible: boolean;
+  /** The toolbar is hidden, and shows only while the pointer is at the top of the window. */
+  toolbarPeeking: boolean;
   fullScreen: boolean;
   platform: string;
 }
@@ -23,12 +25,19 @@ export interface Snapshot {
 export type Command =
   | { type: 'add'; input: string }
   | {
-      type: 'remove' | 'promote' | 'reload' | 'toggleFill' | 'toggleMute' | 'followBlocked';
+      type:
+        | 'remove'
+        | 'promote'
+        | 'reload'
+        | 'toggleFill'
+        | 'toggleMute'
+        | 'toggleAds'
+        | 'followBlocked';
       id: string;
     }
   | { type: 'layout'; layout: Layout }
   | { type: 'sound'; sound: SoundMode }
-  | { type: 'hideToolbar' };
+  | { type: 'toolbar'; visible: boolean };
 
 export interface UiApi {
   send(command: Command): Promise<boolean>;

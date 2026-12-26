@@ -36,6 +36,19 @@ const FREEZES = `<!doctype html><title>Freezes</title><body style="margin:0">
   recorder.start(); setTimeout(() => recorder.stop(), 3500);
 </script>`;
 
+/** Adverts that try to stay above everything, each in its own way. Grey, which the video never is. */
+const STUBBORN = PLAYER.replace(
+  '<script>',
+  `<div id="pop" popover="manual"></div><div id="host"></div><script>
+  const css = 'position:fixed;inset:0;width:100vw;height:100vh;border:0;margin:0;z-index:2147483647;background:#808080;visibility:visible';
+  const cover = (parent, el = document.createElement('div')) => {
+    el.style.cssText = css.replaceAll(';', '!important;') + '!important'; if (parent) parent.append(el);
+  };
+  cover(document.body); cover(document.documentElement); cover(null, pop); pop.showPopover();
+  cover(host.attachShadow({ mode: 'closed' }));
+</script><script>`,
+);
+
 const page = (body: string) => `<!doctype html><title>Match page</title>
 <body style="margin:0;background:#fff"><div style="height:900px">Header and ads</div>${body}
 <div style="height:2000px">Comments</div>`;
@@ -46,6 +59,9 @@ export interface Site {
   other: string;
   flaky: string;
   freezes: string;
+  stubborn: string;
+  adverts: string;
+  adLists: string;
   hits(path: string): number;
 }
 
@@ -56,6 +72,8 @@ export interface App {
   snapshot(): Promise<Snapshot>;
   /** Runs code in the first frame, of any stream page, whose address contains `where`. */
   inFrame<T>(where: string, code: string): Promise<T>;
+  /** Picks an item from the application menu. */
+  menu(...path: [string, string]): Promise<void>;
   restart(): Promise<void>;
 }
 
@@ -73,14 +91,21 @@ async function serve(): Promise<{ server: Server; site: Site }> {
       ),
       '/player': PLAYER,
       '/freezes': FREEZES,
+      '/stubborn': STUBBORN,
+      '/adverts': page(
+        `<script src="${other}/ad.js"></script><script src="${other}/fine.js"></script>`,
+      ),
+      '/ad.js': '',
+      '/fine.js': '',
+      '/list.txt': '/ad.js$script\n',
       '/elsewhere': page('Elsewhere'),
       '/flaky': page('Recovered'),
     };
     const html = pages[path];
-    const status = !html ? 404 : path === '/flaky' && hit === 1 ? 503 : 200;
+    const status = html === undefined ? 404 : path === '/flaky' && hit === 1 ? 503 : 200;
     res.writeHead(status, { 'content-type': 'text/html' });
     // Deliver the page in two parts, because on a slow network a frame exists before its content.
-    res.write('<!doctype html><title>Loading</title>'.padEnd(2048));
+    if (html?.startsWith('<')) res.write('<!doctype html><title>Loading</title>'.padEnd(2048));
     setTimeout(() => res.end(html ?? 'none'), 300);
   });
   await new Promise<void>((done) => server.listen(0, done));
@@ -93,6 +118,9 @@ async function serve(): Promise<{ server: Server; site: Site }> {
       other: `http://localhost:${port}/elsewhere`,
       flaky: `${own}/flaky`,
       freezes: `${own}/freezes`,
+      stubborn: `${own}/stubborn`,
+      adverts: `${own}/adverts`,
+      adLists: `${own}/list.txt`,
       hits: (path) => counts.get(path) ?? 0,
     },
   };
@@ -106,14 +134,17 @@ export const test = base.extend<{ site: Site; mv: App }>({
     server.closeAllConnections();
     server.close();
   },
-  // biome-ignore lint/correctness/noEmptyPattern: Playwright requires a destructured argument.
-  mv: async ({}, use) => {
+  mv: async ({ site }, use) => {
     const profile = mkdtempSync(join(tmpdir(), 'multiview-'));
     const launch = async () => {
       const root = process.getuid?.() === 0 ? ['--no-sandbox'] : [];
       const app = await _electron.launch({
         args: ['.', `--user-data-dir=${profile}`, ...root],
-        env: { ...(process.env as Record<string, string>), MV_STALL_MS: '3000' },
+        env: {
+          ...(process.env as Record<string, string>),
+          MV_STALL_MS: '3000',
+          MV_AD_LISTS: site.adLists,
+        },
       });
       // Streams restored at start count as windows too, and one of them can be the first.
       const isUi = (p: Page) => p.url().endsWith('/index.html');
@@ -151,6 +182,16 @@ export const test = base.extend<{ site: Site; mv: App }>({
           },
           { where, code },
         ) as Promise<never>,
+      menu: (menu, item) =>
+        mv.app.evaluate(
+          ({ Menu }, [menu, item]) => {
+            const top = Menu.getApplicationMenu()?.items.find((i) => i.label === menu);
+            const found = top?.submenu?.items.find((i) => i.label === item);
+            if (!found) throw new Error(`No menu item ${menu} > ${item}`);
+            found.click();
+          },
+          [menu, item] as const,
+        ),
       async restart() {
         await mv.app.close();
         Object.assign(mv, await launch());
