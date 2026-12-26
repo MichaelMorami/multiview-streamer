@@ -7,7 +7,8 @@ tab with the sound, and reloading pages that die.
 When two ideas conflict, the one higher on this list wins.
 
 1. **The picture comes first.** Every pixel that is not video needs a reason. Controls live in one
-   bar that never covers a stream and can be hidden.
+   bar that never covers a stream and can be hidden. Only while you arrange the
+   streams does anything lie over them.
 2. **Any host.** The app works on what every player has in common, a video in a web page. Support
    for a particular site may add convenience, but no feature may depend on one.
 3. **Switching is instant.** Attention moves between matches all the time, so changing the main

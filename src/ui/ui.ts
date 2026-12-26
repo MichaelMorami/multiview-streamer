@@ -23,6 +23,7 @@ const addError = byId('add-error');
 const chips = byId('chips');
 const placeholders = byId('placeholders');
 const empty = byId('empty');
+const arrangeButton = byId('arrange');
 const layoutButton = byId('layout');
 const soundButton = byId('sound');
 const hideButton = byId('hide');
@@ -142,6 +143,9 @@ function render(snapshot: Snapshot): void {
     ? 'Hide the toolbar. Move the pointer to the top of the window to see it again.'
     : 'Keep the toolbar in view';
   empty.hidden = state.streams.length > 0;
+  arrangeButton.hidden = state.streams.length < 2;
+  arrangeButton.textContent = snapshot.arranging ? 'Done' : 'Arrange';
+  arrangeButton.classList.toggle('primary', snapshot.arranging);
   layoutButton.textContent = state.layout === 'focus' ? 'Layout: one large' : 'Layout: equal';
   soundButton.textContent = SOUND_LABELS[state.sound];
 
@@ -198,6 +202,10 @@ addForm.addEventListener('submit', async (event) => {
 });
 addForm.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') showAdd(false);
+});
+arrangeButton.title = 'Drag streams to other places';
+arrangeButton.addEventListener('click', () => {
+  if (latest) void api.send({ type: 'arranging', on: !latest.arranging });
 });
 layoutButton.addEventListener('click', () => {
   const layout = latest?.state.layout === 'focus' ? 'grid' : 'focus';

@@ -85,6 +85,8 @@ export interface App {
   snapshot(): Promise<Snapshot>;
   /** Runs code in the first frame, of any stream page, whose address contains `where`. */
   inFrame<T>(where: string, code: string): Promise<T>;
+  /** Opens the layer for dragging streams, and gives its page. */
+  arrange(): Promise<Page>;
   /** Picks an item from the application menu. */
   menu(...path: [string, string]): Promise<void>;
   restart(): Promise<void>;
@@ -200,6 +202,14 @@ export const test = base.extend<{ site: Site; mv: App }>({
           },
           { where, code },
         ) as Promise<never>,
+      async arrange() {
+        const isBoard = (p: Page) => p.url().endsWith('/board.html');
+        const opened = mv.app.waitForEvent('window', { predicate: isBoard });
+        await mv.ui.getByRole('button', { name: 'Arrange' }).click();
+        const board = await opened;
+        await board.locator('.tile').first().waitFor();
+        return board;
+      },
       menu: (menu, item) =>
         mv.app.evaluate(
           ({ Menu }, [menu, item]) => {

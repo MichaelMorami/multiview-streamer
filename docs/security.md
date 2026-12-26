@@ -11,7 +11,7 @@ The computer and its files, the app's own window and state, and the user's atten
 | A stream page cannot                                                     | Because                                                                             | Where               |
 | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- | ------------------- |
 | run code on the computer                                                 | sandboxed process, no Node access, isolated helper                                  | `tile.ts`           |
-| reach the app's interface                                                | separate view and session; commands are accepted only from the app's own page       | `main.ts`           |
+| reach the app's interface                                                | separate view and session; commands are accepted only from the app's own pages      | `main.ts`           |
 | open windows or pop-ups                                                  | every request for a new window is denied                                            | `tile.ts`           |
 | send the tile to another site                                            | navigation to a different registrable domain is stopped, and the user is offered it | `tile.ts`           |
 | open other apps or use `file:` and similar links                         | only `http` and `https` are accepted                                                | `url.ts`, `tile.ts` |

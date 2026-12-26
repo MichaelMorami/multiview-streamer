@@ -32,6 +32,7 @@ export type Action =
   | { type: 'add'; id: string; url: string }
   | { type: 'remove'; id: string }
   | { type: 'promote'; id: string }
+  | { type: 'swap'; id: string; with: string }
   | { type: 'navigated'; id: string; url: string }
   | { type: 'toggleFill'; id: string }
   | { type: 'toggleMute'; id: string }
@@ -49,6 +50,11 @@ export const EMPTY_STATE: AppState = {
 
 function edit(state: AppState, id: string, change: (s: Stream) => Stream): AppState {
   return { ...state, streams: state.streams.map((s) => (s.id === id ? change(s) : s)) };
+}
+
+function traded(streams: Stream[], a: string, b: string): Stream[] {
+  const find = (id: string) => streams.find((s) => s.id === id) as Stream;
+  return streams.map((s) => (s.id === a ? find(b) : s.id === b ? find(a) : s));
 }
 
 export function reduce(state: AppState, action: Action): AppState {
@@ -74,18 +80,25 @@ export function reduce(state: AppState, action: Action): AppState {
       return { ...state, streams, mainId };
     }
     case 'promote': {
-      const to = state.streams.findIndex((s) => s.id === action.id);
-      const from = state.streams.findIndex((s) => s.id === state.mainId);
-      const next = state.streams[to];
-      const previous = state.streams[from];
-      if (!next || to === from) return state;
-      const streams = [...state.streams];
+      if (action.id === state.mainId || !state.streams.some((s) => s.id === action.id))
+        return state;
       // The two trade places, so every other tile stays where the eye expects it.
-      if (state.layout === 'focus' && previous) {
-        streams[from] = next;
-        streams[to] = previous;
-      }
+      const streams =
+        state.layout === 'focus' && state.mainId
+          ? traded(state.streams, action.id, state.mainId)
+          : state.streams;
       return { ...state, streams, mainId: action.id };
+    }
+    case 'swap': {
+      const { id, with: other } = action;
+      if (id === other || ![id, other].every((x) => state.streams.some((s) => s.id === x))) {
+        return state;
+      }
+      // The large place belongs to the main stream, so whichever moves there becomes that.
+      if (state.layout === 'focus' && (id === state.mainId || other === state.mainId)) {
+        return reduce(state, { type: 'promote', id: id === state.mainId ? other : id });
+      }
+      return { ...state, streams: traded(state.streams, id, other) };
     }
     case 'navigated':
       return isWebUrl(action.url)

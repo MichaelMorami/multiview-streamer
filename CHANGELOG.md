@@ -2,6 +2,19 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), plus a section on what is broken.
 
+## [0.4.0-alpha.2] - 2026-12-27
+
+### Added
+
+- **Arrange** (Cmd+D): drag any stream onto another and the two trade places, in both layouts. In
+  the one large layout, dropping a stream on the large place makes it the main one. **Done** or Esc
+  goes back to watching.
+
+### Broken or limited
+
+- While arranging, clicks do not reach the streams.
+- Everything listed under 0.4.0-alpha.1 still applies.
+
 ## [0.4.0-alpha.1] - 2026-12-27
 
 ### Added

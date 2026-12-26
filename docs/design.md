@@ -15,7 +15,7 @@ main process (src/main)         owns the state, the window and the streams
  ├─ adblock.ts which requests are for adverts
  ├─ tile.ts    one stream: its view, what its page may do, when to reload it
  └─ store.ts   streams.json in the app's data folder
-interface (src/ui)              draws the toolbar and placeholders; sends commands, holds no state
+interface (src/ui)              draws the toolbar, placeholders and drag layer; sends commands, holds no state
 page helper (src/tile)          runs in every frame of a stream page, isolated from its scripts
 shared (src/shared)             plain functions: layout, state changes, links, retry times
 ```
@@ -34,6 +34,9 @@ updates or removes tiles to match and saves the state.
 - **Equal:** the column count that gives the largest 16:9 tile, and more columns when it is a tie.
 
 Choosing a new main stream swaps two tiles. In the equal layout nothing moves, only the sound.
+
+Stream pages keep the pointer to themselves, so dragging needs a layer above them. **Arrange** puts
+a see-through page of the app's own (`board.ts`) there, and removes it afterwards.
 
 ## Showing only the video
 
