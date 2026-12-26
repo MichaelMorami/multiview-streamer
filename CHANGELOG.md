@@ -2,6 +2,21 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), plus a section on what is broken.
 
+## [0.4.0-alpha.4] - 2026-12-27
+
+### Added
+
+- Favourite sites: click the star on a stream to keep its site. Your favourites appear when you add
+  a stream, and in the empty window. One click opens the site in a new tile.
+- Until a video plays, a link that would open a new window on the same site opens in the tile, so
+  you can browse from a favourite to a match.
+
+### Broken or limited
+
+- A link that opens a new window on a different site is still blocked as a pop-up.
+- A favourite is the site's front page, not the page you were on.
+- Everything listed under 0.4.0-alpha.3 still applies.
+
 ## [0.4.0-alpha.3] - 2026-12-27
 
 ### Added

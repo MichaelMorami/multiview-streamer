@@ -290,3 +290,32 @@ test('resizes streams by dragging their edges, remembers it and resets it', asyn
   await mv.ui.getByRole('button', { name: 'Reset sizes' }).click();
   await expect.poll(width).toBe(before);
 });
+
+test('keeps favourite sites, and follows their links to a match', async ({ mv, site }) => {
+  await mv.add(site.match);
+  await mv.ui.getByRole('button', { name: 'Add 127.0.0.1 to favourites' }).click();
+  await mv.ui.getByRole('button', { name: 'Remove', exact: true }).click();
+
+  await mv.restart();
+  await expect(mv.ui.getByText('Nothing playing yet')).toBeVisible();
+  await mv.ui.locator('#empty').getByRole('button', { name: '127.0.0.1', exact: true }).click();
+  await expect.poll(() => site.hits('/')).toBe(1);
+  await expect
+    .poll(() => mv.inFrame('127.0.0.1', `document.querySelector('a')?.click(); location.pathname`))
+    .toBe('/match');
+  await expect.poll(() => mv.inFrame('/player', VIDEO_BOX)).toBe('0,0,0,0');
+
+  // Once the video plays, new windows are pop-ups again.
+  await mv.ui.waitForTimeout(11_000);
+  await mv.inFrame('/match', `window.open('/flaky'); 1`);
+  await expect
+    .poll(async () => Object.values((await mv.snapshot()).tiles)[0]?.blockedPopups)
+    .toBe(1);
+
+  await mv.ui.locator('#add').click();
+  await mv.ui
+    .locator('#add-form')
+    .getByRole('button', { name: 'Remove 127.0.0.1 from favourites' })
+    .click();
+  await expect(mv.ui.locator('#add-form .favourite')).toHaveCount(0);
+});

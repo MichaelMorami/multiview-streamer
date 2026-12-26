@@ -36,6 +36,22 @@ describe('streams', () => {
   });
 });
 
+describe('favourites', () => {
+  it('keeps the front page of a site, once, and drops it again', () => {
+    const toggle = (s: AppState, link: string) => reduce(s, { type: 'toggleFavourite', url: link });
+    const one = toggle(EMPTY_STATE, 'https://a.example/match/7?token=secret');
+    expect(one.favourites).toEqual(['https://a.example/']);
+    expect(toggle(one, 'https://b.example/').favourites).toHaveLength(2);
+    expect(toggle(one, 'https://a.example/other').favourites).toEqual([]);
+    expect(toggle(one, 'file:///etc')).toBe(one);
+  });
+
+  it('reads saved ones without trusting them', () => {
+    const favourites = ['https://a.example/x', 'https://a.example/', 5, 'javascript:1', null];
+    expect(parseState({ favourites }).favourites).toEqual(['https://a.example/']);
+  });
+});
+
 describe('swapping two streams', () => {
   const swap = (s: AppState, id: string, other: string) =>
     reduce(s, { type: 'swap', id, with: other });

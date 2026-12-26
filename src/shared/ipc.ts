@@ -43,6 +43,7 @@ export type Command =
   | { type: 'swap'; id: string; with: string }
   | { type: 'resize'; id: string; edges: { edge: Edge; to: number }[] }
   | { type: 'resetSizes' }
+  | { type: 'toggleFavourite'; url: string }
   | { type: 'arranging'; on: boolean }
   | { type: 'layout'; layout: Layout }
   | { type: 'sound'; sound: SoundMode }
