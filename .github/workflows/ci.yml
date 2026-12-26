@@ -7,7 +7,8 @@ permissions:
   contents: read
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # A run on main may be publishing a release, so let it finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
@@ -40,8 +41,9 @@ jobs:
         if: failure()
         with: { name: playwright-report, path: playwright-report, retention-days: 7 }
 
-  # GitHub's free Mac machines can take many minutes to become available, so pull requests do not
-  # wait for one. Merges are checked here, and the release workflow repeats this before publishing.
+  # GitHub's free Mac machines can take many minutes to become available, and a job that waits 15
+  # minutes is dropped. So pull requests do not use one, and a merge uses exactly one, whose app is
+  # the one that gets published.
   mac:
     name: Mac tests and packaging
     if: github.event_name == 'push'
@@ -49,10 +51,59 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # No dependency cache here, so that nothing left by another run can enter a release.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 24, cache: npm }
+        with: { node-version: 24 }
       - run: npm ci
       - run: npx electron --version
       - run: npm run test:e2e
       - run: npm run dist
       - run: scripts/smoke-mac.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac-app
+          path: |
+            release/*.dmg
+            release/*.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Release a new version
+    needs: [check, e2e, mac]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: publish
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - name: Find a version that is not released yet
+        run: |
+          tag="v$(node -p "require('./package.json').version")"
+          if [ -n "$(git ls-remote --tags origin "refs/tags/$tag")" ]; then
+            echo "$tag is already released."
+          else
+            echo "TAG=$tag" >> "$GITHUB_ENV"
+          fi
+      - name: Tag and publish
+        if: env.TAG != ''
+        run: |
+          gh run download "$GITHUB_RUN_ID" --name mac-app --dir app
+          # Only in this checkout, for the work log. Publishing creates the real tag.
+          git tag "$TAG"
+          {
+            node scripts/release-notes.mjs "$TAG"
+            echo
+            echo "### Work log"
+            echo
+            node scripts/worklog.mjs summary "$TAG"
+          } > notes.md
+          node scripts/worklog.mjs report > worklog.csv
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md \
+            app/*.dmg app/*.zip worklog.csv
