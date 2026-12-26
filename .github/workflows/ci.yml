@@ -22,9 +22,9 @@ jobs:
       - run: npm run check
 
   e2e:
-    name: Regression tests on macOS
-    runs-on: macos-latest
-    timeout-minutes: 20
+    name: Regression tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -32,13 +32,19 @@ jobs:
       - run: npm ci
       # Electron downloads itself on first use; do that once, before tests run side by side.
       - run: npx electron --version
-      - run: npm run test:e2e
+      # Ubuntu blocks the feature that Chromium's sandbox needs. Allow it, so that the tests run
+      # with the sandbox on, as users do.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: xvfb-run -a npm run test:e2e
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with: { name: playwright-report, path: playwright-report, retention-days: 7 }
 
-  package:
-    name: Mac app builds and starts
+  # GitHub's free Mac machines can take many minutes to become available, so pull requests do not
+  # wait for one. Merges are checked here, and the release workflow repeats this before publishing.
+  mac:
+    name: Mac tests and packaging
+    if: github.event_name == 'push'
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
@@ -46,9 +52,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - run: npm ci
+      - run: npx electron --version
+      - run: npm run test:e2e
       - run: npm run dist
-        env:
-          # The builder skips signing in pull requests to protect certificates. The ad-hoc signature
-          # uses none, and there are no secrets here, so sign as a release would.
-          CSC_FOR_PULL_REQUEST: "true"
       - run: scripts/smoke-mac.sh
