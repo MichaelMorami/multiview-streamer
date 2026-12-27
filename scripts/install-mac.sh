@@ -40,7 +40,8 @@ main() {
   installed="$target/$name"
   trap cleanup EXIT
 
-  curl -fsSL "$api?per_page=100" -o "$work/releases.json" || fail 'GitHub could not be reached.'
+  curl -fsSL "$api?per_page=100" -o "$work/releases.json" ||
+    fail 'GitHub could not be reached, or it got too many requests from this network. Try again in an hour.'
   found=$(perl -MJSON::PP -0777 -e '
     my ($version, $arch, $file) = @ARGV;
     open my $in, "<", $file or die;
