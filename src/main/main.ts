@@ -71,6 +71,9 @@ interface Pane {
   screen?: string;
   /** Lies over the streams while the user drags them around. They would keep the pointer otherwise. */
   board?: WebContentsView;
+  toolbar: boolean;
+  /** Its toolbar is hidden, and shows only while the pointer is at the top. */
+  peeking: boolean;
 }
 
 /** The app's window, then one for each other screen in use. A stream's screen is an index in here. */
@@ -83,8 +86,6 @@ let quitting = false;
 let streamSession: Session;
 let stateFile = '';
 let state: AppState;
-let toolbarVisible = true;
-let toolbarPeeking = false;
 let peekTimer: NodeJS.Timeout | undefined;
 let saveTimer: NodeJS.Timeout | undefined;
 let sleepBlocker: number | undefined;
@@ -198,19 +199,20 @@ function house(id: string, tile: Tile, { window, board }: Pane): void {
   if (board) window.contentView.addChildView(board);
 }
 
-/** The part of a window that belongs to the streams. Only the app's own window has a toolbar. */
+/** The part of a window that belongs to the streams, which is all but the toolbar. */
 function stage(index: number): Rect {
   const [width = 0, height = 0] = panes[index]?.window.getContentSize() ?? [];
-  const top = index === 0 && (toolbarVisible || toolbarPeeking) ? TOOLBAR_HEIGHT : 0;
+  const pane = panes[index];
+  const top = pane?.toolbar || pane?.peeking ? TOOLBAR_HEIGHT : 0;
   return { x: 0, y: top, width, height: Math.max(0, height - top) };
 }
 
-function setArranging(on: boolean): void {
+function setArranging(on: boolean, from = focusedScreen()): void {
   if (!win || on === arranging || (on && !canArrange(state))) return;
   arranging = on;
   goal = null;
   layBoards();
-  if (on) panes[0]?.board?.webContents.focus();
+  if (on) panes[from]?.board?.webContents.focus();
   arrange();
 }
 
@@ -263,17 +265,17 @@ function publish(): void {
     ),
     displays: screen.getAllDisplays().length,
     goal,
-    toolbarVisible,
-    toolbarPeeking,
     arranging,
     platform: process.platform,
   };
-  panes.forEach(({ window, board }, index) => {
+  panes.forEach(({ window, board, toolbar, peeking }, index) => {
     if (window.isDestroyed()) return;
     const snapshot: Snapshot = {
       ...common,
       screen: index,
       stage: stage(index),
+      toolbarVisible: toolbar,
+      toolbarPeeking: peeking,
       fullScreen: window.isFullScreen(),
     };
     for (const page of [window.webContents, board?.webContents]) {
@@ -331,8 +333,18 @@ function moveToNextScreen(id: string): void {
   dispatch({ type: 'move', id, screen: (screenOf(state, stream) + 1) % state.openScreens.length });
 }
 
-function openScreensMenu(): void {
-  if (win) showScreensMenu(win, state.home, state.chosen, choose);
+function openScreensMenu(from: number): void {
+  const window = panes[from]?.window;
+  if (window) showScreensMenu(window, state.home, state.chosen, choose);
+}
+
+/** The screen that the user is working on, for the menu and its shortcuts. */
+function focusedScreen(): number {
+  const focused = BrowserWindow.getFocusedWindow();
+  return Math.max(
+    0,
+    panes.findIndex((p) => p.window === focused),
+  );
 }
 
 /** Which screens the app uses besides the one its window is on. */
@@ -383,7 +395,7 @@ function openPane(name: string, display: Display): Pane {
   });
   void window.loadFile(join(__dirname, 'index.html'), { query: { screen: 'other' } });
   coverScreen(window);
-  return { window, screen: name };
+  return { window, screen: name, toolbar: true, peeking: false };
 }
 
 function keepAwake(on: boolean): void {
@@ -395,30 +407,38 @@ function keepAwake(on: boolean): void {
   }
 }
 
-function setToolbar(visible: boolean): void {
-  toolbarVisible = visible;
-  toolbarPeeking = false;
+function setToolbar(index: number, visible: boolean): void {
+  const pane = panes[index];
+  if (!pane) return;
+  pane.toolbar = visible;
+  pane.peeking = false;
   clearInterval(peekTimer);
   // The streams cover the window and keep pointer events to themselves, so look where it is.
-  if (!visible) peekTimer = setInterval(updatePeek, PEEK_CHECK_MS);
+  if (panes.some((p) => !p.toolbar)) peekTimer = setInterval(updatePeek, PEEK_CHECK_MS);
   showWindowButtons();
   arrange();
 }
 
+/** On macOS, the buttons of the app's own window sit inside its toolbar. */
 function showWindowButtons(): void {
-  if (process.platform !== 'darwin') return;
-  win?.setWindowButtonVisibility(toolbarVisible || toolbarPeeking);
+  const [own] = panes;
+  if (process.platform !== 'darwin' || !own) return;
+  own.window.setWindowButtonVisibility(own.toolbar || own.peeking);
 }
 
 function updatePeek(): void {
-  if (!win) return;
   const pointer = screen.getCursorScreenPoint();
-  const { x, y, width } = win.getContentBounds();
-  const depth = pointer.y - y;
-  const inside = pointer.x >= x && pointer.x < x + width && depth >= 0;
-  const peek = inside && depth < (toolbarPeeking ? TOOLBAR_HEIGHT : PEEK_EDGE);
-  if (peek === toolbarPeeking) return;
-  toolbarPeeking = peek;
+  let changed = false;
+  for (const pane of panes) {
+    const { x, y, width } = pane.window.getContentBounds();
+    const depth = pointer.y - y;
+    const inside = pointer.x >= x && pointer.x < x + width && depth >= 0;
+    const peek = !pane.toolbar && inside && depth < (pane.peeking ? TOOLBAR_HEIGHT : PEEK_EDGE);
+    if (peek === pane.peeking) continue;
+    pane.peeking = peek;
+    changed = true;
+  }
+  if (!changed) return;
   showWindowButtons();
   arrange();
 }
@@ -448,7 +468,7 @@ function run(command: Command, from: number): boolean {
     case 'add': {
       const url = parseStreamUrl(String(command.input));
       if (!url || state.streams.length >= MAX_STREAMS) return false;
-      dispatch({ type: 'add', id: randomUUID(), url });
+      dispatch({ type: 'add', id: randomUUID(), url, screen: from });
       return true;
     }
     case 'promote':
@@ -486,13 +506,13 @@ function run(command: Command, from: number): boolean {
       moveToNextScreen(command.id);
       return true;
     case 'chooseScreens':
-      openScreensMenu();
+      openScreensMenu(from);
       return true;
     case 'toggleFavourite':
       dispatch({ type: 'toggleFavourite', url: String(command.url) });
       return true;
     case 'arranging':
-      setArranging(command.on === true);
+      setArranging(command.on === true, from);
       return true;
     case 'toggleAds':
       toggleAds(command.id);
@@ -516,7 +536,7 @@ function run(command: Command, from: number): boolean {
       if (SOUND_MODES.includes(command.sound)) dispatch(command);
       return true;
     case 'toolbar':
-      setToolbar(command.visible === true);
+      setToolbar(from, command.visible === true);
       return true;
     default:
       return false;
@@ -613,7 +633,7 @@ function createWindow(): void {
     trafficLightPosition: { x: 14, y: 13 },
     webPreferences: uiPreferences(),
   });
-  panes = [{ window: win }];
+  panes = [{ window: win, toolbar: true, peeking: false }];
   guardUi(win.webContents);
   win.on('resize', arrange);
   win.on('enter-full-screen', arrange);
@@ -648,9 +668,11 @@ function installMenu(): void {
   Menu.setApplicationMenu(
     buildMenu({
       openAdd: () => {
-        if (!toolbarVisible) setToolbar(true);
-        win?.webContents.focus();
-        win?.webContents.send('ui:open-add');
+        const index = focusedScreen();
+        const pane = panes[index];
+        if (!pane?.toolbar) setToolbar(index, true);
+        pane?.window.webContents.focus();
+        pane?.window.webContents.send('ui:open-add');
       },
       reopen: () => dispatch({ type: 'reopen', id: randomUUID() }),
       promoteAt: (index) => {
@@ -665,20 +687,18 @@ function installMenu(): void {
       toggleMuteMain: withMain((s) => toggleMute(s.id)),
       toggleAdsMain: withMain((s) => toggleAds(s.id)),
       toggleLayout: () => {
-        // On the screen that the user is working on.
-        const focused = BrowserWindow.getFocusedWindow();
-        const index = Math.max(
-          0,
-          panes.findIndex((p) => p.window === focused),
-        );
+        const index = focusedScreen();
         const { layout } = viewOf(state, index);
         dispatch({ type: 'layout', layout: next(LAYOUTS, layout), screen: index });
       },
       toggleArranging: () => setArranging(!arranging),
-      chooseScreens: openScreensMenu,
+      chooseScreens: () => openScreensMenu(focusedScreen()),
       moveMainToNextScreen: withMain((s) => moveToNextScreen(s.id)),
       cycleSound: () => dispatch({ type: 'sound', sound: next(SOUND_MODES, state.sound) }),
-      toggleToolbar: () => setToolbar(!toolbarVisible),
+      toggleToolbar: () => {
+        const index = focusedScreen();
+        setToolbar(index, !panes[index]?.toolbar);
+      },
     }),
   );
 }

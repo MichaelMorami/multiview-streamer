@@ -32,7 +32,7 @@ const addError = byId('add-error');
 const chips = byId('chips');
 const placeholders = byId('placeholders');
 const empty = byId('empty');
-const free = byId('free');
+const emptyHint = byId('empty-hint');
 const screensButton = byId('screens');
 const resetButton = byId('reset-sizes');
 const arrangeButton = byId('arrange');
@@ -55,9 +55,9 @@ const ICONS = {
 };
 
 const SOUND_LABELS: Record<SoundMode, string> = {
-  quiet: 'Sound: others quiet',
-  main: 'Sound: main only',
-  all: 'Sound: all',
+  quiet: 'others quiet',
+  main: 'main only',
+  all: 'all',
 };
 const NEXT_SOUND: Record<SoundMode, SoundMode> = { quiet: 'main', main: 'all', all: 'quiet' };
 
@@ -81,6 +81,16 @@ function button(label: string, content: Node | string, command: Command, classNa
   element.append(content);
   element.addEventListener('click', () => void api.send(command));
   return element;
+}
+
+/** Writes what a button does and its setting. A narrow window shows only the setting. */
+function label(element: HTMLElement, what: string, setting: string): void {
+  if (element.textContent === what + setting) return;
+  const prefix = document.createElement('span');
+  prefix.className = 'what';
+  prefix.textContent = what;
+  element.replaceChildren(prefix, setting);
+  element.setAttribute('aria-label', what + setting);
 }
 
 function favourite(site: string): HTMLElement {
@@ -199,27 +209,31 @@ let lastFavourites = '';
 function render(snapshot: Snapshot): void {
   latest = snapshot;
   const { state, tiles } = snapshot;
-  document.body.classList.toggle('mac', snapshot.platform === 'darwin');
+  // Only the app's own window has its window buttons inside the toolbar.
+  document.body.classList.toggle('mac', snapshot.platform === 'darwin' && snapshot.screen === 0);
   document.body.classList.toggle('fullscreen', snapshot.fullScreen);
   document.body.classList.toggle(
     'no-toolbar',
-    snapshot.screen > 0 || (!snapshot.toolbarVisible && !snapshot.toolbarPeeking),
+    !snapshot.toolbarVisible && !snapshot.toolbarPeeking,
   );
   hideButton.textContent = snapshot.toolbarVisible ? 'Hide' : 'Keep';
   hideButton.title = snapshot.toolbarVisible
     ? 'Hide the toolbar. Move the pointer to the top of the window to see it again.'
     : 'Keep the toolbar in view';
   const view = viewOf(state, snapshot.screen);
-  empty.hidden = snapshot.screen > 0 || state.streams.length > 0;
-  free.hidden = !empty.hidden || view.streams.length > 0;
+  empty.hidden = view.streams.length > 0;
+  emptyHint.textContent =
+    state.streams.length > 0
+      ? 'Add a stream to this screen, or choose Arrange on any screen and drag one here.'
+      : 'Add the link of any page that plays video. Add more and they share the window.';
   screensButton.hidden = snapshot.displays < 2;
-  screensButton.textContent = `Screens: ${state.openScreens.length} of ${snapshot.displays}`;
+  label(screensButton, 'Screens: ', `${state.openScreens.length} of ${snapshot.displays}`);
   resetButton.hidden = !snapshot.arranging || !canReset(view);
   arrangeButton.hidden = !canArrange(state);
   arrangeButton.textContent = snapshot.arranging ? 'Done' : 'Arrange';
   arrangeButton.classList.toggle('primary', snapshot.arranging);
-  layoutButton.textContent = state.layout === 'focus' ? 'Layout: one large' : 'Layout: equal';
-  soundButton.textContent = SOUND_LABELS[state.sound];
+  label(layoutButton, 'Layout: ', view.layout === 'focus' ? 'one large' : 'equal');
+  label(soundButton, 'Sound: ', SOUND_LABELS[state.sound]);
 
   // Snapshots come often while resizing; rebuilding unchanged chips would lose hover and focus.
   const favouriteKey = JSON.stringify(state.favourites);
@@ -244,8 +258,15 @@ function render(snapshot: Snapshot): void {
     lastChips = chipKey;
     const isFavourite = (s: Stream) => state.favourites.includes(siteOf(s.url) ?? '');
     chips.replaceChildren(
-      ...state.streams.map((s, i) =>
-        chip(s, tiles[s.id], i, s.id === state.mainId, isFavourite(s), nextScreen(state, s)),
+      ...view.streams.map((s) =>
+        chip(
+          s,
+          tiles[s.id],
+          state.streams.indexOf(s),
+          s.id === state.mainId,
+          isFavourite(s),
+          nextScreen(state, s),
+        ),
       ),
     );
   }
@@ -299,10 +320,14 @@ arrangeButton.addEventListener('click', () => {
   if (latest) void api.send({ type: 'arranging', on: !latest.arranging });
 });
 layoutButton.addEventListener('click', () => {
-  const layout = latest?.state.layout === 'focus' ? 'grid' : 'focus';
+  if (!latest) return;
+  const { layout: current } = viewOf(latest.state, latest.screen);
+  const layout = current === 'focus' ? 'grid' : 'focus';
   void api.send({ type: 'layout', layout });
 });
 screensButton.title = 'Choose the screens that the app uses';
+layoutButton.title = 'Layout of this screen: one large stream, or all equal';
+soundButton.title = 'Sound: which streams you hear, on every screen';
 screensButton.addEventListener('click', () => {
   void api.send({ type: 'chooseScreens' });
 });

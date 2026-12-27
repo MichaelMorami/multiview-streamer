@@ -504,6 +504,12 @@ test('fills a second screen, trades streams with it, and copes without it', asyn
     return state.streams.map(({ id }) => tiles[id]?.screen).join('');
   };
   const isBoard = (p: Page) => p.url().endsWith('/board.html');
+  /** The app's page on the second screen, which has a toolbar of its own. */
+  const other = async () => {
+    const found = () => mv.app.windows().find((p) => p.url().includes('?screen='));
+    await expect.poll(() => !!found()).toBe(true);
+    return found() as Page;
+  };
 
   for (const url of [site.match, site.other, site.other]) await mv.add(url);
   await expect.poll(() => mv.inFrame('/player', VIDEO_BOX)).toBe('0,0,0,0');
@@ -518,7 +524,10 @@ test('fills a second screen, trades streams with it, and copes without it', asyn
 
   // The page that plays goes to the other window and back without loading again.
   const [main, second] = (await mv.snapshot()).state.streams.map((s) => s.id) as [string, string];
-  await mv.ui.locator(`.chip[data-id="${second}"] .name`).click();
+  const there = await other();
+  await expect(mv.ui.locator('.chip')).toHaveCount(1);
+  await expect(there.locator('.chip')).toHaveCount(2);
+  await there.locator(`.chip[data-id="${second}"] .name`).click();
   await expect.poll(async () => (await mv.snapshot()).tiles[main]?.screen).toBe(1);
   await expect.poll(() => mv.inFrame('/player', VIDEO_BOX)).toBe('0,0,0,0');
 
@@ -527,7 +536,8 @@ test('fills a second screen, trades streams with it, and copes without it', asyn
   await expect.poll(() => mv.app.windows().filter(isBoard).length).toBe(2);
   const boards = mv.app.windows().filter(isBoard);
   const ofApp = async () => {
-    for (const board of boards) if (await board.locator('#own-screen').isHidden()) return board;
+    for (const board of boards)
+      if ((await board.locator(`[data-id="${second}"]`).count()) > 0) return board;
     throw new Error('No board');
   };
   await Promise.all(boards.map((b) => b.locator('.tile').first().waitFor()));
@@ -556,26 +566,44 @@ test('fills a second screen, trades streams with it, and copes without it', asyn
     await box.dispatchEvent('pointerup', { ...pointer, clientX: x, clientY: y });
   };
   const chip = mv.ui.locator(`.chip[data-id="${second}"]`);
+  const thereChip = there.locator(`.chip[data-id="${second}"]`);
   // At the side of the other screen it becomes a column there.
   await drag(point.left + 20, point.top + 200, null);
   await expect
     .poll(async () => (await mv.snapshot()).tiles[second])
-    .toMatchObject({ screen: 1, rect: { x: 0, y: 0, height: point.height } });
-  await chip.getByRole('button', { name: 'Put back among the streams' }).click();
-  await chip.getByRole('button', { name: /^Move to/ }).click();
+    .toMatchObject({ screen: 1, rect: { x: 0, y: 40, height: point.height - 40 } });
+  await thereChip.getByRole('button', { name: 'Put back among the streams' }).click();
+  await thereChip.getByRole('button', { name: /^Move to/ }).click();
   await chip.locator('.name').click();
   await expect.poll(async () => (await mv.snapshot()).state.mainId).toBe(second);
   await box.waitFor();
   // On the edge of a stream it joins that screen, although streams fill all of it.
   await drag(point.left + rect.x + 100, point.top + rect.y + 20, null);
   await expect.poll(where).toBe('111');
-  await chip.getByRole('button', { name: /^Move to/ }).click();
+  await thereChip.getByRole('button', { name: /^Move to/ }).click();
   await expect.poll(async () => (await mv.snapshot()).tiles[second]?.screen).toBe(0);
   const now = (await mv.snapshot()).tiles[main]?.rect ?? rect;
   await drag(point.left + now.x + now.width / 2, point.top + now.y + now.height / 2, main);
   await expect.poll(async () => (await mv.snapshot()).tiles[main]?.screen).toBe(0);
   expect((await mv.snapshot()).state.mainId).toBe(main);
   expect(site.hits('/match')).toBe(1);
+
+  // What a toolbar does counts for its own screen, except for the sound.
+  await there.getByRole('button', { name: 'Layout: equal' }).click();
+  await expect(there.locator('#layout')).toHaveText('Layout: one large');
+  expect((await mv.snapshot()).state.layout).toBe('focus');
+  await there.locator('#sound').click();
+  await expect(mv.ui.locator('#sound')).toHaveText('Sound: main only');
+  await there.getByRole('button', { name: 'Done' }).click();
+  await there.locator('#add').click();
+  await there.locator('#add-input').fill(site.other);
+  await there.locator('#add-input').press('Enter');
+  await expect(there.locator('.chip')).toHaveCount(3);
+  await there.getByRole('button', { name: 'Remove', exact: true }).last().click();
+  await expect(there.locator('.chip')).toHaveCount(2);
+  await there.locator('#hide').click();
+  await expect(there.locator('#toolbar')).toBeHidden();
+  await expect(mv.ui.locator('#toolbar')).toBeVisible();
 
   const settled = await where();
   // Without the screen everything is in one window, and with it everything returns.

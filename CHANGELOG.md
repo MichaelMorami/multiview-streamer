@@ -2,7 +2,7 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), plus a section on what is broken.
 
-## [0.5.0-alpha.2] - 2026-12-27
+## [0.5.0-alpha.3] - 2026-12-27
 
 ### Added
 
@@ -15,6 +15,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com), plus a sectio
 - Drag the green lines to change a column's width and the heights in it. **Reset sizes** goes back to
   automatic sizes.
 
+### Fixed
+
+- A drag in **Arrange** that the system interrupts no longer leaves the streams stuck out of place.
+
 ### Broken or limited
 
 - Tested on Linux with imitation pages only, not with real sites like Sofascore or Fotmob. If such a
@@ -23,7 +27,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com), plus a sectio
 - A stream in a column cannot be the main one until it is put back.
 - A stream dragged to another screen cannot be stacked there in one go. Drop it at the side or among
   the streams first.
-- Everything listed under 0.5.0-alpha.1 still applies.
+- Everything listed under 0.5.0-alpha.2 still applies.
+
+## [0.5.0-alpha.2] - 2026-12-27
+
+### Added
+
+- Each screen has its own toolbar, with only the streams on that screen. Its layout, sizes and Hide
+  count for that screen, and Add stream adds there. Sound, Arrange and Screens work for all of them.
+
+### Changed
+
+- On a screen with **one large**, choosing a stream as the main one now makes it large there. From a
+  screen with equal tiles it still trades places with the main stream.
+- In a window up to 1600 pixels wide, the buttons show only their setting, to leave room for the
+  streams.
+- Shortcuts such as Cmd+N, Cmd+L and Cmd+B work on the screen you are using.
+
+### Broken or limited
+
+- The main stream is marked only on the screen that it is on.
+- Everything listed under 0.5.0-alpha.1 still applies, except that the toolbar was on one screen.
 
 ## [0.5.0-alpha.1] - 2026-12-27
 

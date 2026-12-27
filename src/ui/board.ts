@@ -5,7 +5,7 @@ import { type Divider, dividersOf, dropAction, landing } from '../shared/drop';
 import type { Snapshot } from '../shared/ipc';
 import type { Rect } from '../shared/layout';
 import type { Edge } from '../shared/resize';
-import { type Action, canReset, screenOf, viewOf } from '../shared/state';
+import { type Action, screenOf, viewOf } from '../shared/state';
 import { hostOf } from '../shared/url';
 
 const api = window.multiview;
@@ -13,9 +13,6 @@ const board = document.getElementById('board') as HTMLElement;
 const zones = [...document.querySelectorAll<HTMLElement>('.zone')];
 const landingBox = document.getElementById('landing') as HTMLElement;
 const goalHint = document.getElementById('goal-hint') as HTMLElement;
-const ownScreen = document.getElementById('own-screen') as HTMLElement;
-const layoutButton = document.getElementById('board-layout') as HTMLElement;
-const resetButton = document.getElementById('board-reset') as HTMLElement;
 const boxes = new Map<string, HTMLElement>();
 const dividers = new Map<string, HTMLElement>();
 let latest: Snapshot | undefined;
@@ -205,10 +202,6 @@ function render(snapshot: Snapshot): void {
       .filter((s) => snapshot.tiles[s.id] && screenOf(snapshot.state, s) === snapshot.screen)
       .map((s) => s.id),
   );
-  const view = viewOf(snapshot.state, snapshot.screen);
-  ownScreen.hidden = snapshot.screen === 0;
-  layoutButton.textContent = view.layout === 'focus' ? 'Layout: one large' : 'Layout: equal';
-  resetButton.hidden = !canReset(view);
   // The box under the pointer has to stay put until it is dropped.
   if (held && here.has(held.id)) return;
   for (const [id, box] of boxes) {
@@ -227,7 +220,9 @@ function render(snapshot: Snapshot): void {
     const label = box.querySelector('span');
     if (label) label.textContent = info.title || hostOf(url);
   }
-  renderDividers(dividersOf(view, { ...snapshot.stage, x: 0, y: 0 }));
+  renderDividers(
+    dividersOf(viewOf(snapshot.state, snapshot.screen), { ...snapshot.stage, x: 0, y: 0 }),
+  );
   const goal = snapshot.goal?.screen === snapshot.screen ? snapshot.goal : undefined;
   markGoal(goal?.id ?? undefined);
   markZones(goal?.side ?? undefined);
@@ -245,10 +240,4 @@ window.addEventListener('keydown', (event) => {
   if (held) letGo();
   else void api.send({ type: 'arranging', on: false });
 });
-layoutButton.addEventListener('click', () => {
-  if (!latest) return;
-  const { layout } = viewOf(latest.state, latest.screen);
-  void api.send({ type: 'layout', layout: layout === 'focus' ? 'grid' : 'focus' });
-});
-resetButton.addEventListener('click', () => void api.send({ type: 'resetSizes' }));
 api.onSnapshot(render);

@@ -81,7 +81,7 @@ export interface AppState extends ScreenLayout {
 }
 
 export type Action =
-  | { type: 'add'; id: string; url: string }
+  | { type: 'add'; id: string; url: string; screen?: number }
   | { type: 'remove'; id: string }
   | { type: 'reopen'; id: string }
   | { type: 'promote'; id: string }
@@ -157,18 +157,6 @@ function setLayout(state: AppState, screen: number, change: Partial<ScreenLayout
 /** Whether there is anything to drag, or anywhere to drag it to. */
 export function canArrange(state: AppState): boolean {
   return state.streams.length > (state.openScreens.length > 1 ? 0 : 1);
-}
-
-/** An empty screen comes first. After that, a screen that shows one stream alone is left so. */
-function screenForNew(state: AppState): number {
-  const counts = state.openScreens.map(
-    (_, i) => state.streams.filter((s) => isTiled(s) && screenOf(state, s) === i).length,
-  );
-  const free = counts.indexOf(0);
-  if (free >= 0) return free;
-  const shared = counts.filter((n) => n > 1);
-  if (shared.length > 0) return counts.indexOf(Math.min(...shared));
-  return state.openScreens.length > 1 ? 1 : 0;
 }
 
 const sizesKey = (layout: Layout, count: number) => `${layout}-${count}`;
@@ -262,6 +250,18 @@ function traded(streams: Stream[], a: string, b: string): Stream[] {
   });
 }
 
+/**
+ * Without the main stream, the first one on a screen is large. So the one that was large there has to
+ * come first when the main role goes to another screen, or two tiles would trade places by themselves.
+ */
+function keepLarge(streams: Stream[], view: AppState | undefined): Stream[] {
+  if (view?.layout !== 'focus') return streams;
+  const large = streams.find((s) => s.id === view.mainId);
+  const first = streams.findIndex((s) => view.streams.some((x) => x.id === s.id));
+  if (!large) return streams;
+  return streams.filter((s) => s !== large).toSpliced(first, 0, large);
+}
+
 /** The view of the screen that a stream is on. */
 function viewAround(state: AppState, id: string): AppState | undefined {
   const stream = state.streams.find((s) => s.id === id);
@@ -283,7 +283,7 @@ function change(state: AppState, action: Action): AppState {
         fill: true,
         muted: false,
         blockAds: true,
-        screen: nameOf(state, screenForNew(state)),
+        screen: nameOf(state, action.screen ?? 0),
         column: null,
       };
       return {
@@ -330,12 +330,16 @@ function change(state: AppState, action: Action): AppState {
       // A page in a column stays there, and the sound stays with the main stream.
       if (stream.column && state.streams.some(isTiled)) return state;
       // The two trade places, so every other tile stays where the eye expects it.
-      // On whatever screen the main one is large, that is where the new one goes.
-      const large = [state.mainId, action.id]
-        .map((id) => (id ? viewAround(state, id) : undefined))
-        .find((view) => view?.layout === 'focus')?.mainId;
+      const view = viewAround(state, action.id);
+      const old = state.mainId ? viewAround(state, state.mainId) : undefined;
+      // The large place on its own screen comes first, and then the one that the main stream has.
+      const large = [view, old].find((v) => v?.layout === 'focus')?.mainId;
       const streams = large ? traded(state.streams, action.id, large) : state.streams;
-      return { ...state, streams, mainId: action.id };
+      return {
+        ...state,
+        streams: large === state.mainId ? streams : keepLarge(streams, old),
+        mainId: action.id,
+      };
     }
     case 'swap': {
       const { id, with: other } = action;
@@ -350,11 +354,12 @@ function change(state: AppState, action: Action): AppState {
         return { ...state, streams, mainId: isMain ? comes : state.mainId };
       }
       // The large place belongs to the main stream, so whichever moves there becomes that.
+      const streams = traded(state.streams, id, other);
       const main = [id, other].find((x) => x === state.mainId);
       if (main && viewAround(state, main)?.layout === 'focus') {
-        return reduce(state, { type: 'promote', id: id === state.mainId ? other : id });
+        return { ...state, streams, mainId: main === id ? other : id };
       }
-      return { ...state, streams: traded(state.streams, id, other) };
+      return { ...state, streams };
     }
     case 'navigated':
       return isWebUrl(action.url)

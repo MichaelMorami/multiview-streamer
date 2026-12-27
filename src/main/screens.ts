@@ -34,7 +34,7 @@ export function centredOn(display: Display, width: number, height: number) {
   };
 }
 
-/** A window for the streams on a screen other than the app's own. It has no toolbar. */
+/** A window for the streams on a screen other than the app's own. It has the same page as that one. */
 export function createScreenWindow(
   display: Display,
   webPreferences: WebPreferences,
@@ -97,7 +97,7 @@ export function showScreensMenu(
     chosen.includes(name) ? chosen.filter((n) => n !== name) : [...chosen, name];
   Menu.buildFromTemplate([
     { label: 'Use These Screens', enabled: false },
-    { label: `${home} (this window)`, type: 'checkbox', checked: true, enabled: false },
+    { label: `${home} (main window)`, type: 'checkbox', checked: true, enabled: false },
     ...others.map((name) => ({
       label: name,
       type: 'checkbox' as const,
@@ -110,6 +110,6 @@ export function showScreensMenu(
       enabled: others.some((name) => !chosen.includes(name)),
       click: () => choose([...chosen, ...others]),
     },
-    { label: 'Only This Window', enabled: chosen.length > 0, click: () => choose([]) },
+    { label: 'Only the Main Window', enabled: chosen.length > 0, click: () => choose([]) },
   ]).popup({ window });
 }
