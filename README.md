@@ -35,6 +35,7 @@ Anyway**, which can ask for an admin password.
 | Make a stream the main one                                  | its name         | Cmd+1 to Cmd+9                  |
 | Switch between one large and equal tiles                    | Layout           | Cmd+L                           |
 | Drag streams to other places, or drag their edges to resize | Arrange          | Cmd+D                           |
+| Show or hide a stats page, such as live scores              | Stats            | Cmd+I                           |
 | Change what you hear                                        | Sound            | Cmd+Shift+S                     |
 | Mute one stream                                             | its speaker icon | Cmd+Shift+M (main)              |
 | Show the whole page, to log in or use the site's controls   | its page icon    | Cmd+E (main)                    |

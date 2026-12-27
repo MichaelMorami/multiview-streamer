@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 
 const VIDEO_BOX = `(() => { const r = document.querySelector('video').getBoundingClientRect();
@@ -385,4 +386,54 @@ test('keeps favourite sites, and follows their links to a match', async ({ mv, s
     .getByRole('button', { name: 'Remove 127.0.0.1 from favourites' })
     .click();
   await expect(mv.ui.locator('#add-form .favourite')).toHaveCount(0);
+});
+
+test('shows a stats page over the streams, and keeps its place while hidden', async ({
+  mv,
+  site,
+}) => {
+  await mv.add(site.match);
+  await mv.add(site.still);
+  const places = async () => Object.values((await mv.snapshot()).tiles).map((t) => t.rect);
+  const before = await places();
+
+  const isPanel = (p: Page) => p.url().endsWith('/panel.html');
+  const opened = mv.app.waitForEvent('window', { predicate: isPanel });
+  await mv.ui.locator('#stats').click();
+  const panel = await opened;
+  await panel.locator('#page-input').fill('not a link');
+  await panel.locator('#page-input').press('Enter');
+  await expect(panel.locator('#page-input')).toHaveAttribute('aria-invalid', 'true');
+  await panel.locator('#page-input').fill(site.scores);
+  await panel.locator('#page-input').press('Enter');
+  await expect.poll(() => mv.inFrame('/scores', 'innerWidth')).toBe(420);
+  expect(await places()).toEqual(before);
+
+  // Links within the site open in the panel, and those to other sites need a click.
+  await mv.inFrame('/scores', `location.href = '/lineups'; 1`);
+  await expect.poll(() => mv.inFrame('/lineups', 'scrollTo(0, 700); scrollY')).toBe(700);
+  await mv.inFrame('/lineups', `location.href = '${site.other}'; 1`);
+  await expect(panel.getByRole('button', { name: 'Allow link' })).toBeVisible();
+  expect(site.hits('/elsewhere')).toBe(0);
+
+  const shown = async () => (await mv.snapshot()).panel.shown;
+  if (process.platform === 'linux') await mv.press('/lineups', 'i');
+  else await mv.menu('View', 'Show or Hide Stats');
+  await expect.poll(shown).toBe(false);
+  await mv.menu('View', 'Show or Hide Stats');
+  await expect.poll(shown).toBe(true);
+  expect(await mv.inFrame('/lineups', 'scrollY')).toBe(700);
+  expect(site.hits('/lineups')).toBe(1);
+
+  await panel.locator('#home').click();
+  await expect.poll(() => site.hits('/scores')).toBe(2);
+
+  // Arranging needs the whole stage.
+  await mv.arrange();
+  await expect.poll(shown).toBe(false);
+
+  await mv.restart();
+  expect(site.hits('/scores')).toBe(2);
+  await mv.ui.locator('#stats').click();
+  await expect.poll(() => site.hits('/scores')).toBe(3);
 });

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'"
+    />
+    <title>Stats panel</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="panel.css" />
+  </head>
+  <body>
+    <header id="bar">
+      <button id="back" type="button">Back</button>
+      <button id="home" type="button" title="Go to the page you chose for this panel">Home</button>
+      <button id="reload" type="button">Reload</button>
+      <button id="change" type="button" title="Choose another page for this panel">Change</button>
+      <button id="close" type="button" title="Hide the panel. It keeps its place.">Hide</button>
+    </header>
+    <form id="page-form" hidden>
+      <input
+        id="page-input"
+        type="text"
+        placeholder="Paste a link"
+        aria-label="Page for this panel"
+        autocomplete="off"
+        spellcheck="false"
+      />
+      <button type="submit" class="primary">Use</button>
+      <button id="page-cancel" type="button">Cancel</button>
+    </form>
+    <main>
+      <p id="message" role="status"></p>
+      <button id="again" type="button" hidden>Try again</button>
+    </main>
+    <script src="panel.js"></script>
+  </body>
+</html>

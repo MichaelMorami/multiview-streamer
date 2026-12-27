@@ -13,6 +13,7 @@ install. Electron was picked because its engine is Chrome's, which is what playe
 main process (src/main)         owns the state, the window and the streams
  ├─ main.ts    commands, menu actions, permissions, where each tile goes
  ├─ adblock.ts which requests are for adverts
+ ├─ panel.ts the stats panel, which holds one more tile
  ├─ tile.ts    one stream: its view, what its page may do, when to reload it
  └─ store.ts   streams.json in the app's data folder
 interface (src/ui)              draws the toolbar, placeholders and drag layer; sends commands, holds no state
@@ -42,6 +43,17 @@ overlap.
 
 Stream pages keep the pointer to themselves, so dragging needs a layer above them. **Arrange** puts
 a see-through page of the app's own (`board.ts`) there, and removes it afterwards.
+
+## Stats panel
+
+One page of the user's choice lies over the right side of the streams for a quick look (`panel.ts`).
+It covers them instead of making room, because otherwise every video would change size twice for each
+look. It is 420 pixels wide, where sites show their phone layout.
+
+The page is a tile, so the same locks and reloads apply, but its helper gets no settings: it enlarges
+nothing, and a video in the page never causes a reload. Around it is a page of the app's own
+(`panel.html`) with the buttons. Hiding takes both out of the window without closing them, so the
+site keeps its place. The panel and Arrange exclude each other, because both lie over the streams.
 
 ## Showing only the video
 

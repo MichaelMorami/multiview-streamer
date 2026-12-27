@@ -83,6 +83,7 @@ export interface Site {
   stubborn: string;
   adverts: string;
   adLists: string;
+  scores: string;
   still: string;
   dark: string;
   refuses: string;
@@ -136,6 +137,8 @@ async function serve(): Promise<{ server: Server; site: Site }> {
       '/video/index.js': '',
       '/list.txt': `/ad.js$script\n${MISREAD}\n`,
       '/elsewhere': page('Elsewhere'),
+      '/scores': page('Live scores'),
+      '/lineups': page('Lineups'),
       '/': page('<a href="/match" target="_blank" style="position:fixed;inset:0">Tonight</a>'),
       '/flaky': page('Recovered'),
     };
@@ -162,6 +165,7 @@ async function serve(): Promise<{ server: Server; site: Site }> {
       still: `${own}/still`,
       errors: `${own}/errors`,
       adverts: `${own}/adverts`,
+      scores: `${own}/scores`,
       adLists: `${own}/list.txt`,
       hits: (path) => counts.get(path) ?? 0,
     },

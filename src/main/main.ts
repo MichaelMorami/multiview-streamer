@@ -32,6 +32,7 @@ import {
 import { parseStreamUrl } from '../shared/url';
 import { AdBlocker } from './adblock';
 import { buildMenu } from './menu';
+import { StatsPanel } from './panel';
 import { loadState, saveState } from './store';
 import { Tile } from './tile';
 
@@ -62,6 +63,8 @@ let sleepBlocker: number | undefined;
 const tiles = new Map<string, Tile>();
 /** Lies over the streams while the user drags them around. They would keep the pointer otherwise. */
 let board: WebContentsView | undefined;
+/** Made when it is first opened. */
+let panel: StatsPanel | undefined;
 
 const uiPreferences = (): WebPreferences => ({
   preload: join(__dirname, 'ui-preload.cjs'),
@@ -131,6 +134,7 @@ function sync(): void {
     win.contentView.addChildView(tile.view);
     // Back on top of the new stream. Not at other times, because it interrupts a drag.
     if (board) win.contentView.addChildView(board);
+    panel?.raise();
   }
   keepAwake(state.streams.length > 0);
   if (board && state.streams.length < 2) setArranging(false);
@@ -144,8 +148,35 @@ function stage(): Rect {
   return { x: 0, y: top, width, height: Math.max(0, height - top) };
 }
 
+/** The panel and the layer for dragging would be in each other's way, so opening one closes the other. */
+function setPanel(on: boolean): void {
+  if (!win || on === !!panel?.shown) return;
+  if (on) {
+    setArranging(false);
+    if (!panel) {
+      panel = new StatsPanel(win, uiPreferences(), streamSession, publish);
+      guardUi(panel.ui);
+      if (state.statsUrl) panel.open(state.statsUrl);
+    }
+    panel.show();
+  } else {
+    panel?.hide();
+  }
+  arrange();
+}
+
+function setPanelPage(input: string): boolean {
+  const url = parseStreamUrl(input);
+  if (!url || !panel) return false;
+  dispatch({ type: 'statsPage', url });
+  panel.open(url);
+  arrange();
+  return true;
+}
+
 function setArranging(on: boolean): void {
   if (!win || on === !!board || (on && state.streams.length < 2)) return;
+  if (on) setPanel(false);
   if (board) {
     win.contentView.removeChildView(board);
     board.webContents.close();
@@ -165,6 +196,7 @@ function arrange(): void {
   if (!win) return;
   const area = stage();
   board?.setBounds(area);
+  panel?.setStage(area);
   for (const [id, rect] of placeStreams(state, area)) tiles.get(id)?.setRect(rect);
   publish();
 }
@@ -188,12 +220,14 @@ function publish(): void {
     toolbarVisible,
     toolbarPeeking,
     arranging: !!board,
+    panel: panel?.info ?? { shown: false, page: null },
     stage: stage(),
     fullScreen: win.isFullScreen(),
     platform: process.platform,
   };
   win.webContents.send('ui:snapshot', snapshot);
   board?.webContents.send('ui:snapshot', snapshot);
+  panel?.ui.send('ui:snapshot', snapshot);
 }
 
 function keepAwake(on: boolean): void {
@@ -281,6 +315,23 @@ function run(command: Command): boolean {
     case 'arranging':
       setArranging(command.on === true);
       return true;
+    case 'panel':
+      setPanel(command.on === true);
+      return true;
+    case 'panelPage':
+      return setPanelPage(String(command.input));
+    case 'panelHome':
+      if (state.statsUrl) panel?.open(state.statsUrl);
+      return true;
+    case 'panelBack':
+      panel?.back();
+      return true;
+    case 'panelReload':
+      panel?.reload();
+      return true;
+    case 'panelFollow':
+      panel?.followBlocked();
+      return true;
     case 'toggleAds':
       toggleAds(command.id);
       return true;
@@ -314,7 +365,7 @@ function tileOf(contentsId: number): Tile | undefined {
 
 function registerIpc(): void {
   const fromUi = (event: IpcMainInvokeEvent) =>
-    [win?.webContents, board?.webContents].some(
+    [win?.webContents, board?.webContents, panel?.ui].some(
       (ui) => ui && event.sender === ui && event.senderFrame === ui.mainFrame,
     );
 
@@ -397,6 +448,8 @@ function createWindow(): void {
     save();
     board?.webContents.close();
     board = undefined;
+    panel?.close();
+    panel = undefined;
     for (const tile of tiles.values()) tile.close();
     tiles.clear();
     clearInterval(peekTimer);
@@ -432,6 +485,7 @@ function installMenu(): void {
       toggleAdsMain: withMain((s) => toggleAds(s.id)),
       toggleLayout: () => dispatch({ type: 'layout', layout: next(LAYOUTS, state.layout) }),
       toggleArranging: () => setArranging(!board),
+      togglePanel: () => setPanel(!panel?.shown),
       cycleSound: () => dispatch({ type: 'sound', sound: next(SOUND_MODES, state.sound) }),
       toggleToolbar: () => setToolbar(!toolbarVisible),
     }),

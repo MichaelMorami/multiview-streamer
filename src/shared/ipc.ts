@@ -13,6 +13,12 @@ export interface TileInfo {
   rect: Rect;
 }
 
+/** The stats panel. It has no page until the user has chosen one and opened the panel. */
+export interface PanelInfo {
+  shown: boolean;
+  page: { url: string; title: string; status: TileStatus; blockedUrl: string | null } | null;
+}
+
 export interface Snapshot {
   state: AppState;
   tiles: Record<string, TileInfo>;
@@ -21,6 +27,7 @@ export interface Snapshot {
   toolbarPeeking: boolean;
   /** The streams are covered by a layer on which they can be dragged. */
   arranging: boolean;
+  panel: PanelInfo;
   /** The part of the window that belongs to the streams. */
   stage: Rect;
   fullScreen: boolean;
@@ -44,7 +51,9 @@ export type Command =
   | { type: 'resize'; id: string; edges: { edge: Edge; to: number }[] }
   | { type: 'resetSizes' }
   | { type: 'toggleFavourite'; url: string }
-  | { type: 'arranging'; on: boolean }
+  | { type: 'arranging' | 'panel'; on: boolean }
+  | { type: 'panelPage'; input: string }
+  | { type: 'panelHome' | 'panelBack' | 'panelReload' | 'panelFollow' }
   | { type: 'layout'; layout: Layout }
   | { type: 'sound'; sound: SoundMode }
   | { type: 'toolbar'; visible: boolean };

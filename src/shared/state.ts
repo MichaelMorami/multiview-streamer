@@ -41,6 +41,8 @@ export interface AppState {
   favourites: string[];
   /** Removed streams, the latest last. */
   closed: ClosedStream[];
+  /** The page that the stats panel starts with. */
+  statsUrl: string | null;
 }
 
 export type Action =
@@ -56,6 +58,7 @@ export type Action =
   | { type: 'resize'; sizes: Rect[] }
   | { type: 'resetSizes' }
   | { type: 'toggleFavourite'; url: string }
+  | { type: 'statsPage'; url: string }
   | { type: 'layout'; layout: Layout }
   | { type: 'sound'; sound: SoundMode };
 
@@ -68,6 +71,7 @@ export const EMPTY_STATE: AppState = {
   sizes: {},
   favourites: [],
   closed: [],
+  statsUrl: null,
 };
 
 const sizesKey = (layout: Layout, count: number) => `${layout}-${count}`;
@@ -178,6 +182,8 @@ export function reduce(state: AppState, action: Action): AppState {
       if (state.favourites.length >= MAX_FAVOURITES) return state;
       return { ...state, favourites: [...state.favourites, site] };
     }
+    case 'statsPage':
+      return isWebUrl(action.url) ? { ...state, statsUrl: action.url } : state;
     case 'layout':
       return { ...state, layout: action.layout };
     case 'sound':
@@ -273,6 +279,7 @@ export function parseState(raw: unknown): AppState {
     sizes: parseSizes(data.sizes),
     favourites: parseFavourites(data.favourites),
     closed: parseClosed(data.closed),
+    statsUrl: typeof data.statsUrl === 'string' && isWebUrl(data.statsUrl) ? data.statsUrl : null,
     sound: oneOf(SOUND_MODES, data.sound, EMPTY_STATE.sound),
   };
 }

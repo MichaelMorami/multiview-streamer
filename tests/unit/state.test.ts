@@ -36,6 +36,15 @@ describe('streams', () => {
   });
 });
 
+describe('stats page', () => {
+  it('is remembered when it is a web page, and dropped from saved state otherwise', () => {
+    const state = reduce(EMPTY_STATE, { type: 'statsPage', url: url('scores') });
+    expect(parseState(JSON.parse(JSON.stringify(state))).statsUrl).toBe(url('scores'));
+    expect(reduce(state, { type: 'statsPage', url: 'file:///x' })).toBe(state);
+    expect(parseState({ ...state, statsUrl: 'file:///x' }).statsUrl).toBeNull();
+  });
+});
+
 describe('reopening', () => {
   const remove = (s: AppState, id: string) => reduce(s, { type: 'remove', id });
   const reopen = (s: AppState, id: string) => reduce(s, { type: 'reopen', id });

@@ -25,6 +25,7 @@ const placeholders = byId('placeholders');
 const empty = byId('empty');
 const resetButton = byId('reset-sizes');
 const arrangeButton = byId('arrange');
+const statsButton = byId('stats');
 const layoutButton = byId('layout');
 const soundButton = byId('sound');
 const hideButton = byId('hide');
@@ -179,6 +180,8 @@ function render(snapshot: Snapshot): void {
   arrangeButton.hidden = state.streams.length < 2;
   arrangeButton.textContent = snapshot.arranging ? 'Done' : 'Arrange';
   arrangeButton.classList.toggle('primary', snapshot.arranging);
+  statsButton.classList.toggle('primary', snapshot.panel.shown);
+  statsButton.setAttribute('aria-pressed', String(snapshot.panel.shown));
   layoutButton.textContent = state.layout === 'focus' ? 'Layout: one large' : 'Layout: equal';
   soundButton.textContent = SOUND_LABELS[state.sound];
 
@@ -256,6 +259,10 @@ resetButton.addEventListener('click', () => void api.send({ type: 'resetSizes' }
 arrangeButton.title = 'Drag streams to other places, and their edges to resize them';
 arrangeButton.addEventListener('click', () => {
   if (latest) void api.send({ type: 'arranging', on: !latest.arranging });
+});
+statsButton.title = 'Show or hide a page such as live scores over the right side';
+statsButton.addEventListener('click', () => {
+  if (latest) void api.send({ type: 'panel', on: !latest.panel.shown });
 });
 layoutButton.addEventListener('click', () => {
   const layout = latest?.state.layout === 'focus' ? 'grid' : 'focus';

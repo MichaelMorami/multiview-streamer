@@ -2,6 +2,23 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), plus a section on what is broken.
 
+## [0.5.0-alpha.1] - 2026-12-27
+
+### Added
+
+- **Stats** (Cmd+I): a page of your choice, such as a live scores list, slides over the right side of
+  the window, and the same key hides it. While hidden it stays loaded and keeps its place. Links
+  within the site open in the panel, and **Home** goes back to the page you chose.
+
+### Broken or limited
+
+- The panel covers what is under it. It cannot be pinned beside the streams yet.
+- It has one width, and does not follow the match in the main stream.
+- It is always silent.
+- After a restart it begins at the page you chose, not where you left it.
+- Tested with imitation pages on Linux only. A site can still refuse to work in the app.
+- Everything listed under 0.4.0 still applies.
+
 ## [0.4.0] - 2026-12-27
 
 Everything from the six 0.4.0 alphas, now stable. The app is the same as 0.4.0-alpha.6. Compared

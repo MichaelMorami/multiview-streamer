@@ -11,6 +11,7 @@ export interface MenuActions {
   toggleAdsMain(): void;
   toggleLayout(): void;
   toggleArranging(): void;
+  togglePanel(): void;
   cycleSound(): void;
   toggleToolbar(): void;
 }
@@ -63,6 +64,7 @@ export function buildMenu(actions: MenuActions): Menu {
       submenu: [
         { label: 'One Large / Equal', accelerator: 'CmdOrCtrl+L', click: actions.toggleLayout },
         { label: 'Arrange Streams', accelerator: 'CmdOrCtrl+D', click: actions.toggleArranging },
+        { label: 'Show or Hide Stats', accelerator: 'CmdOrCtrl+I', click: actions.togglePanel },
         {
           label: 'Show or Hide Toolbar',
           accelerator: 'CmdOrCtrl+B',
