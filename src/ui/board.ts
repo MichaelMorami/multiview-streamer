@@ -1,15 +1,12 @@
 // The layer that covers the streams while the user arranges them.
 import type { Snapshot } from '../shared/ipc';
 import type { Edge } from '../shared/resize';
-import { ownSizes, screenOf, viewOf } from '../shared/state';
+import { screenOf } from '../shared/state';
 import { hostOf } from '../shared/url';
 
 const api = window.multiview;
 const board = document.getElementById('board') as HTMLElement;
 const goalHint = document.getElementById('goal-hint') as HTMLElement;
-const ownScreen = document.getElementById('own-screen') as HTMLElement;
-const layoutButton = document.getElementById('board-layout') as HTMLElement;
-const resetButton = document.getElementById('board-reset') as HTMLElement;
 const boxes = new Map<string, HTMLElement>();
 let latest: Snapshot | undefined;
 let held: { id: string; x: number; y: number; away?: boolean } | undefined;
@@ -128,10 +125,6 @@ function render(snapshot: Snapshot): void {
       .filter((s) => snapshot.tiles[s.id] && screenOf(snapshot.state, s) === snapshot.screen)
       .map((s) => s.id),
   );
-  const view = viewOf(snapshot.state, snapshot.screen);
-  ownScreen.hidden = snapshot.screen === 0;
-  layoutButton.textContent = view.layout === 'focus' ? 'Layout: one large' : 'Layout: equal';
-  resetButton.hidden = !ownSizes(view);
   // The box under the pointer has to stay put until it is dropped.
   if (held && here.has(held.id)) return;
   for (const [id, box] of boxes) {
@@ -165,10 +158,4 @@ window.addEventListener('keydown', (event) => {
   if (held) letGo();
   else void api.send({ type: 'arranging', on: false });
 });
-layoutButton.addEventListener('click', () => {
-  if (!latest) return;
-  const { layout } = viewOf(latest.state, latest.screen);
-  void api.send({ type: 'layout', layout: layout === 'focus' ? 'grid' : 'focus' });
-});
-resetButton.addEventListener('click', () => void api.send({ type: 'resetSizes' }));
 api.onSnapshot(render);
