@@ -25,7 +25,7 @@ runs code from its own integrity-checked archive.
 
 ## The page helper
 
-It runs in an isolated world in every frame, exposes nothing to the page, and can send exactly two
+It runs in an isolated world in every frame, gives the page nothing but the size of its tile, and can send exactly two
 things: a request for its own tile's settings, and "playing" or "stalled". Frames tell their parent
 that they hold a video with `postMessage`. A page can fake that message or the health report. The
 worst result is a wrong element enlarged in its own tile, or its own tile reloading.

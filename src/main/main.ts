@@ -36,8 +36,8 @@ import { loadState, saveState } from './store';
 import { Tile } from './tile';
 
 const TOOLBAR_HEIGHT = 40;
-const STALL_MS = Number(process.env.MV_STALL_MS) || 20_000;
-const STILL_MS = Number(process.env.MV_STILL_MS) || 60_000;
+const STALL_MS = Number(process.env.MV_STALL_MS) || 8_000;
+const STILL_MS = Number(process.env.MV_STILL_MS) || 15_000;
 /** A hidden toolbar shows itself while the pointer is this close to the top of the window. */
 const PEEK_EDGE = 6;
 const PEEK_CHECK_MS = 150;
@@ -354,7 +354,7 @@ function createStreamSession(): Session {
     }),
   );
   const adBlocker = new AdBlocker(
-    join(app.getPath('userData'), 'advert-lists.bin'),
+    join(app.getPath('userData'), 'advert-rules.bin'),
     process.env.MV_AD_LISTS?.split(' '),
   );
   void adBlocker.start();

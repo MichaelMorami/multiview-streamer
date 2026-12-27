@@ -1,6 +1,6 @@
 // Runs in an isolated world in every frame of a stream page. It finds the video that matters,
 // makes it fill the tile, sets its volume, and reports when it freezes.
-import { ipcRenderer, webFrame } from 'electron';
+import { contextBridge, ipcRenderer, webFrame } from 'electron';
 import type { TileConfig, TileHealth } from '../shared/ipc';
 
 const TICK_MS = 1_000;
@@ -11,11 +11,19 @@ const TAKEOVER = 1.5;
 const CLAIM_MS = 5_000;
 const CLAIM = 'multiview:has-video';
 const PLAYING_REPORT_TICKS = 10;
-const PICTURE_TICKS = 3;
+const PICTURE_TICKS = 2;
+/** How long a player may be without any video that is loading. Long enough to swap one for another. */
+const GONE_MS = 1_500;
+const ERROR_TEXT = /\berror\b|failed|went wrong|unavailable|not available|try again|reload/i;
+const ERROR_LENGTH = 300;
+/** A dark picture is given this share of the time that any other still picture gets. */
+const DARK_SHARE = 1 / 3;
+/** Of 255. A picture with nothing brighter than this is dark. */
+const DARK = 24;
 /** Pictures are compared at this size, where compression noise averages out. */
-const SAMPLE = { width: 32, height: 18 };
+const SAMPLE = { width: 64, height: 36 };
 /** Of 255. A colour that differs by more than this somewhere means that the picture moved. */
-const SAMPLE_NOISE = 10;
+const SAMPLE_NOISE = 4;
 
 /**
  * Added as a user style, the only kind that a page cannot overrule. Hiding covers elements outside
@@ -85,8 +93,8 @@ let config: TileConfig = {
   fill: false,
   audible: false,
   volume: 1,
-  stallMs: 20_000,
-  stillMs: 60_000,
+  stallMs: 8_000,
+  stillMs: 15_000,
 };
 let ready = false;
 let target: Target | null = null;
@@ -94,11 +102,24 @@ let targetArea = 0;
 let filled: Target | null = null;
 let ticks = 0;
 
+// A tile is a window of its own to its page. Otherwise a page finds itself in a corner of a much
+// larger window, which some players take for open developer tools, and refuse to play.
+contextBridge.executeInMainWorld({
+  func: () => {
+    for (const [outer, inner] of [
+      ['outerWidth', 'innerWidth'],
+      ['outerHeight', 'innerHeight'],
+    ] as const) {
+      Object.defineProperty(window, outer, { configurable: true, get: () => window[inner] });
+    }
+  },
+});
+
 const claims = new Map<MessageEventSource, number>();
 const undo: (() => void)[] = [];
 const volumes = new WeakMap<HTMLMediaElement, { chosen: number; applied: number }>();
 const progress = { time: -1, at: 0, moved: false };
-const picture = { pixels: null as Uint8ClampedArray | null, at: 0, readable: true };
+const picture = { pixels: null as Uint8ClampedArray | null, at: 0, dark: false, readable: true };
 /** Whether this page has shown a video, and since when there has been none to show. */
 const presence = { seen: false, missingSince: 0 };
 let sampler: OffscreenCanvasRenderingContext2D | null = null;
@@ -240,6 +261,14 @@ function report(health: TileHealth): void {
   ipcRenderer.send('tile:health', health);
 }
 
+/** Whether a frame holds little more than an apology. Pages with more to read are left alone. */
+function showsError(): boolean {
+  if (innerWidth * innerHeight < MIN_AREA) return false;
+  // biome-ignore lint/performance/useDomNodeTextContent: only what can be seen counts.
+  const text = document.body?.innerText.trim() ?? '';
+  return text.length < ERROR_LENGTH && ERROR_TEXT.test(text);
+}
+
 /** Notices a player that took its video away, or never got it going, usually to show an error. */
 function checkPresence(): void {
   if (target) {
@@ -247,14 +276,21 @@ function checkPresence(): void {
     if (progress.moved || target instanceof HTMLIFrameElement) presence.seen = true;
     return;
   }
-  const broken = presence.seen || find<HTMLVideoElement>('video').some((video) => video.error);
+  const broken =
+    presence.seen || find<HTMLVideoElement>('video').some((video) => video.error) || showsError();
   // While the whole page shows, the user may be logging in or choosing something else to watch.
   if (!broken || !config.fill) {
     presence.missingSince = 0;
     return;
   }
   presence.missingSince ||= Date.now();
-  if (Date.now() - presence.missingSince > config.stallMs) {
+  // After an advert, the next video may need time to load. A player that failed has none coming.
+  const coming = find<Target>('video, iframe').some((element) =>
+    element instanceof HTMLVideoElement
+      ? !element.error && element.networkState === HTMLMediaElement.NETWORK_LOADING
+      : area(element) >= MIN_AREA,
+  );
+  if (Date.now() - presence.missingSince > (coming ? config.stallMs : GONE_MS)) {
     presence.missingSince = 0;
     report('stalled');
   }
@@ -280,6 +316,8 @@ function samplePicture(video: HTMLVideoElement): void {
   if (old && !pixels.some((value, i) => Math.abs(value - (old[i] as number)) > SAMPLE_NOISE))
     return;
   picture.pixels = pixels;
+  // Every fourth value is the opacity.
+  picture.dark = pixels.every((value, i) => i % 4 === 3 || value <= DARK);
   picture.at = Date.now();
 }
 
@@ -295,7 +333,11 @@ function checkHealth(): void {
     if (!progress.moved) return;
     if (ticks % PICTURE_TICKS === 0) samplePicture(video);
     const stillFor = picture.pixels && picture.readable ? now - picture.at : 0;
-    if (config.fill && stillFor > config.stillMs) {
+    if (config.fill && picture.dark && stillFor > config.stillMs * DARK_SHARE) {
+      picture.pixels = null;
+      progress.moved = false;
+      report('stalled');
+    } else if (config.fill && stillFor > config.stillMs) {
       picture.pixels = null;
       report('still');
     } else if (ticks % PLAYING_REPORT_TICKS === 0 && stillFor < PLAYING_REPORT_TICKS * TICK_MS) {
@@ -305,7 +347,10 @@ function checkHealth(): void {
   }
   if (!progress.moved) return;
   const liveEnded = video.ended && video.duration === Number.POSITIVE_INFINITY;
-  const frozen = !video.paused && !video.ended && now - progress.at > config.stallMs;
+  // Someone who pauses a stream leaves it with video in store. A player that gave up has none.
+  const waiting =
+    !video.paused || (config.fill && video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA);
+  const frozen = waiting && !video.ended && now - progress.at > config.stallMs;
   if (video.error || liveEnded || frozen) {
     progress.moved = false;
     report('stalled');
