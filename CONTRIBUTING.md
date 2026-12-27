@@ -32,7 +32,8 @@ Versions follow [Semantic Versioning](https://semver.org):
    notes in [CHANGELOG.md](CHANGELOG.md) under it. Every release has a **Broken or limited**
    section, even if it says "nothing known".
 2. Merge it, then on a Mac with Apple silicon run `git checkout main && git pull && npm run release`.
-   For each version on `main` that is newer than the last one published, oldest first, it repeats all checks, packages the
+   For each version on `main` that is newer than the last one published, oldest first, it lists the changes. Read
+   them: installed apps trust what you publish. After your yes it repeats all checks, packages the
    app for both kinds of Mac, and only then tags the commit and publishes it with those notes and
    the work log. Then it installs the published version in a temporary folder and checks that it
    opens; your own copy can stay open. If only that fails, the version is already out: do not
