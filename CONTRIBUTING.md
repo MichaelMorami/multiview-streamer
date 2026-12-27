@@ -10,8 +10,23 @@ Commit subjects follow [Conventional Commits](https://www.conventionalcommits.or
 
 ## Releases
 
-Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a minor version adds
-features and may break things, and a patch only fixes them.
+Versions follow [Semantic Versioning](https://semver.org):
+
+| Version | Example         | When                                                             |
+| ------- | --------------- | ---------------------------------------------------------------- |
+| Patch   | `0.4.1`         | Only fixes to a stable version                                   |
+| Minor   | `0.5.0`         | New features. Before 1.0 it may also break things                |
+| Major   | `1.0.0`         | First: solid enough to give to friends. Later: a breaking change |
+| Alpha   | `0.5.0-alpha.1` | Each new feature, by itself, to be tried out                     |
+| Beta    | `0.5.0-beta.1`  | No more features, only fixes. Skipped if the last alpha is fine  |
+
+- A stable version has the same app as the last alpha or beta that was used. Its notes cover
+  everything since the previous stable version.
+- Work for the next minor merges only after the stable version is on `main`, and brings its own
+  version number. Otherwise it would become part of the stable release.
+- Once the next minor has begun, fixes go into its next alpha or beta. The release script publishes
+  from `main` only, so a patch is possible only before that.
+- A published version is never renamed, moved or reused. A mistake gets a new number.
 
 1. In a pull request, set the version with `npm version <x.y.z> --no-git-tag-version` and move the
    notes in [CHANGELOG.md](CHANGELOG.md) under it. Every release has a **Broken or limited**
@@ -22,8 +37,7 @@ features and may break things, and a patch only fixes them.
    the work log. `npm run release 0.3.0` does just that one. It needs the
    [GitHub CLI](https://cli.github.com), signed in. If it stops, the details are in `release.log`.
 
-A new feature first goes out by itself as an alpha, such as `0.4.0-alpha.1`, and becomes part of a
-stable version after it has been used. GitHub shows these as pre-releases.
+GitHub shows alphas and betas as pre-releases.
 
 Run `npm run test:mac` before merging anything that touches windows, menus, packaging or Electron's
 version. App windows open and close by themselves for about a minute.

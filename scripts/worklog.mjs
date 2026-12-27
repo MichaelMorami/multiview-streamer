@@ -55,8 +55,10 @@ if (command === 'start') {
   }
 } else if (command === 'summary' && argument) {
   let range = argument;
+  // A stable version counts from the last stable one, so it includes its alphas and betas.
+  const skip = argument.includes('-') ? [] : ['--exclude', 'v*-*'];
   try {
-    range = `${git('describe', '--tags', '--abbrev=0', '--match', 'v*', `${argument}^`)}..${argument}`;
+    range = `${git('describe', '--tags', '--abbrev=0', '--match', 'v*', ...skip, `${argument}^`)}..${argument}`;
   } catch {
     // The first release covers everything before it.
   }
