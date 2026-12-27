@@ -222,6 +222,8 @@ function render(snapshot: Snapshot): void {
     : 'Keep the toolbar in view';
   const view = viewOf(state, snapshot.screen);
   empty.hidden = view.streams.length > 0;
+  // A stats panel that stays open takes the rest.
+  empty.style.right = `${innerWidth - snapshot.stage.width}px`;
   emptyHint.textContent =
     state.streams.length > 0
       ? 'Add a stream to this screen, or choose Arrange on any screen and drag one here.'

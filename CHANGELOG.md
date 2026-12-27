@@ -2,6 +2,29 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), plus a section on what is broken.
 
+## [0.5.0-alpha.4] - 2026-12-27
+
+### Added
+
+- A **stats panel** on every screen, for a page of your choice such as a live scores list. It works
+  like the Dock. Rest the pointer at the right edge of the screen and it slides out over the streams;
+  move away and it hides. While hidden it stays loaded and keeps its place. A short, faint bar at the
+  edge shows where it is.
+- The pin in the panel, or Cmd+Shift+I, turns hiding off. The panel then stays open and the streams
+  make room.
+- Drag the panel's left edge to change its width.
+- Cmd+I shows or hides the panel on the screen you are using.
+- Links within the site open in the panel. Click its title to choose another page, and the house to go
+  back to the one you chose.
+
+### Broken or limited
+
+- It is always at the right side, does not follow the match in the main stream, and is always silent.
+- After a restart it begins at the page you chose, not where you left it.
+- Unplugging a screen closes its panel, which then loads again when the screen returns.
+- Tested with imitation pages on Linux only. A site can still refuse to work in the app.
+- Everything listed under 0.5.0-alpha.3 still applies.
+
 ## [0.5.0-alpha.3] - 2026-12-27
 
 ### Added

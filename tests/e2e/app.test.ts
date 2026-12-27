@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import type { Rect } from '../../src/shared/layout';
-import { expect, test } from './fixtures';
+import { type App, expect, test } from './fixtures';
 
 const VIDEO_BOX = `(() => { const r = document.querySelector('video').getBoundingClientRect();
   return [r.x, r.y, r.width - innerWidth, r.height - innerHeight].map(Math.round).join(); })()`;
@@ -500,18 +500,178 @@ test('keeps favourite sites, and follows their links to a match', async ({ mv, s
   await expect(mv.ui.locator('#add-form .favourite')).toHaveCount(0);
 });
 
+const isPanel = (p: Page) => p.url().endsWith('/panel.html');
+
+/** Puts the pointer somewhere in a window, counted from its right edge if `x` is negative. */
+const pointAt = (mv: App, x: number, y: number, screenAt = 0) =>
+  mv.app.evaluate(
+    ({ screen, BrowserWindow }, p) => {
+      const windows = BrowserWindow.getAllWindows().map((w) => w.getContentBounds());
+      const area = windows.sort((a, b) => a.x - b.x)[p.screenAt];
+      if (!area) throw new Error('No such window');
+      const left = p.x < 0 ? area.x + area.width : area.x;
+      screen.getCursorScreenPoint = () => ({ x: left + p.x, y: area.y + p.y });
+    },
+    { x, y, screenAt },
+  );
+
+test('slides the stats out at the edge, like the Dock, and keeps their place', async ({
+  mv,
+  site,
+}) => {
+  await mv.add(site.match);
+  await mv.add(site.still);
+  const places = async () => Object.values((await mv.snapshot()).tiles).map((t) => t.rect);
+  const isOut = async () => (await mv.snapshot()).panel.out;
+  const before = await places();
+
+  await pointAt(mv, 300, 300);
+  const opened = mv.app.waitForEvent('window', { predicate: isPanel });
+  await mv.menu('View', 'Show or Hide Stats');
+  const panel = await opened;
+  const input = panel.locator('#page-input');
+  await input.fill('not a link');
+  await input.press('Enter');
+  await expect(input).toHaveAttribute('aria-invalid', 'true');
+  await input.fill(site.scores);
+  await input.press('Enter');
+  await expect.poll(() => mv.inFrame('/scores', 'innerWidth')).toBe(414);
+
+  // Links within the site open in the panel, and those to other sites need a click.
+  await mv.inFrame('/scores', `location.href = '/lineups'; 1`);
+  await expect.poll(() => mv.inFrame('/lineups', 'scrollTo(0, 700); scrollY')).toBe(700);
+  await mv.inFrame('/lineups', `location.href = '${site.other}'; 1`);
+  await expect(panel.getByRole('button', { name: /tried to go to/ })).toBeVisible();
+  expect(site.hits('/elsewhere')).toBe(0);
+
+  // Opened with a key, it waits for the pointer, and goes in after that has come and gone.
+  await mv.ui.waitForTimeout(700);
+  expect(await isOut()).toBe(true);
+  await pointAt(mv, -100, 300);
+  await mv.ui.waitForTimeout(700);
+  expect(await isOut()).toBe(true);
+  await pointAt(mv, 300, 300);
+  await expect.poll(isOut).toBe(false);
+  expect(await places()).toEqual(before);
+
+  // A mark at the edge shows where it is, and stands out when the pointer comes near.
+  const hint = mv.app.windows().find((p) => p.url().endsWith('/hint.html')) as Page;
+  await expect(hint.locator('.near')).toHaveCount(0);
+  await pointAt(mv, -40, 300);
+  await expect(hint.locator('.near')).toHaveCount(1);
+  await hint.locator('#show').click();
+  await expect.poll(isOut).toBe(true);
+  await pointAt(mv, 300, 300);
+  await expect.poll(isOut).toBe(false);
+
+  // The edge brings it back where it was.
+  await pointAt(mv, -1, 300);
+  await expect.poll(isOut).toBe(true);
+  expect(await mv.inFrame('/lineups', 'scrollY')).toBe(700);
+  expect(site.hits('/lineups')).toBe(1);
+  if (process.platform === 'linux') await mv.press('/lineups', 'i');
+  else await mv.menu('View', 'Show or Hide Stats');
+  await expect.poll(isOut).toBe(false);
+  // Not again before the pointer has left the edge.
+  await mv.ui.waitForTimeout(500);
+  expect(await isOut()).toBe(false);
+  await pointAt(mv, 300, 300);
+
+  await mv.menu('View', 'Show or Hide Stats');
+  await panel.locator('#home').click();
+  await expect.poll(() => site.hits('/scores')).toBe(2);
+});
+
+test('keeps the stats open beside the streams, at the width the user drags', async ({
+  mv,
+  site,
+}) => {
+  await mv.add(site.match);
+  await mv.add(site.still);
+  await pointAt(mv, 300, 300);
+  const opened = mv.app.waitForEvent('window', { predicate: isPanel });
+  await mv.menu('View', 'Show or Hide Stats');
+  const panel = await opened;
+  await panel.locator('#page-input').fill(site.scores);
+  await panel.locator('#page-input').press('Enter');
+  await panel.locator('#pin').click();
+  const full = await mv.ui.evaluate(() => innerWidth);
+  const stage = async () => (await mv.snapshot()).stage.width;
+  await expect.poll(stage).toBe(full - 420);
+  const rights = Object.values((await mv.snapshot()).tiles).map((t) => t.rect.x + t.rect.width);
+  expect(Math.max(...rights)).toBeLessThanOrEqual(full - 420);
+  await mv.ui.waitForTimeout(700);
+  expect((await mv.snapshot()).panel.out).toBe(true);
+
+  // Arranging works beside it.
+  await mv.arrange();
+  expect((await mv.snapshot()).panel.out).toBe(true);
+  await mv.ui.getByRole('button', { name: 'Done' }).click();
+
+  const drag = (type: string, screenX: number) =>
+    panel.locator('#handle').dispatchEvent(type, { button: 0, pointerId: 1, screenX });
+  await panel.locator('#handle').evaluate((e) => {
+    e.setPointerCapture = () => {};
+  });
+  await drag('pointerdown', 1000);
+  await drag('pointermove', 950);
+  await expect.poll(stage).toBe(full - 470);
+  await drag('pointerup', 900);
+  await expect.poll(stage).toBe(full - 520);
+
+  // A full-height column stands beside it.
+  const { id = '' } = (await mv.snapshot()).state.streams[1] ?? {};
+  await mv.ui.evaluate((id) => window.multiview.send({ type: 'column', id, to: 'right' }), id);
+  const columnEnd = async () => {
+    const { x = 0, width = 0 } = (await mv.snapshot()).tiles[id]?.rect ?? {};
+    return x + width;
+  };
+  await expect.poll(columnEnd).toBe(full - 520);
+
+  // It is there again after a restart, with its page.
+  const hits = site.hits('/scores');
+  await mv.restart();
+  await expect.poll(() => site.hits('/scores')).toBe(hits + 1);
+  await expect.poll(stage).toBe(full - 520);
+  await mv.menu('View', 'Show or Hide Stats');
+  await expect.poll(stage).toBe(full);
+  expect((await mv.snapshot()).panel.out).toBe(false);
+});
+
 test('fills a second screen, trades streams with it, and copes without it', async ({
   mv,
   site,
 }) => {
-  /** Pretends that a screen was plugged in to the right of the real one, or pulled out. */
+  /**
+   * Pretends that the computer has one screen, or a second one to its right, however many it really
+   * has. A real window cannot go to a screen that is not there, and macOS would put it elsewhere, so
+   * the window for the second screen only says that it is there and in full screen.
+   */
   const plug = (connected: boolean) =>
-    mv.app.evaluate(({ screen }, connected) => {
-      const real = screen.getPrimaryDisplay();
+    mv.app.evaluate(({ app, screen, BrowserWindow }, connected) => {
+      const [own] = BrowserWindow.getAllWindows().sort((a, b) => a.id - b.id);
+      if (!own) throw new Error('No window');
+      const real = screen.getDisplayMatching(own.getBounds());
       const { x, y, width, height } = real.bounds;
       const second = { ...real, id: 4242, label: 'Second' };
       second.bounds = second.workArea = { x: x + width, y, width: 900, height };
       screen.getAllDisplays = () => (connected ? [real, second] : [real]);
+      app.removeAllListeners('browser-window-created');
+      app.on('browser-window-created', (_event, window) => {
+        let full = false;
+        window.isFullScreen = () => full;
+        window.setFullScreen = (on) => {
+          full = on;
+          window.setContentSize(second.bounds.width, second.bounds.height);
+          (window as unknown as NodeJS.EventEmitter).emit(
+            on ? 'enter-full-screen' : 'leave-full-screen',
+          );
+        };
+        window.getContentBounds = () => {
+          const [width = 0, height = 0] = window.getContentSize();
+          return { ...second.bounds, width, height };
+        };
+      });
       (screen as unknown as NodeJS.EventEmitter).emit(
         connected ? 'display-added' : 'display-removed',
       );
@@ -546,6 +706,7 @@ test('fills a second screen, trades streams with it, and copes without it', asyn
   for (const url of [site.match, site.other, site.other]) await mv.add(url);
   await expect.poll(() => mv.inFrame('/player', VIDEO_BOX)).toBe('0,0,0,0');
   const button = mv.ui.locator('#screens');
+  await plug(false);
   await expect(button).toBeHidden();
   await plug(true);
   await expect(button).toHaveText('Screens: 1 of 2');
@@ -553,6 +714,14 @@ test('fills a second screen, trades streams with it, and copes without it', asyn
   await expect(button).toHaveText('Screens: 2 of 2');
   await expect.poll(windows).toBe(2);
   await expect.poll(where).toBe('011');
+
+  // Every screen has its own stats panel.
+  const opened = mv.app.waitForEvent('window', { predicate: isPanel });
+  await pointAt(mv, -1, 300, 1);
+  const panel = await opened;
+  await expect(panel.locator('#page-input')).toBeVisible();
+  expect((await mv.snapshot()).panel.out).toBe(false);
+  await pointAt(mv, 100, 300);
 
   // The page that plays goes to the other window and back without loading again.
   const [main, second] = (await mv.snapshot()).state.streams.map((s) => s.id) as [string, string];

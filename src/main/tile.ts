@@ -92,6 +92,12 @@ export class Tile {
     this.view.setBounds(rect);
   }
 
+  /** Goes to a page of the user's choice. */
+  open(url: string): void {
+    this.url = url;
+    this.reload();
+  }
+
   /** The user asked for a fresh start. */
   reload(): void {
     this.attempt = 0;

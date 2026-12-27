@@ -16,6 +16,21 @@ export interface TileInfo {
   screen: number;
 }
 
+/** The stats panel of a screen. It has no page until the user has chosen one. */
+export interface PanelInfo {
+  out: boolean;
+  /** It is hidden, and the pointer is near the edge that it comes from. */
+  near: boolean;
+  pinned: boolean;
+  page: {
+    url: string;
+    title: string;
+    status: TileStatus;
+    blockedUrl: string | null;
+    canGoBack: boolean;
+  } | null;
+}
+
 export interface Snapshot {
   state: AppState;
   tiles: Record<string, TileInfo>;
@@ -30,6 +45,7 @@ export interface Snapshot {
   toolbarPeeking: boolean;
   /** The streams are covered by a layer on which they can be dragged. */
   arranging: boolean;
+  panel: PanelInfo;
   /** The part of the window that belongs to the streams. */
   stage: Rect;
   fullScreen: boolean;
@@ -69,7 +85,11 @@ export type Command =
   | { type: 'resize'; id: string; edges: { edge: Edge; to: number }[] }
   | { type: 'resetSizes' }
   | { type: 'toggleFavourite'; url: string }
-  | { type: 'arranging'; on: boolean }
+  | { type: 'arranging' | 'panelPin' | 'panelHold'; on: boolean }
+  | { type: 'panelPage'; input: string }
+  /** While the user drags the edge of the panel, and at the end. */
+  | { type: 'panelWidth'; width: number; done: boolean }
+  | { type: 'panelShow' | 'panelHome' | 'panelBack' | 'panelReload' | 'panelFollow' }
   | { type: 'layout'; layout: Layout }
   | { type: 'sound'; sound: SoundMode }
   | { type: 'toolbar'; visible: boolean };

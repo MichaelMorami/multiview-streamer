@@ -18,6 +18,7 @@ import {
 import { columnHeightsAt, columnWidthAt, sideAt } from '../shared/drop';
 import type { Command, Goal, Snapshot, TileConfig } from '../shared/ipc';
 import type { Rect } from '../shared/layout';
+import { panelRect } from '../shared/panel';
 import { dragEdge, type Edge, toShares } from '../shared/resize';
 import {
   type Action,
@@ -27,6 +28,7 @@ import {
   LAYOUTS,
   MAX_STREAMS,
   ownSizes,
+  panelOf,
   placeStreams,
   reduce,
   SOUND_MODES,
@@ -38,6 +40,7 @@ import {
 import { parseStreamUrl } from '../shared/url';
 import { AdBlocker } from './adblock';
 import { buildMenu } from './menu';
+import { StatsPanel } from './panel';
 import {
   centredOn,
   coverScreen,
@@ -71,6 +74,7 @@ interface Pane {
   screen?: string;
   /** Lies over the streams while the user drags them around. They would keep the pointer otherwise. */
   board?: WebContentsView;
+  panel: StatsPanel;
   toolbar: boolean;
   /** Its toolbar is hidden, and shows only while the pointer is at the top. */
   peeking: boolean;
@@ -189,7 +193,7 @@ function sync(): void {
 }
 
 /** Puts a tile in a window. The page plays on when it comes from another one. */
-function house(id: string, tile: Tile, { window, board }: Pane): void {
+function house(id: string, tile: Tile, { window, board, panel }: Pane): void {
   const old = hosts.get(id);
   if (old === window) return;
   if (old && !old.isDestroyed()) old.contentView.removeChildView(tile.view);
@@ -197,20 +201,76 @@ function house(id: string, tile: Tile, { window, board }: Pane): void {
   window.contentView.addChildView(tile.view);
   // Back on top of the new stream. Not at other times, because it interrupts a drag.
   if (board) window.contentView.addChildView(board);
+  panel.raise();
 }
 
-/** The part of a window that belongs to the streams, which is all but the toolbar. */
+/** The part of a window that belongs to the streams. */
 function stage(index: number): Rect {
-  const [width = 0, height = 0] = panes[index]?.window.getContentSize() ?? [];
   const pane = panes[index];
-  const top = pane?.toolbar || pane?.peeking ? TOOLBAR_HEIGHT : 0;
+  if (!pane) return { x: 0, y: 0, width: 0, height: 0 };
+  return pane.panel.room(belowToolbar(pane), panelOf(state, index));
+}
+
+/** A window without its toolbar: the streams, and the stats panel when that stays open. */
+function belowToolbar({ window, toolbar, peeking }: Pane): Rect {
+  const [width = 0, height = 0] = window.getContentSize();
+  const top = toolbar || peeking ? TOOLBAR_HEIGHT : 0;
   return { x: 0, y: top, width, height: Math.max(0, height - top) };
+}
+
+function createPanel(window: BrowserWindow): StatsPanel {
+  return new StatsPanel(window, {
+    preferences: uiPreferences(),
+    session: streamSession,
+    free: () => !arranging,
+    changed: publish,
+    guard: guardUi,
+  });
+}
+
+/** Like the Dock, a panel that stays open goes away when it is told to hide. */
+function togglePanel(index: number): void {
+  const panel = panes[index]?.panel;
+  if (panelOf(state, index).pinned) {
+    dispatch({ type: 'panel', change: { pinned: false }, screen: index });
+    panel?.hide();
+  } else if (panel?.isOut) {
+    panel.hide();
+  } else {
+    setArranging(false);
+    panel?.show(true);
+  }
+}
+
+function setPanelPage(index: number, input: string): boolean {
+  const url = parseStreamUrl(input);
+  if (!url) return false;
+  panes[index]?.panel.open(url);
+  dispatch({ type: 'panel', change: { url }, screen: index });
+  return true;
+}
+
+function setPanelWidth(index: number, width: number, done: boolean): void {
+  if (!Number.isFinite(width)) return;
+  const pane = panes[index];
+  if (!pane) return;
+  pane.panel.drag(done ? undefined : width);
+  if (done) {
+    // What it came to be, and not how far beyond the limit the pointer went.
+    const allowed = panelRect(belowToolbar(pane), width).width;
+    dispatch({ type: 'panel', change: { width: allowed }, screen: index });
+  }
+  arrange();
 }
 
 function setArranging(on: boolean, from = focusedScreen()): void {
   if (!win || on === arranging || (on && !canArrange(state))) return;
   arranging = on;
   goal = null;
+  // One that is out for a moment would cover streams that can be dragged.
+  panes.forEach(({ panel }, index) => {
+    if (on && !panelOf(state, index).pinned) panel.hide();
+  });
   layBoards();
   if (on) panes[from]?.board?.webContents.focus();
   arrange();
@@ -224,6 +284,7 @@ function layBoards(): void {
       pane.window.contentView.removeChildView(pane.board);
       pane.board.webContents.close();
       pane.board = undefined;
+      pane.panel.raise();
     } else {
       const board = new WebContentsView({ webPreferences: uiPreferences() });
       pane.board = board;
@@ -237,8 +298,9 @@ function layBoards(): void {
 
 function arrange(): void {
   if (!win) return;
-  panes.forEach(({ board }, index) => {
-    const area = stage(index);
+  panes.forEach((pane, index) => {
+    const { board, panel } = pane;
+    const area = panel.place(belowToolbar(pane), panelOf(state, index));
     board?.setBounds(area);
     for (const [id, rect] of placeStreams(viewOf(state, index), area)) tiles.get(id)?.setRect(rect);
   });
@@ -268,17 +330,18 @@ function publish(): void {
     arranging,
     platform: process.platform,
   };
-  panes.forEach(({ window, board, toolbar, peeking }, index) => {
+  panes.forEach(({ window, board, panel, toolbar, peeking }, index) => {
     if (window.isDestroyed()) return;
     const snapshot: Snapshot = {
       ...common,
       screen: index,
       stage: stage(index),
+      panel: panel.info,
       toolbarVisible: toolbar,
       toolbarPeeking: peeking,
       fullScreen: window.isFullScreen(),
     };
-    for (const page of [window.webContents, board?.webContents]) {
+    for (const page of [window.webContents, board?.webContents, ...panel.pages]) {
       if (page && !page.isDestroyed()) page.send('ui:snapshot', snapshot);
     }
   });
@@ -374,6 +437,7 @@ function updateScreens(): void {
     if (panes.includes(pane)) continue;
     pane.board?.webContents.close();
     pane.board = undefined;
+    pane.panel.close();
     retire(pane.window);
   }
 }
@@ -395,7 +459,7 @@ function openPane(name: string, display: Display): Pane {
   });
   void window.loadFile(join(__dirname, 'index.html'), { query: { screen: 'other' } });
   coverScreen(window);
-  return { window, screen: name, toolbar: true, peeking: false };
+  return { window, screen: name, panel: createPanel(window), toolbar: true, peeking: false };
 }
 
 function keepAwake(on: boolean): void {
@@ -464,6 +528,7 @@ function next<T>(options: readonly T[], current: T): T {
 
 /** Carries out what a page of the app asks for. `from` is the screen that page is on. */
 function run(command: Command, from: number): boolean {
+  const panel = panes[from]?.panel;
   switch (command.type) {
     case 'add': {
       const url = parseStreamUrl(String(command.input));
@@ -514,6 +579,34 @@ function run(command: Command, from: number): boolean {
     case 'arranging':
       setArranging(command.on === true, from);
       return true;
+    case 'panelPin':
+      dispatch({ type: 'panel', change: { pinned: command.on === true }, screen: from });
+      return true;
+    case 'panelHold':
+      panel?.hold(command.on === true);
+      return true;
+    case 'panelWidth':
+      setPanelWidth(from, Number(command.width), command.done === true);
+      return true;
+    case 'panelPage':
+      return setPanelPage(from, String(command.input));
+    case 'panelShow':
+      panel?.show(false);
+      return true;
+    case 'panelHome': {
+      const { url } = panelOf(state, from);
+      if (url) panel?.open(url);
+      return true;
+    }
+    case 'panelBack':
+      panel?.back();
+      return true;
+    case 'panelReload':
+      panel?.reload();
+      return true;
+    case 'panelFollow':
+      panel?.followBlocked();
+      return true;
     case 'toggleAds':
       toggleAds(command.id);
       return true;
@@ -550,10 +643,9 @@ function tileOf(contentsId: number): Tile | undefined {
 function registerIpc(): void {
   /** The screen of the app's own page that is asking, or -1 for any other page. */
   const senderScreen = (event: IpcMainInvokeEvent) =>
-    panes.findIndex(({ window, board }) =>
-      [window, board].some(
-        (ui) =>
-          ui && event.sender === ui.webContents && event.senderFrame === ui.webContents.mainFrame,
+    panes.findIndex(({ window, board, panel }) =>
+      [window.webContents, board?.webContents, ...panel.pages].some(
+        (ui) => ui && event.sender === ui && event.senderFrame === ui.mainFrame,
       ),
     );
 
@@ -633,7 +725,7 @@ function createWindow(): void {
     trafficLightPosition: { x: 14, y: 13 },
     webPreferences: uiPreferences(),
   });
-  panes = [{ window: win, toolbar: true, peeking: false }];
+  panes = [{ window: win, panel: createPanel(win), toolbar: true, peeking: false }];
   guardUi(win.webContents);
   win.on('resize', arrange);
   win.on('enter-full-screen', arrange);
@@ -645,8 +737,9 @@ function createWindow(): void {
     panes = [];
     save();
     clearTimeout(screensTimer);
-    for (const { board } of [own, ...others].filter((p) => p !== undefined)) {
+    for (const { board, panel } of [own, ...others].filter((p) => p !== undefined)) {
       board?.webContents.close();
+      panel.close();
     }
     for (const { window } of others) if (!window.isDestroyed()) window.destroy();
     for (const tile of tiles.values()) tile.close();
@@ -692,6 +785,12 @@ function installMenu(): void {
         dispatch({ type: 'layout', layout: next(LAYOUTS, layout), screen: index });
       },
       toggleArranging: () => setArranging(!arranging),
+      togglePanel: () => togglePanel(focusedScreen()),
+      togglePanelPin: () => {
+        const index = focusedScreen();
+        const { pinned } = panelOf(state, index);
+        dispatch({ type: 'panel', change: { pinned: !pinned }, screen: index });
+      },
       chooseScreens: () => openScreensMenu(focusedScreen()),
       moveMainToNextScreen: withMain((s) => moveToNextScreen(s.id)),
       cycleSound: () => dispatch({ type: 'sound', sound: next(SOUND_MODES, state.sound) }),

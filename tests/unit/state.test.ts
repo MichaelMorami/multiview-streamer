@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { panelRect } from '../../src/shared/panel';
 import { retryDelay, stillWait } from '../../src/shared/retry';
 import {
   type AppState,
   EMPTY_STATE,
   MAX_STREAMS,
+  panelOf,
   parseState,
   placeStreams,
   QUIET_VOLUME,
@@ -35,6 +37,34 @@ describe('streams', () => {
     const s = reduce(withStreams('a', 'b', 'c'), { type: 'remove', id: 'a' });
     expect(s.mainId).toBe('b');
     expect(reduce(withStreams('a'), { type: 'remove', id: 'a' }).mainId).toBeNull();
+  });
+});
+
+describe('stats panel', () => {
+  const area = { x: 0, y: 40, width: 1440, height: 800 };
+
+  it('is kept for each screen, and a new one starts with the page of the first', () => {
+    const two = reduce(EMPTY_STATE, { type: 'openScreens', others: ['Second'] });
+    const change = { url: url('scores'), width: 500 };
+    const first = reduce(two, { type: 'panel', change, screen: 0 });
+    expect(panelOf(first, 1)).toEqual({ url: url('scores'), width: 420, pinned: false });
+    const both = reduce(first, { type: 'panel', change: { pinned: true }, screen: 1 });
+    expect(panelOf(both, 0)).toEqual({ url: url('scores'), width: 500, pinned: false });
+    const saved = parseState(JSON.parse(JSON.stringify(both)));
+    const again = reduce(saved, { type: 'openScreens', others: ['Second'] });
+    expect([panelOf(again, 0), panelOf(again, 1)]).toEqual([panelOf(both, 0), panelOf(both, 1)]);
+  });
+
+  it('drops what is malformed', () => {
+    const panel = { url: 'file:///x', width: 'wide', pinned: 1 };
+    expect(panelOf(parseState({ panel }), 0)).toEqual(panelOf(EMPTY_STATE, 0));
+  });
+
+  it('lies at the right side and leaves room for the streams', () => {
+    expect(panelRect(area, 420)).toEqual({ x: 1020, y: 40, width: 420, height: 800 });
+    expect(panelRect(area, 10).width).toBe(280);
+    expect(panelRect(area, 5000).width).toBe(1008);
+    expect(panelRect({ ...area, width: 200 }, 420)).toEqual({ ...area, width: 200 });
   });
 });
 
