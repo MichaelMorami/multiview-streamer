@@ -115,7 +115,8 @@ Not noticed: a player that covers a video that could go on, because the user may
   cross-site frame, an overlay advert, pop-ups, hijacks, a failing server, a crash and a freeze.
 - CI runs both on Linux for every pull request, in under a minute.
 - `npm run test:mac` covers what only a Mac can show: the same tests there, the packaged app's
-  signature, and whether it starts. The Intel app is started through Rosetta where possible, which
+  signature, and whether it starts. That app was never downloaded, so this cannot show how macOS
+  treats a browser download, which it has frozen at the start (see the README). The Intel app is started through Rosetta where possible, which
   only warns when it fails. It runs on the maintainer's Mac, because GitHub's free Macs were often
   unavailable for hours. `npm run release` always runs it first, and refuses to publish unless there
   are files for both Apple silicon and Intel. CI does not use that Mac: this repository is public, and a stranger's pull request must never run code on it.
