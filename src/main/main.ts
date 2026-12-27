@@ -418,6 +418,7 @@ function installMenu(): void {
         win?.webContents.focus();
         win?.webContents.send('ui:open-add');
       },
+      reopen: () => dispatch({ type: 'reopen', id: randomUUID() }),
       promoteAt: (index) => {
         const stream = state.streams[index];
         if (stream) promote(stream.id);

@@ -2,6 +2,7 @@ import { Menu, type MenuItemConstructorOptions } from 'electron';
 
 export interface MenuActions {
   openAdd(): void;
+  reopen(): void;
   promoteAt(index: number): void;
   reloadMain(): void;
   reloadAll(): void;
@@ -22,6 +23,11 @@ export function buildMenu(actions: MenuActions): Menu {
       label: 'Streams',
       submenu: [
         { label: 'Add Stream…', accelerator: 'CmdOrCtrl+N', click: actions.openAdd },
+        {
+          label: 'Reopen Closed Stream',
+          accelerator: 'CmdOrCtrl+Shift+T',
+          click: actions.reopen,
+        },
         { type: 'separator' },
         { label: 'Reload Main', accelerator: 'CmdOrCtrl+R', click: actions.reloadMain },
         { label: 'Reload All', accelerator: 'CmdOrCtrl+Shift+R', click: actions.reloadAll },

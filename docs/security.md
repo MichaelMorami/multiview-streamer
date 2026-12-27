@@ -32,7 +32,7 @@ worst result is a wrong element enlarged in its own tile, or its own tile reload
 
 ## Data
 
-`streams.json` holds the links and favourite sites, readable only by the user's account. A link can contain a personal
+`streams.json` holds the links, favourite sites and the last 20 removed links, readable only by the user's account. A link can contain a personal
 token, so do not post that file in an issue. Cookies stay in the app's own profile, shared between
 stream tiles but not with your normal browser. The app sends nothing about you
 anywhere. Its only requests of its own fetch the advert lists from GitHub, once a day.

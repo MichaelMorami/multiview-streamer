@@ -2,6 +2,18 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), plus a section on what is broken.
 
+## [0.4.0-alpha.6] - 2026-12-27
+
+### Added
+
+- **Reopen Closed Stream** (Cmd+Shift+T) brings back the last stream you removed, then the one
+  before it, up to 20. Each returns to its place with its settings, also after a restart.
+
+### Broken or limited
+
+- A reopened stream loads its page again, so it does not continue where it was.
+- Everything listed under 0.4.0-alpha.5 still applies.
+
 ## [0.4.0-alpha.5] - 2026-12-27
 
 ### Fixed

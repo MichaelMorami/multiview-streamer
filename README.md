@@ -21,6 +21,7 @@ is the main one, large and at full volume, while the rest stay small and quiet u
 | ----------------------------------------------------------- | ---------------- | ------------------------------- |
 | Add a stream                                                | Add stream       | Cmd+N                           |
 | Keep a site as a favourite, to open from Add stream         | its star         |                                 |
+| Bring back the last stream you removed                      |                  | Cmd+Shift+T                     |
 | Make a stream the main one                                  | its name         | Cmd+1 to Cmd+9                  |
 | Switch between one large and equal tiles                    | Layout           | Cmd+L                           |
 | Drag streams to other places, or drag their edges to resize | Arrange          | Cmd+D                           |
