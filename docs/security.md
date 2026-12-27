@@ -43,8 +43,10 @@ anywhere. Its only requests of its own fetch the advert lists from GitHub, once 
 - Pages can still show misleading content inside their tile, and can track visits across tiles.
 - `nodeIntegrationInSubFrames` is on. In a sandboxed page it only loads the helper in frames; it
   does not give them Node.
-- The app is signed ad hoc and not notarized, because notarizing needs a paid account. Download it
-  only from this repository's releases.
+- The app is signed ad hoc and not notarized, because notarizing needs a paid account. Get it
+  only from this repository's releases. `scripts/install-mac.sh` downloads without a browser, so
+  macOS does not run its check of downloaded apps. The script checks GitHub's checksum instead,
+  which shows that the file is the published one, not that Apple has looked at it.
 - Browser engine fixes arrive only through new releases, so Electron has to be kept up to date.
 
 ## Reporting a problem

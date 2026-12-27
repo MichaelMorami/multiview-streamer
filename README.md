@@ -8,12 +8,22 @@ is the main one, large and at full volume, while the rest stay small and quiet u
 
 ## Install (macOS 13 or later)
 
-1. Download a `.dmg` from the [latest release](https://github.com/MichaelMorami/multiview-streamer/releases/latest)
-   and drag the app to Applications. Take **arm64** for a Mac with Apple silicon (M1 or later) and
-   **x64** for one with an Intel processor. Apple menu → About This Mac tells you which you have.
-2. Open it. macOS will refuse the first time, because the app is not notarized by Apple (that
-   needs a paid account).
-3. Go to System Settings → Privacy & Security, scroll down, and click **Open Anyway**.
+In Terminal, run:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/MichaelMorami/multiview-streamer/main/scripts/install-mac.sh | bash
+```
+
+It installs the newest version, alphas included, in your own Applications folder (`~/Applications`),
+and needs no admin account. Run it again to update. For one version, end the line with
+`| bash -s 0.3.0`.
+
+**Why not a normal download?** The app is not notarized by Apple, because that needs a paid account.
+macOS blocks such an app when a browser downloaded it, and has been seen to freeze it at the start
+without any message. If you do take a `.dmg` from the
+[releases](https://github.com/MichaelMorami/multiview-streamer/releases) (**arm64** for Apple silicon,
+**x64** for Intel), you have to approve it under System Settings → Privacy & Security → **Open
+Anyway**, which can ask for an admin password.
 
 ## Use
 

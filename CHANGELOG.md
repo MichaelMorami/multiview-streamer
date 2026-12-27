@@ -12,6 +12,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com), plus a sectio
 ### Broken or limited
 
 - A reopened stream loads its page again, so it does not continue where it was.
+- On some Macs the app freezes at the start, without a message, when a browser downloaded it. This
+  affects every version. Install it with the command in the README instead.
 - Everything listed under 0.4.0-alpha.5 still applies.
 
 ## [0.4.0-alpha.5] - 2026-12-27
