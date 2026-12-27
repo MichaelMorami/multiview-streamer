@@ -333,6 +333,24 @@ test('swaps two streams that are dragged onto each other', async ({ mv, site }) 
   expect((await mv.snapshot()).arranging).toBe(false);
 });
 
+test('lets go of a stream when the system interrupts the drag', async ({ mv, site }) => {
+  for (const url of [site.match, site.other, site.other]) await mv.add(url);
+  const board = await mv.arrange();
+  const box = board.locator('.tile').nth(1);
+  const state = await box.evaluate((el) => {
+    const send = (type: string, x: number) =>
+      el.dispatchEvent(new PointerEvent(type, { pointerId: 1, clientX: x, clientY: 300 }));
+    el.setPointerCapture = () => {};
+    send('pointerdown', 300);
+    send('pointermove', 400);
+    const during = el.classList.contains('held');
+    send('lostpointercapture', 400);
+    return [during, el.classList.contains('held'), (el as HTMLElement).style.translate];
+  });
+  expect(state).toEqual([true, false, '']);
+  await expect(board.locator('#landing')).toBeHidden();
+});
+
 test('resizes streams by dragging their edges, remembers it and resets it', async ({
   mv,
   site,
@@ -379,21 +397,32 @@ test('gives pages the full height in columns, and stacks and resizes them there'
     const { x, y, width, height }: Rect = tile.rect;
     return { x, y, width, height, right: x + width, bottom: y + height };
   };
-  const { width, height } = (await mv.snapshot()).stage;
-  const before = await rect(last);
+  // The window can settle at another height, also after a restart, so compare shares of it.
+  const shares = async (...ids: string[]) => {
+    const { stage, tiles } = await mv.snapshot();
+    return ids.map((id) => {
+      const r = tiles[id]?.rect ?? { x: 0, y: 0, width: 0, height: 0 };
+      const [y, height] = [(r.y - stage.y) / stage.height, r.height / stage.height];
+      return [r.x / stage.width, y, r.width / stage.width, height].map((n) => Math.round(n * 50));
+    });
+  };
+  const { width } = (await mv.snapshot()).stage;
+  const before = await shares(last);
 
   await mv.ui
     .locator(`.chip[data-id="${last}"]`)
     .getByRole('button', { name: 'Use the full height' })
     .click();
-  await expect.poll(() => rect(last)).toMatchObject({ y: 40, height, right: width });
+  await expect.poll(() => rect(last)).toMatchObject({ y: 40, right: width });
+  await expect.poll(async () => (await shares(last))[0]?.[3]).toBe(50);
   expect((await rect(main)).right).toBeLessThanOrEqual((await rect(last)).x);
 
   const board = await mv.arrange();
   const drag = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
     await board.mouse.move(from.x, from.y - 40);
     await board.mouse.down();
-    await board.mouse.move(to.x, to.y - 40, { steps: 6 });
+    // In few steps, which leaves the real pointer little time to get in the way.
+    await board.mouse.move(to.x, to.y - 40, { steps: 3 });
     await board.mouse.up();
   };
   const middle = async (id: string) => {
@@ -405,7 +434,9 @@ test('gives pages the full height in columns, and stacks and resizes them there'
   await untilDone(async () => {
     const column = await rect(last);
     await drag(await middle(third), { x: column.x + 60, y: column.bottom - 30 });
-    await expect.poll(async () => (await rect(third)).x, { timeout: 3_000 }).toBe(column.x);
+    // The column can get wider, because the videos beside it need less room.
+    const together = async () => (await rect(third)).x === (await rect(last)).x;
+    await expect.poll(together, { timeout: 3_000 }).toBe(true);
   });
   expect((await rect(third)).y).toBe((await rect(last)).bottom);
 
@@ -423,10 +454,11 @@ test('gives pages the full height in columns, and stacks and resizes them there'
   // To the left side of the window, where it gets the full height for itself.
   await untilDone(async () => {
     await drag(await middle(second), { x: 20, y: 400 });
-    await expect.poll(() => rect(second), { timeout: 3_000 }).toMatchObject({ x: 0, height });
+    const tall = async () => (await shares(second))[0]?.filter((_, i) => i !== 2);
+    await expect.poll(tall, { timeout: 3_000 }).toEqual([0, 0, 50]);
   });
 
-  const places = () => Promise.all([main, second, third, last].map(rect));
+  const places = () => shares(main, second, third, last);
   const kept = await places();
   await mv.restart();
   await expect.poll(places).toEqual(kept);
@@ -436,7 +468,7 @@ test('gives pages the full height in columns, and stacks and resizes them there'
       .getByRole('button', { name: 'Put back among the streams' })
       .click();
   }
-  await expect.poll(() => rect(last)).toEqual(before);
+  await expect.poll(() => shares(last)).toEqual(before);
 });
 
 test('keeps favourite sites, and follows their links to a match', async ({ mv, site }) => {

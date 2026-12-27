@@ -189,7 +189,10 @@ function createBox(id: string): HTMLElement {
     if (isOutside(event)) void api.send({ type: 'drop', id, x: event.clientX, y: event.clientY });
     else if (action?.type === 'swap' || action?.type === 'column') void api.send(action);
   });
-  box.addEventListener('pointercancel', letGo);
+  // Without the capture, the end of the drag would go unnoticed and everything would stay stuck.
+  box.addEventListener('lostpointercapture', () => {
+    if (held?.id === id) letGo();
+  });
   board.append(box);
   boxes.set(id, box);
   return box;
