@@ -36,6 +36,34 @@ describe('streams', () => {
   });
 });
 
+describe('reopening', () => {
+  const remove = (s: AppState, id: string) => reduce(s, { type: 'remove', id });
+  const reopen = (s: AppState, id: string) => reduce(s, { type: 'reopen', id });
+
+  it('brings streams back one by one, the last removed first, where they were', () => {
+    const start = reduce(withStreams('a', 'b', 'c', 'd'), { type: 'toggleMute', id: 'b' });
+    const back = reopen(reopen(remove(remove(start, 'b'), 'd'), 'D'), 'B');
+    expect(order(back)).toBe('aBcD');
+    expect(get(back, 'B')).toEqual({ ...get(start, 'b'), id: 'B' });
+    expect(reopen(back, 'x')).toBe(back);
+  });
+
+  it('gives the main stream its role back', () => {
+    const s = reopen(remove(withStreams('a', 'b', 'c'), 'a'), 'A');
+    expect(order(s)).toBe('Abc');
+    expect(s.mainId).toBe('A');
+  });
+
+  it('works after everything was removed, and after a restart', () => {
+    const none = remove(remove(withStreams('a', 'b'), 'a'), 'b');
+    const saved = parseState(JSON.parse(JSON.stringify(none)));
+    expect(saved).toEqual(none);
+    expect(order(reopen(reopen(saved, 'B'), 'A'))).toBe('AB');
+    const damaged = [null, { url: 'file:///x', index: 0 }, { url: url('a'), index: -1 }];
+    expect(parseState({ closed: damaged }).closed).toEqual([]);
+  });
+});
+
 describe('favourites', () => {
   it('keeps the front page of a site, once, and drops it again', () => {
     const toggle = (s: AppState, link: string) => reduce(s, { type: 'toggleFavourite', url: link });

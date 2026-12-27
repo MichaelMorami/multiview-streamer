@@ -4,6 +4,7 @@ import { isWebUrl, siteOf } from './url';
 
 export const MAX_STREAMS = 16;
 export const MAX_FAVOURITES = 50;
+export const MAX_CLOSED = 20;
 /** How loud the other streams are next to the main one in "quiet others" mode. */
 export const QUIET_VOLUME = 0.15;
 
@@ -22,6 +23,12 @@ export interface Stream {
   blockAds: boolean;
 }
 
+/** A stream that was removed, with what it takes to put it back as it was. */
+export interface ClosedStream extends Omit<Stream, 'id'> {
+  index: number;
+  main: boolean;
+}
+
 export interface AppState {
   version: 1;
   streams: Stream[];
@@ -32,11 +39,14 @@ export interface AppState {
   sizes: Record<string, Rect[]>;
   /** Front pages of the sites that the user likes, oldest first. */
   favourites: string[];
+  /** Removed streams, the latest last. */
+  closed: ClosedStream[];
 }
 
 export type Action =
   | { type: 'add'; id: string; url: string }
   | { type: 'remove'; id: string }
+  | { type: 'reopen'; id: string }
   | { type: 'promote'; id: string }
   | { type: 'swap'; id: string; with: string }
   | { type: 'navigated'; id: string; url: string }
@@ -57,6 +67,7 @@ export const EMPTY_STATE: AppState = {
   sound: 'quiet',
   sizes: {},
   favourites: [],
+  closed: [],
 };
 
 const sizesKey = (layout: Layout, count: number) => `${layout}-${count}`;
@@ -93,9 +104,29 @@ export function reduce(state: AppState, action: Action): AppState {
       };
     }
     case 'remove': {
-      const streams = state.streams.filter((s) => s.id !== action.id);
-      const mainId = state.mainId === action.id ? (streams[0]?.id ?? null) : state.mainId;
-      return { ...state, streams, mainId };
+      const index = state.streams.findIndex((s) => s.id === action.id);
+      const removed = state.streams[index];
+      if (!removed) return state;
+      const streams = state.streams.filter((s) => s !== removed);
+      const main = state.mainId === action.id;
+      const { id: _id, ...rest } = removed;
+      return {
+        ...state,
+        streams,
+        mainId: main ? (streams[0]?.id ?? null) : state.mainId,
+        closed: [...state.closed, { ...rest, index, main }].slice(-MAX_CLOSED),
+      };
+    }
+    case 'reopen': {
+      const last = state.closed.at(-1);
+      if (!last || state.streams.length >= MAX_STREAMS) return state;
+      const { index, main, ...rest } = last;
+      return {
+        ...state,
+        streams: state.streams.toSpliced(index, 0, { id: action.id, ...rest }),
+        mainId: main || !state.mainId ? action.id : state.mainId,
+        closed: state.closed.slice(0, -1),
+      };
     }
     case 'promote': {
       if (action.id === state.mainId || !state.streams.some((s) => s.id === action.id))
@@ -181,6 +212,24 @@ function oneOf<T extends string>(options: readonly T[], value: unknown, fallback
   return options.includes(value as T) ? (value as T) : fallback;
 }
 
+function parseSettings(item: object): Omit<Stream, 'id'> | null {
+  const { url, fill, muted, blockAds } = item as Record<string, unknown>;
+  if (typeof url !== 'string' || !isWebUrl(url)) return null;
+  return { url, fill: fill !== false, muted: muted === true, blockAds: blockAds !== false };
+}
+
+function parseClosed(raw: unknown): ClosedStream[] {
+  const closed: ClosedStream[] = [];
+  for (const item of Array.isArray(raw) ? raw : []) {
+    if (typeof item !== 'object' || item === null) continue;
+    const { index, main } = item as Record<string, unknown>;
+    const settings = parseSettings(item);
+    if (!settings || !Number.isInteger(index) || (index as number) < 0) continue;
+    closed.push({ ...settings, index: index as number, main: main === true });
+  }
+  return closed.slice(-MAX_CLOSED);
+}
+
 function parseFavourites(raw: unknown): string[] {
   const sites = (Array.isArray(raw) ? raw : []).map((f) =>
     typeof f === 'string' ? siteOf(f) : null,
@@ -209,17 +258,11 @@ export function parseState(raw: unknown): AppState {
   const streams: Stream[] = [];
   for (const item of Array.isArray(data.streams) ? data.streams : []) {
     if (typeof item !== 'object' || item === null || streams.length >= MAX_STREAMS) continue;
-    const { id, url, fill, muted, blockAds } = item as Record<string, unknown>;
-    if (typeof id !== 'string' || !id || seen.has(id)) continue;
-    if (typeof url !== 'string' || !isWebUrl(url)) continue;
+    const { id } = item as Record<string, unknown>;
+    const settings = parseSettings(item);
+    if (typeof id !== 'string' || !id || seen.has(id) || !settings) continue;
     seen.add(id);
-    streams.push({
-      id,
-      url,
-      fill: fill !== false,
-      muted: muted === true,
-      blockAds: blockAds !== false,
-    });
+    streams.push({ id, ...settings });
   }
   const mainId = streams.find((s) => s.id === data.mainId)?.id ?? streams[0]?.id ?? null;
   return {
@@ -229,6 +272,7 @@ export function parseState(raw: unknown): AppState {
     layout: oneOf(LAYOUTS, data.layout, EMPTY_STATE.layout),
     sizes: parseSizes(data.sizes),
     favourites: parseFavourites(data.favourites),
+    closed: parseClosed(data.closed),
     sound: oneOf(SOUND_MODES, data.sound, EMPTY_STATE.sound),
   };
 }

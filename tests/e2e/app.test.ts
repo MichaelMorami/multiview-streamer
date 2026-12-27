@@ -236,6 +236,16 @@ test('makes a small tile look like a window of its own to its page', async ({ mv
   await expect.poll(() => mv.inFrame('/player', gap)).toBe('0,0');
 });
 
+test('reopens removed streams from the menu', async ({ mv, site }) => {
+  for (const url of [site.match, site.other]) await mv.add(url);
+  await mv.ui.getByRole('button', { name: 'Remove', exact: true }).first().click();
+  await expect(mv.ui.locator('.chip')).toHaveCount(1);
+  await mv.menu('Streams', 'Reopen Closed Stream');
+  await expect(mv.ui.locator('.chip')).toHaveCount(2);
+  await expect(mv.ui.locator('.chip').first()).toHaveClass(/main/);
+  await expect.poll(() => site.hits('/match')).toBe(2);
+});
+
 test('leaves a playing stream, and a page shown whole, alone', async ({ mv, site }) => {
   await mv.add(site.match);
   await mv.add(site.errors);
