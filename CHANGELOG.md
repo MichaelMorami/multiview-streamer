@@ -8,7 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com), plus a sectio
 
 - A **stats panel** on every screen, for a page of your choice such as a live scores list. It works
   like the Dock. Rest the pointer at the right edge of the screen and it slides out over the streams;
-  move away and it hides. While hidden it stays loaded and keeps its place.
+  move away and it hides. While hidden it stays loaded and keeps its place. A short, faint bar at the
+  edge shows where it is.
 - The pin in the panel, or Cmd+Shift+I, turns hiding off. The panel then stays open and the streams
   make room.
 - Drag the panel's left edge to change its width.

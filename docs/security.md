@@ -33,8 +33,8 @@ worst result is a wrong element enlarged in its own tile, or its own tile reload
 ## The stats panel
 
 Each screen's page is locked down like a stream and shares their browser profile, so a login there is kept.
-Stream pages cannot read it, because it belongs to another site. The bar above it is a page of
-the app's own, and the only new one that commands are accepted from.
+Stream pages cannot read it, because it belongs to another site. The bar above it and the mark at the edge are pages of
+the app's own, and commands are accepted from them.
 
 ## Data
 

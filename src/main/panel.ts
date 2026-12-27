@@ -20,15 +20,19 @@ const HANDLE_WIDTH = 6;
 /** A page to read, not to listen to. Its helper is never told to do anything, so this stays unused there. */
 const SILENT: TileConfig = { fill: false, audible: false, volume: 1, stallMs: 0, stillMs: 0 };
 
-const WATCH_MS = 80;
+const WATCH_MS = 40;
 /** The panel comes out when the pointer rests this close to the side of the window, for this long. */
 const EDGE = 4;
 const REST_MS = 160;
 /** It goes in when the pointer has been this far from it for this long. */
 const MARGIN = 16;
-const AWAY_MS = 400;
+const AWAY_MS = 120;
 const SLIDE_MS = 160;
+const SLIDE_IN_MS = 110;
 const FRAME_MS = 16;
+/** The mark that shows where the hidden panel is. It stands out more when the pointer is near. */
+const HINT = { width: 14, height: 68 };
+const NEAR = 60;
 
 export interface PanelHost {
   preferences: WebPreferences;
@@ -43,10 +47,12 @@ export interface PanelHost {
  * A page at the right side of one screen, which behaves like the Dock: it slides out when the
  * pointer rests at the edge and goes in when the pointer leaves, or it stays open. While hidden, it
  * stays loaded and keeps its place. The page is as locked down as a stream, because it is a tile too.
- * Nothing is loaded before it first comes out.
+ * No site is loaded before it first comes out.
  */
 export class StatsPanel {
   private readonly view = new View();
+  private readonly hint: WebContentsView;
+  private near = false;
   private header: WebContentsView | undefined;
   private tile: Tile | undefined;
   private url = '';
@@ -72,18 +78,23 @@ export class StatsPanel {
     private readonly window: BrowserWindow,
     private readonly host: PanelHost,
   ) {
+    this.hint = this.page('hint.html');
+    // It lies over the picture.
+    this.hint.setBackgroundColor('#00000000');
+    this.window.contentView.addChildView(this.hint);
     this.watcher = setInterval(() => this.watch(), WATCH_MS);
   }
 
-  /** The app's own page around the site. */
-  get ui(): WebContents | undefined {
-    return this.header?.webContents;
+  /** The app's own pages: the one around the site, and the mark at the edge. */
+  get pages(): WebContents[] {
+    return [this.hint, this.header].flatMap((view) => view?.webContents ?? []);
   }
 
   get info(): PanelInfo {
     const { tile, settings } = this;
     return {
       out: this.out,
+      near: this.near,
       pinned: settings.pinned,
       page: tile
         ? {
@@ -125,7 +136,7 @@ export class StatsPanel {
     this.visited = !focus;
     this.awaySince = 0;
     this.raise();
-    if (focus) (this.tile?.contents ?? this.ui)?.focus();
+    if (focus) (this.tile?.contents ?? this.header?.webContents)?.focus();
     this.slide();
     this.host.changed();
   }
@@ -135,7 +146,7 @@ export class StatsPanel {
     this.out = false;
     this.held = false;
     this.armed = false;
-    if ([this.ui, this.tile?.contents].some((c) => c?.isFocused())) {
+    if ([this.header?.webContents, this.tile?.contents].some((c) => c?.isFocused())) {
       this.window.webContents.focus();
     }
     this.slide();
@@ -148,7 +159,9 @@ export class StatsPanel {
 
   /** Back on top, after something else was added to the window. */
   raise(): void {
+    // Not over the layer for dragging, which is there while the panel may not come out.
     if (this.out) this.window.contentView.addChildView(this.view);
+    else if (this.host.free()) this.window.contentView.addChildView(this.hint);
   }
 
   hold(on: boolean): void {
@@ -194,22 +207,34 @@ export class StatsPanel {
     clearInterval(this.watcher);
     clearInterval(this.slider);
     this.tile?.close();
-    this.ui?.close();
+    for (const page of this.pages) page.close();
+  }
+
+  /** One of the app's own pages. */
+  private page(file: string): WebContentsView {
+    const view = new WebContentsView({ webPreferences: this.host.preferences });
+    this.host.guard(view.webContents);
+    void view.webContents.loadFile(join(__dirname, file));
+    return view;
   }
 
   private load(): void {
     if (!this.header) {
-      this.header = new WebContentsView({ webPreferences: this.host.preferences });
+      this.header = this.page('panel.html');
       this.header.setBackgroundColor('#14171c');
-      this.host.guard(this.header.webContents);
       this.view.addChildView(this.header, 0);
-      void this.header.webContents.loadFile(join(__dirname, 'panel.html'));
     }
     if (!this.tile && this.settings.url) this.open(this.settings.url);
   }
 
   private draw(): void {
     const { x, y, width, height } = this.rect;
+    this.hint.setVisible(!this.out);
+    this.hint.setBounds({
+      ...HINT,
+      x: x + width - HINT.width,
+      y: Math.round(y + (height - HINT.height) / 2),
+    });
     this.view.setBounds({ x: Math.round(x + width * (1 - this.slid)), y, width, height });
     this.header?.setBounds({ x: 0, y: 0, width, height });
     this.tile?.setRect({
@@ -227,12 +252,16 @@ export class StatsPanel {
       this.settings.pinned || systemPreferences.getAnimationSettings().prefersReducedMotion;
     const from = this.slid;
     const start = Date.now();
+    const duration = this.out ? SLIDE_MS : SLIDE_IN_MS;
     const step = () => {
-      const time = still ? 1 : Math.min(1, (Date.now() - start) / SLIDE_MS);
+      const time = still ? 1 : Math.min(1, (Date.now() - start) / duration);
       this.slid = from + (goal - from) * (1 - (1 - time) ** 3);
       if (time === 1) {
         clearInterval(this.slider);
-        if (!this.out) this.window.contentView.removeChildView(this.view);
+        if (!this.out) {
+          this.window.contentView.removeChildView(this.view);
+          this.raise();
+        }
       }
       this.draw();
     };
@@ -250,6 +279,11 @@ export class StatsPanel {
     const level = y >= area.y && y < area.y + area.height;
     const right = area.x + area.width;
     const now = Date.now();
+    const near = !this.out && level && x >= right - NEAR && x < right;
+    if (near !== this.near) {
+      this.near = near;
+      this.host.changed();
+    }
     if (!this.out) {
       const resting = level && x >= right - EDGE && x < right;
       if (!resting) this.armed = true;

@@ -19,6 +19,8 @@ export interface TileInfo {
 /** The stats panel of a screen. It has no page until the user has chosen one. */
 export interface PanelInfo {
   out: boolean;
+  /** It is hidden, and the pointer is near the edge that it comes from. */
+  near: boolean;
   pinned: boolean;
   page: {
     url: string;
@@ -87,7 +89,7 @@ export type Command =
   | { type: 'panelPage'; input: string }
   /** While the user drags the edge of the panel, and at the end. */
   | { type: 'panelWidth'; width: number; done: boolean }
-  | { type: 'panelHome' | 'panelBack' | 'panelReload' | 'panelFollow' }
+  | { type: 'panelShow' | 'panelHome' | 'panelBack' | 'panelReload' | 'panelFollow' }
   | { type: 'layout'; layout: Layout }
   | { type: 'sound'; sound: SoundMode }
   | { type: 'toolbar'; visible: boolean };

@@ -554,6 +554,16 @@ test('slides the stats out at the edge, like the Dock, and keeps their place', a
   await expect.poll(isOut).toBe(false);
   expect(await places()).toEqual(before);
 
+  // A mark at the edge shows where it is, and stands out when the pointer comes near.
+  const hint = mv.app.windows().find((p) => p.url().endsWith('/hint.html')) as Page;
+  await expect(hint.locator('.near')).toHaveCount(0);
+  await pointAt(mv, -40, 300);
+  await expect(hint.locator('.near')).toHaveCount(1);
+  await hint.locator('#show').click();
+  await expect.poll(isOut).toBe(true);
+  await pointAt(mv, 300, 300);
+  await expect.poll(isOut).toBe(false);
+
   // The edge brings it back where it was.
   await pointAt(mv, -1, 300);
   await expect.poll(isOut).toBe(true);

@@ -284,6 +284,7 @@ function layBoards(): void {
       pane.window.contentView.removeChildView(pane.board);
       pane.board.webContents.close();
       pane.board = undefined;
+      pane.panel.raise();
     } else {
       const board = new WebContentsView({ webPreferences: uiPreferences() });
       pane.board = board;
@@ -340,7 +341,7 @@ function publish(): void {
       toolbarPeeking: peeking,
       fullScreen: window.isFullScreen(),
     };
-    for (const page of [window.webContents, board?.webContents, panel.ui]) {
+    for (const page of [window.webContents, board?.webContents, ...panel.pages]) {
       if (page && !page.isDestroyed()) page.send('ui:snapshot', snapshot);
     }
   });
@@ -589,6 +590,9 @@ function run(command: Command, from: number): boolean {
       return true;
     case 'panelPage':
       return setPanelPage(from, String(command.input));
+    case 'panelShow':
+      panel?.show(false);
+      return true;
     case 'panelHome': {
       const { url } = panelOf(state, from);
       if (url) panel?.open(url);
@@ -640,7 +644,7 @@ function registerIpc(): void {
   /** The screen of the app's own page that is asking, or -1 for any other page. */
   const senderScreen = (event: IpcMainInvokeEvent) =>
     panes.findIndex(({ window, board, panel }) =>
-      [window.webContents, board?.webContents, panel.ui].some(
+      [window.webContents, board?.webContents, ...panel.pages].some(
         (ui) => ui && event.sender === ui && event.senderFrame === ui.mainFrame,
       ),
     );

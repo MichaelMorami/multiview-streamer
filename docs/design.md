@@ -76,8 +76,11 @@ is the model:
 
 The streams keep pointer events to themselves, so `panel.ts` looks where the pointer is several times
 a second. It has to rest at the edge for a moment, because it also passes there on its way to
-another screen. Nothing is loaded before the panel first comes out. Going in takes it out of the
+another screen. No site is loaded before the panel first comes out. Going in takes it out of the
 window without closing it, so the site keeps its place.
+
+A hidden panel leaves a mark at the edge (`hint.html`): a short, half see-through bar, as phones use for
+panels at the side. It grows when the pointer comes near, and a click on it opens the panel.
 
 The first width is 420 pixels, where sites show their phone layout. Page, width and hiding are kept
 with the screen's layout.

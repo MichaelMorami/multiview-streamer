@@ -23,13 +23,15 @@ await Promise.all([
   build({
     ...common,
     platform: 'browser',
-    entryPoints: ['src/ui/ui.ts', 'src/ui/board.ts', 'src/ui/panel.ts'],
+    entryPoints: ['src/ui/ui.ts', 'src/ui/board.ts', 'src/ui/panel.ts', 'src/ui/hint.ts'],
     outdir: 'dist',
   }),
   cp('src/ui/index.html', 'dist/index.html'),
   cp('src/ui/style.css', 'dist/style.css'),
   cp('src/ui/board.html', 'dist/board.html'),
   cp('src/ui/board.css', 'dist/board.css'),
+  cp('src/ui/hint.html', 'dist/hint.html'),
+  cp('src/ui/hint.css', 'dist/hint.css'),
   cp('src/ui/panel.html', 'dist/panel.html'),
   cp('src/ui/panel.css', 'dist/panel.css'),
 ]);
