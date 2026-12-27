@@ -642,14 +642,36 @@ test('fills a second screen, trades streams with it, and copes without it', asyn
   mv,
   site,
 }) => {
-  /** Pretends that a screen was plugged in to the right of the real one, or pulled out. */
+  /**
+   * Pretends that the computer has one screen, or a second one to its right, however many it really
+   * has. A real window cannot go to a screen that is not there, and macOS would put it elsewhere, so
+   * the window for the second screen only says that it is there and in full screen.
+   */
   const plug = (connected: boolean) =>
-    mv.app.evaluate(({ screen }, connected) => {
-      const real = screen.getPrimaryDisplay();
+    mv.app.evaluate(({ app, screen, BrowserWindow }, connected) => {
+      const [own] = BrowserWindow.getAllWindows().sort((a, b) => a.id - b.id);
+      if (!own) throw new Error('No window');
+      const real = screen.getDisplayMatching(own.getBounds());
       const { x, y, width, height } = real.bounds;
       const second = { ...real, id: 4242, label: 'Second' };
       second.bounds = second.workArea = { x: x + width, y, width: 900, height };
       screen.getAllDisplays = () => (connected ? [real, second] : [real]);
+      app.removeAllListeners('browser-window-created');
+      app.on('browser-window-created', (_event, window) => {
+        let full = false;
+        window.isFullScreen = () => full;
+        window.setFullScreen = (on) => {
+          full = on;
+          window.setContentSize(second.bounds.width, second.bounds.height);
+          (window as unknown as NodeJS.EventEmitter).emit(
+            on ? 'enter-full-screen' : 'leave-full-screen',
+          );
+        };
+        window.getContentBounds = () => {
+          const [width = 0, height = 0] = window.getContentSize();
+          return { ...second.bounds, width, height };
+        };
+      });
       (screen as unknown as NodeJS.EventEmitter).emit(
         connected ? 'display-added' : 'display-removed',
       );
@@ -684,6 +706,7 @@ test('fills a second screen, trades streams with it, and copes without it', asyn
   for (const url of [site.match, site.other, site.other]) await mv.add(url);
   await expect.poll(() => mv.inFrame('/player', VIDEO_BOX)).toBe('0,0,0,0');
   const button = mv.ui.locator('#screens');
+  await plug(false);
   await expect(button).toBeHidden();
   await plug(true);
   await expect(button).toHaveText('Screens: 1 of 2');
