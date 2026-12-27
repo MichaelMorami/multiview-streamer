@@ -37,7 +37,7 @@ export interface Snapshot {
 
 export interface Goal {
   screen: number;
-  /** The stream to trade places with, if there is one at that spot. */
+  /** The stream to trade places with. Without one, the dragged stream joins that screen. */
   id: string | null;
 }
 
@@ -58,7 +58,7 @@ export type Command =
   | { type: 'dragOver' | 'drop'; id: string; x: number; y: number }
   | { type: 'dragEnd' }
   | { type: 'nextScreen'; id: string }
-  | { type: 'allScreens'; on: boolean }
+  | { type: 'chooseScreens' }
   | { type: 'swap'; id: string; with: string }
   | { type: 'resize'; id: string; edges: { edge: Edge; to: number }[] }
   | { type: 'resetSizes' }

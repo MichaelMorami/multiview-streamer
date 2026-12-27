@@ -46,20 +46,25 @@ a see-through page of the app's own (`board.ts`) there, and removes it afterward
 
 ## Several screens
 
-Each screen has a window of its own, because macOS shows no window across two screens. The app's
-window is screen 0 and has the only toolbar. The others are in full screen and numbered from left to
-right.
+Each screen that the user chose has a window of its own, because macOS shows no window across two
+screens. The app's window has the only toolbar. The others start in full screen, and the user can make
+them normal windows. Screens that were not chosen are never touched.
 
-- A stream remembers the number of its screen. If fewer screens are open, `screenOf()` puts it on
-  screen 0, so nothing is lost when one is unplugged and everything returns with it.
+- Screens are remembered by name, because the system's numbers for them can change. The one with the
+  app's window has no name in the streams, so it can move. If it moves to a chosen screen, the two
+  screens trade what they show.
+- A stream remembers its screen. If that one is not open, `screenOf()` puts it in the app's window, so
+  nothing is lost when a screen is unplugged and everything returns with it.
 - `viewOf()` gives the state as if one screen were all there is. Layouts and sizes work on that, and
   need not know about other screens.
 - A screen belongs to a place, not to a stream, so two streams that trade places trade screens.
   The page moves between windows without loading again.
 - When screens are first used, the main stream stays and the others share the rest in equal tiles.
   A new stream takes an empty screen first, and otherwise joins the streams that already share one.
-- A page gets no pointer position on another screen that it could use, so the drag layer sends the
-  position and the main process finds what is there.
+- A drag to another screen adds the stream there, unless it ends on the middle of a stream. One
+  stream can fill a screen, so "empty space" alone would make it impossible to add a second.
+- A page cannot know what is on another screen, so the drag layer sends the position and the main
+  process finds what is there.
 
 ## Showing only the video
 

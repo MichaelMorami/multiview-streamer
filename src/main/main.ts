@@ -23,7 +23,6 @@ import {
   type AppState,
   canArrange,
   LAYOUTS,
-  MAX_SCREENS,
   MAX_STREAMS,
   ownSizes,
   placeStreams,
@@ -37,7 +36,14 @@ import {
 import { parseStreamUrl } from '../shared/url';
 import { AdBlocker } from './adblock';
 import { buildMenu } from './menu';
-import { coverScreen, createScreenWindow, enterFullScreen, retire } from './screens';
+import {
+  centredOn,
+  coverScreen,
+  createScreenWindow,
+  namedDisplays,
+  retire,
+  showScreensMenu,
+} from './screens';
 import { loadState, saveState } from './store';
 import { Tile } from './tile';
 
@@ -59,8 +65,8 @@ const ALLOWED_PERMISSIONS = new Set([
 /** One window, on one screen. */
 interface Pane {
   window: BrowserWindow;
-  /** The screen it was made for. The app's own window can be on any. */
-  displayId?: number;
+  /** The name of the screen it was made for. The app's own window can be on any. */
+  screen?: string;
   /** Lies over the streams while the user drags them around. They would keep the pointer otherwise. */
   board?: WebContentsView;
 }
@@ -71,8 +77,6 @@ let win: BrowserWindow | undefined;
 let arranging = false;
 let goal: Goal | null = null;
 let screensTimer: NodeJS.Timeout | undefined;
-/** Whether the app put its own window in full screen, and so has to bring it back. */
-let filledOwnScreen = false;
 let quitting = false;
 let streamSession: Session;
 let stateFile = '';
@@ -271,7 +275,17 @@ function target(from: number, at: { x: number; y: number }): Goal | null {
   if (index < 0) return null;
   const [there, area] = [corner(index), stage(index)];
   const places = placeStreams(viewOf(state, index), area);
-  const hit = [...places].find(([, r]) => inside(r, x - there.x + area.x, y - there.y + area.y));
+  // Only the middle of a stream stands for the stream. One stream can fill the whole screen, and
+  // there has to be a way to put a second one beside it.
+  const middle = (r: Rect) => ({
+    x: r.x + r.width * 0.3,
+    y: r.y + r.height * 0.3,
+    width: r.width * 0.4,
+    height: r.height * 0.4,
+  });
+  const hit = [...places].find(([, r]) =>
+    inside(middle(r), x - there.x + area.x, y - there.y + area.y),
+  );
   return { screen: index, id: hit?.[0] ?? null };
 }
 
@@ -291,49 +305,41 @@ function drop(from: number, id: string, at: { x: number; y: number }): void {
 function moveToNextScreen(id: string): void {
   const stream = state.streams.find((s) => s.id === id);
   if (!stream) return;
-  dispatch({ type: 'move', id, screen: (screenOf(state, stream) + 1) % state.openScreens });
+  dispatch({ type: 'move', id, screen: (screenOf(state, stream) + 1) % state.openScreens.length });
 }
 
-function setAllScreens(on: boolean): void {
-  dispatch({ type: 'allScreens', on });
+function openScreensMenu(): void {
+  if (win) showScreensMenu(win, state.home, state.chosen, choose);
+}
+
+/** Which screens the app uses besides the one its window is on. */
+function choose(names: string[]): void {
+  dispatch({ type: 'choose', names });
   updateScreens();
 }
 
-/** Opens and closes windows until there is one on every connected screen, or only the app's own. */
+/** Opens and closes windows until there is one on every chosen screen that is connected. */
 function updateScreens(): void {
   clearTimeout(screensTimer);
   if (!win || quitting) return;
+  const displays = namedDisplays();
   const own = screen.getDisplayMatching(win.getBounds()).id;
-  const others = state.allScreens
-    ? screen
-        .getAllDisplays()
-        .filter((d) => d.id !== own)
-        .sort((a, b) => a.bounds.x - b.bounds.x || a.bounds.y - b.bounds.y)
-        .slice(0, MAX_SCREENS - 1)
-    : [];
+  const home = [...displays].find(([, d]) => d.id === own)?.[0];
+  if (home) dispatch({ type: 'home', name: home });
+  const others = [...displays].filter(([n]) => n !== home && state.chosen.includes(n));
   const [first, ...old] = panes as [Pane, ...Pane[]];
-  const kept = others.map((d) => old.find((p) => p.displayId === d.id));
-  const added = kept.some((p) => !p);
-  const leaving = old.filter((p) => !kept.includes(p));
-  if (added || leaving.length > 0) {
-    panes = [first, ...others.map((d, i) => kept[i] ?? openPane(d))];
-    // The streams have to be out of a window before it closes.
-    dispatch({ type: 'openScreens', count: panes.length });
-    sync();
-    for (const pane of leaving) {
-      pane.board?.webContents.close();
-      pane.board = undefined;
-      retire(pane.window);
-    }
-  } else {
-    publish();
-  }
-  if (panes.length > 1 && !win.isFullScreen() && added) {
-    filledOwnScreen = true;
-    enterFullScreen(win);
-  } else if (!state.allScreens && filledOwnScreen) {
-    filledOwnScreen = false;
-    win.setFullScreen(false);
+  panes = [
+    first,
+    ...others.map(([name, d]) => old.find((p) => p.screen === name) ?? openPane(name, d)),
+  ];
+  // The streams have to be out of a window before it closes.
+  dispatch({ type: 'openScreens', others: others.map(([name]) => name) });
+  sync();
+  for (const pane of old) {
+    if (panes.includes(pane)) continue;
+    pane.board?.webContents.close();
+    pane.board = undefined;
+    retire(pane.window);
   }
 }
 
@@ -343,26 +349,18 @@ function updateScreensSoon(): void {
   screensTimer = setTimeout(updateScreens, 500);
 }
 
-function openPane(display: Display): Pane {
+function openPane(name: string, display: Display): Pane {
   const window = createScreenWindow(display, uiPreferences());
   guardUi(window.webContents);
   window.on('resize', arrange);
   window.on('close', (event) => {
     if (quitting || !win) return;
     event.preventDefault();
-    setAllScreens(false);
-  });
-  window.on('leave-full-screen', () => {
-    // Either the user ended it, or the screen was unplugged, which must not change the setting.
-    setTimeout(() => {
-      const inUse = panes.some((p) => p.window === window);
-      const connected = screen.getAllDisplays().some((d) => d.id === display.id);
-      if (inUse && connected && !window.isFullScreen()) setAllScreens(false);
-    }, 1_000);
+    choose(state.chosen.filter((n) => n !== name));
   });
   void window.loadFile(join(__dirname, 'index.html'), { query: { screen: 'other' } });
   coverScreen(window);
-  return { window, displayId: display.id };
+  return { window, screen: name };
 }
 
 function keepAwake(on: boolean): void {
@@ -457,8 +455,8 @@ function run(command: Command, from: number): boolean {
     case 'nextScreen':
       moveToNextScreen(command.id);
       return true;
-    case 'allScreens':
-      setAllScreens(command.on === true);
+    case 'chooseScreens':
+      openScreensMenu();
       return true;
     case 'toggleFavourite':
       dispatch({ type: 'toggleFavourite', url: String(command.url) });
@@ -571,9 +569,12 @@ function mainStream(): Stream | undefined {
 }
 
 function createWindow(): void {
+  const [width, height] = [1440, 850];
+  const home = namedDisplays().get(state.home);
   win = new BrowserWindow({
-    width: 1440,
-    height: 850,
+    width,
+    height,
+    ...(home ? centredOn(home, width, height) : {}),
     minWidth: 640,
     minHeight: 400,
     title: 'MultiView Streamer',
@@ -644,7 +645,7 @@ function installMenu(): void {
         dispatch({ type: 'layout', layout: next(LAYOUTS, layout), screen: index });
       },
       toggleArranging: () => setArranging(!arranging),
-      toggleAllScreens: () => setAllScreens(!state.allScreens),
+      chooseScreens: openScreensMenu,
       moveMainToNextScreen: withMain((s) => moveToNextScreen(s.id)),
       cycleSound: () => dispatch({ type: 'sound', sound: next(SOUND_MODES, state.sound) }),
       toggleToolbar: () => setToolbar(!toolbarVisible),

@@ -1,5 +1,6 @@
 import type { Command, Snapshot, TileInfo, UiApi } from '../shared/ipc';
 import {
+  type AppState,
   canArrange,
   MAX_STREAMS,
   ownSizes,
@@ -32,7 +33,7 @@ const chips = byId('chips');
 const placeholders = byId('placeholders');
 const empty = byId('empty');
 const free = byId('free');
-const allScreensButton = byId('all-screens');
+const screensButton = byId('screens');
 const resetButton = byId('reset-sizes');
 const arrangeButton = byId('arrange');
 const layoutButton = byId('layout');
@@ -103,7 +104,7 @@ function chip(
   index: number,
   isMain: boolean,
   isFavourite: boolean,
-  screens: number,
+  nextScreen: string | undefined,
 ) {
   const { id } = stream;
   const element = document.createElement('div');
@@ -142,13 +143,20 @@ function chip(
       { type: 'toggleFill', id },
       stream.fill ? '' : 'off',
     ),
-    ...(screens > 1
-      ? [button('Move to the next screen', icon('screen'), { type: 'nextScreen', id })]
+    ...(nextScreen
+      ? [button(`Move to ${nextScreen}`, icon('screen'), { type: 'nextScreen', id })]
       : []),
     button('Reload', icon('reload'), { type: 'reload', id }),
     button('Remove', icon('close'), { type: 'remove', id }),
   );
   return element;
+}
+
+/** The name of the screen after the one a stream is on, if there are several. */
+function nextScreen(state: AppState, stream: Stream): string | undefined {
+  const { openScreens, home } = state;
+  if (openScreens.length < 2) return undefined;
+  return openScreens[(screenOf(state, stream) + 1) % openScreens.length] || home;
 }
 
 function placeholder(stream: Stream, info: TileInfo) {
@@ -192,8 +200,8 @@ function render(snapshot: Snapshot): void {
   const view = viewOf(state, snapshot.screen);
   empty.hidden = snapshot.screen > 0 || state.streams.length > 0;
   free.hidden = !empty.hidden || view.streams.length > 0;
-  allScreensButton.hidden = snapshot.displays < 2 && !state.allScreens;
-  allScreensButton.textContent = state.allScreens ? 'Screens: all' : 'Screens: one';
+  screensButton.hidden = snapshot.displays < 2;
+  screensButton.textContent = `Screens: ${state.openScreens.length} of ${snapshot.displays}`;
   resetButton.hidden = !snapshot.arranging || !ownSizes(view);
   arrangeButton.hidden = !canArrange(state);
   arrangeButton.textContent = snapshot.arranging ? 'Done' : 'Arrange';
@@ -214,6 +222,7 @@ function render(snapshot: Snapshot): void {
     state.streams,
     state.mainId,
     state.openScreens,
+    state.home,
     state.streams.map(({ id }) => {
       const t = tiles[id];
       return [t?.title, t?.blockedUrl, t?.blockedPopups];
@@ -224,7 +233,7 @@ function render(snapshot: Snapshot): void {
     const isFavourite = (s: Stream) => state.favourites.includes(siteOf(s.url) ?? '');
     chips.replaceChildren(
       ...state.streams.map((s, i) =>
-        chip(s, tiles[s.id], i, s.id === state.mainId, isFavourite(s), state.openScreens),
+        chip(s, tiles[s.id], i, s.id === state.mainId, isFavourite(s), nextScreen(state, s)),
       ),
     );
   }
@@ -281,9 +290,9 @@ layoutButton.addEventListener('click', () => {
   const layout = latest?.state.layout === 'focus' ? 'grid' : 'focus';
   void api.send({ type: 'layout', layout });
 });
-allScreensButton.title = 'Fill every connected screen, or only this window';
-allScreensButton.addEventListener('click', () => {
-  if (latest) void api.send({ type: 'allScreens', on: !latest.state.allScreens });
+screensButton.title = 'Choose the screens that the app uses';
+screensButton.addEventListener('click', () => {
+  void api.send({ type: 'chooseScreens' });
 });
 soundButton.addEventListener('click', () => {
   if (latest) void api.send({ type: 'sound', sound: NEXT_SOUND[latest.state.sound] });

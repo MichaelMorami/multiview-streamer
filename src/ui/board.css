@@ -18,8 +18,27 @@ body {
   color: #e8ebef;
   user-select: none;
 }
-body.goal {
-  box-shadow: inset 0 0 0 4px var(--accent);
+/* On the screen that a stream is dragged to from another one. */
+body.goal::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  border: 4px solid var(--accent);
+  background: rgb(79 209 139 / 15%);
+}
+#goal-hint {
+  position: absolute;
+  z-index: 3;
+  bottom: 32px;
+  left: 50%;
+  margin: 0;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: rgb(11 13 16 / 90%);
+  font-size: 16px;
+  white-space: nowrap;
+  translate: -50%;
 }
 /* The other screens have no toolbar, so their layout is chosen here. */
 #own-screen {

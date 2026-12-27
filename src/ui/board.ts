@@ -6,6 +6,7 @@ import { hostOf } from '../shared/url';
 
 const api = window.multiview;
 const board = document.getElementById('board') as HTMLElement;
+const goalHint = document.getElementById('goal-hint') as HTMLElement;
 const ownScreen = document.getElementById('own-screen') as HTMLElement;
 const layoutButton = document.getElementById('board-layout') as HTMLElement;
 const resetButton = document.getElementById('board-reset') as HTMLElement;
@@ -153,6 +154,10 @@ function render(snapshot: Snapshot): void {
   const goal = snapshot.goal?.screen === snapshot.screen ? snapshot.goal : undefined;
   markGoal(goal?.id ?? undefined);
   document.body.classList.toggle('goal', !!goal && !goal.id);
+  goalHint.hidden = !goal;
+  goalHint.textContent = goal?.id
+    ? 'Drop here to trade places'
+    : 'Drop here to add it to this screen, or on the middle of a stream to trade places';
 }
 
 window.addEventListener('keydown', (event) => {

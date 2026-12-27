@@ -11,7 +11,7 @@ export interface MenuActions {
   toggleAdsMain(): void;
   toggleLayout(): void;
   toggleArranging(): void;
-  toggleAllScreens(): void;
+  chooseScreens(): void;
   moveMainToNextScreen(): void;
   cycleSound(): void;
   toggleToolbar(): void;
@@ -66,9 +66,9 @@ export function buildMenu(actions: MenuActions): Menu {
         { label: 'One Large / Equal', accelerator: 'CmdOrCtrl+L', click: actions.toggleLayout },
         { label: 'Arrange Streams', accelerator: 'CmdOrCtrl+D', click: actions.toggleArranging },
         {
-          label: 'Use All Screens or One',
+          label: 'Choose Screens…',
           accelerator: 'CmdOrCtrl+Shift+F',
-          click: actions.toggleAllScreens,
+          click: actions.chooseScreens,
         },
         {
           label: 'Move Main to Next Screen',

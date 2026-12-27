@@ -140,12 +140,15 @@ describe('changing the main stream', () => {
 });
 
 describe('several screens', () => {
-  const open = (s: AppState, count: number) => reduce(s, { type: 'openScreens', count });
+  const open = (s: AppState, count: number) =>
+    reduce(s, { type: 'openScreens', others: ['X', 'Y', 'Z'].slice(0, count - 1) });
   /** The streams of each screen, the large one first where there is one. */
   const shown = (s: AppState) =>
-    Array.from({ length: s.openScreens }, (_, i) =>
-      [...placeStreams(viewOf(s, i), { x: 0, y: 0, width: 1600, height: 900 }).keys()].join(''),
-    ).join('|');
+    s.openScreens
+      .map((_, i) =>
+        [...placeStreams(viewOf(s, i), { x: 0, y: 0, width: 1600, height: 900 }).keys()].join(''),
+      )
+      .join('|');
   const five = open(withStreams('a', 'b', 'c', 'd', 'e'), 2);
 
   it('keeps the main stream in the window and shares out the others', () => {
@@ -215,15 +218,52 @@ describe('several screens', () => {
     expect([0, 1, 2].map((i) => viewOf(focus, i).layout)).toEqual(['focus', 'grid', 'focus']);
   });
 
+  it('gives every screen the same freedom: any number of streams, in either layout', () => {
+    const all = ['b', 'c', 'd', 'e'].reduce(
+      (s, id) => reduce(s, { type: 'move', id, screen: 0 }),
+      five,
+    );
+    expect(shown(all)).toBe('abcde|');
+    const three = ['a', 'd'].reduce((s, id) => reduce(s, { type: 'move', id, screen: 1 }), all);
+    expect(shown(reduce(three, { type: 'layout', layout: 'focus', screen: 1 }))).toBe('bce|ad');
+  });
+
+  it('leaves the other screens alone when one is no longer used', () => {
+    const three = open(withStreams('a', 'b', 'c', 'd', 'e'), 3);
+    const without = reduce(three, { type: 'openScreens', others: ['Y'] });
+    expect(shown(three)).toBe('a|bd|ce');
+    expect(shown(without)).toBe('abd|ce');
+    expect(shown(open(without, 3))).toBe('a|bd|ce');
+  });
+
+  it('trades two screens when the window of the app moves to one in use', () => {
+    const home = (s: AppState, name: string) => reduce(s, { type: 'home', name });
+    const start = reduce(home(five, 'Laptop'), { type: 'choose', names: ['X'] });
+    const styled = reduce(start, { type: 'layout', layout: 'focus', screen: 1 });
+    const moved = reduce(home(styled, 'X'), { type: 'openScreens', others: ['Laptop'] });
+    expect(moved.chosen).toEqual(['Laptop']);
+    expect(shown(moved)).toBe('a|bcde');
+    expect(viewOf(moved, 1).layout).toBe('focus');
+    expect(home(styled, 'Unused').chosen).toEqual(['X']);
+  });
+
   it('remembers all of it, and starts with one screen until the others are found', () => {
     const before = reduce(five, { type: 'layout', layout: 'focus', screen: 1 });
     const saved = parseState(JSON.parse(JSON.stringify(before)));
-    expect(saved).toEqual({ ...before, openScreens: 1 });
+    expect(saved).toEqual({ ...before, openScreens: [''] });
     expect(open(saved, 2)).toEqual(before);
-    const odd = { streams: [{ id: 'a', url: url('a'), screen: 99 }], screens: [null, 3] };
+    const odd = {
+      streams: [{ id: 'a', url: url('a'), screen: 99 }],
+      screens: { X: null, Y: 3, '': {} },
+    };
     const read = parseState(odd);
     expect(screenOf(read, get(read, 'a'))).toBe(0);
-    expect(read.screens.map((x) => x.layout)).toEqual(['grid', 'grid']);
+    expect(Object.keys(read.screens)).toEqual(['X', 'Y']);
+    expect(read.screens.X?.layout).toBe('grid');
+    expect(parseState({ chosen: ['X', 'X', 4, ''], home: 5 })).toMatchObject({
+      chosen: ['X'],
+      home: '',
+    });
   });
 });
 
@@ -266,7 +306,7 @@ describe('saved state', () => {
       sound: 'loud',
     });
     expect(s.streams).toEqual([
-      { id: 'b', url: url('b'), fill: true, muted: false, blockAds: true, screen: 0 },
+      { id: 'b', url: url('b'), fill: true, muted: false, blockAds: true, screen: '' },
     ]);
     expect(s).toMatchObject({ mainId: 'b', layout: 'focus', sound: 'quiet' });
   });

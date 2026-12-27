@@ -399,12 +399,26 @@ test('fills a second screen, trades streams with it, and copes without it', asyn
     mv.app.evaluate(({ screen }, connected) => {
       const real = screen.getPrimaryDisplay();
       const { x, y, width, height } = real.bounds;
-      const second = { ...real, id: 4242, bounds: { x: x + width, y, width: 900, height } };
+      const second = { ...real, id: 4242, label: 'Second' };
+      second.bounds = second.workArea = { x: x + width, y, width: 900, height };
       screen.getAllDisplays = () => (connected ? [real, second] : [real]);
       (screen as unknown as NodeJS.EventEmitter).emit(
         connected ? 'display-added' : 'display-removed',
       );
     }, connected);
+  /** Opens the menu of screens and picks one item, which a test cannot do with the real menu. */
+  const pick = async (label: string) => {
+    await mv.app.evaluate(({ Menu }) => {
+      Menu.prototype.popup = function () {
+        (globalThis as unknown as { menu: unknown }).menu = this;
+      };
+    });
+    await mv.ui.locator('#screens').click();
+    await mv.app.evaluate((_, label) => {
+      const { menu } = globalThis as unknown as { menu: Electron.Menu };
+      menu.items.find((i) => i.label === label)?.click();
+    }, label);
+  };
   const windows = () =>
     mv.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length);
   const where = async () => {
@@ -415,10 +429,12 @@ test('fills a second screen, trades streams with it, and copes without it', asyn
 
   for (const url of [site.match, site.other, site.other]) await mv.add(url);
   await expect.poll(() => mv.inFrame('/player', VIDEO_BOX)).toBe('0,0,0,0');
-  const button = mv.ui.locator('#all-screens');
+  const button = mv.ui.locator('#screens');
   await expect(button).toBeHidden();
   await plug(true);
-  await button.click();
+  await expect(button).toHaveText('Screens: 1 of 2');
+  await pick('Second');
+  await expect(button).toHaveText('Screens: 2 of 2');
   await expect.poll(windows).toBe(2);
   await expect.poll(where).toBe('011');
 
@@ -447,7 +463,7 @@ test('fills a second screen, trades streams with it, and copes without it', asyn
   const rect = (await mv.snapshot()).tiles[main]?.rect;
   if (!rect) throw new Error('No tile');
   const box = board.locator(`[data-id="${second}"]`);
-  const drag = async (x: number, y: number) => {
+  const drag = async (x: number, y: number, goal: string | null) => {
     const from = await box.boundingBox();
     if (!from) throw new Error('No box');
     const at = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
@@ -458,26 +474,36 @@ test('fills a second screen, trades streams with it, and copes without it', asyn
     });
     await box.dispatchEvent('pointerdown', { ...pointer, clientX: at.x, clientY: at.y });
     await box.dispatchEvent('pointermove', { ...pointer, clientX: x, clientY: y });
-    await expect.poll(async () => (await mv.snapshot()).goal?.id).toBe(main);
+    await expect.poll(async () => (await mv.snapshot()).goal?.id).toBe(goal);
     await box.dispatchEvent('pointerup', { ...pointer, clientX: x, clientY: y });
   };
-  await drag(point.left + rect.x + rect.width / 2, point.top + rect.y + rect.height / 2);
+  // On the edge of a stream it joins that screen, although streams fill all of it.
+  await drag(point.left + rect.x + 20, point.top + rect.y + 20, null);
+  await expect.poll(where).toBe('111');
+  await mv.ui
+    .locator(`.chip[data-id="${second}"]`)
+    .getByRole('button', { name: /^Move to/ })
+    .click();
+  await expect.poll(async () => (await mv.snapshot()).tiles[second]?.screen).toBe(0);
+  const now = (await mv.snapshot()).tiles[main]?.rect ?? rect;
+  await drag(point.left + now.x + now.width / 2, point.top + now.y + now.height / 2, main);
   await expect.poll(async () => (await mv.snapshot()).tiles[main]?.screen).toBe(0);
   expect((await mv.snapshot()).state.mainId).toBe(main);
   expect(site.hits('/match')).toBe(1);
 
+  const settled = await where();
   // Without the screen everything is in one window, and with it everything returns.
   await plug(false);
   await expect.poll(windows).toBe(1);
   await expect.poll(where).toBe('000');
   await plug(true);
-  await expect.poll(where).toBe('011');
+  await expect.poll(where).toBe(settled);
 
   await mv.restart();
   await expect.poll(where).toBe('000');
   await plug(true);
-  await expect.poll(where).toBe('011');
-  await mv.ui.locator('#all-screens').click();
+  await expect.poll(where).toBe(settled);
+  await pick('Second');
   await expect.poll(windows).toBe(1);
   await expect.poll(where).toBe('000');
 });

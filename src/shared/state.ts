@@ -6,7 +6,11 @@ export const MAX_STREAMS = 16;
 export const MAX_FAVOURITES = 50;
 export const MAX_CLOSED = 20;
 /** The app's window and the other screens together. */
-export const MAX_SCREENS = 4;
+export const MAX_SCREENS = 8;
+/** Layouts are kept for this many screens that were used at some time. */
+const MAX_KNOWN_SCREENS = 20;
+/** Stands for the screen that the app's own window is on, whichever that is. */
+export const HOME = '';
 /** How loud the other streams are next to the main one in "quiet others" mode. */
 export const QUIET_VOLUME = 0.15;
 
@@ -23,8 +27,8 @@ export interface Stream {
   muted: boolean;
   /** Refuse requests to known advert addresses. Some players will not start without them. */
   blockAds: boolean;
-  /** Where it was put: 0 is the app's window. See `screenOf` for where it is now. */
-  screen: number;
+  /** The name of the screen it was put on. See `screenOf` for where it is now. */
+  screen: string;
 }
 
 /** How one screen arranges its streams. */
@@ -50,12 +54,14 @@ export interface AppState extends ScreenLayout {
   favourites: string[];
   /** Removed streams, the latest last. */
   closed: ClosedStream[];
-  /** Whether the user wants every connected screen used. */
-  allScreens: boolean;
-  /** How many screens are in use now. Not kept between runs. */
-  openScreens: number;
-  /** The screens after the app's window. */
-  screens: ScreenLayout[];
+  /** The name of the screen that the app's window was last on. */
+  home: string;
+  /** The names of the other screens that the user chose, whether or not they are connected. */
+  chosen: string[];
+  /** The screens in use now, `HOME` first. Elsewhere, a screen is its index in this list. */
+  openScreens: string[];
+  /** The layouts of the other screens, by name. */
+  screens: Record<string, ScreenLayout>;
 }
 
 export type Action =
@@ -72,8 +78,9 @@ export type Action =
   | { type: 'resetSizes'; screen?: number }
   | { type: 'toggleFavourite'; url: string }
   | { type: 'layout'; layout: Layout; screen?: number }
-  | { type: 'allScreens'; on: boolean }
-  | { type: 'openScreens'; count: number }
+  | { type: 'home'; name: string }
+  | { type: 'choose'; names: string[] }
+  | { type: 'openScreens'; others: string[] }
   | { type: 'move'; id: string; screen: number }
   | { type: 'sound'; sound: SoundMode };
 
@@ -86,9 +93,10 @@ export const EMPTY_STATE: AppState = {
   sizes: {},
   favourites: [],
   closed: [],
-  allScreens: false,
-  openScreens: 1,
-  screens: [],
+  home: '',
+  chosen: [],
+  openScreens: [HOME],
+  screens: {},
 };
 
 /** The other screens are for keeping an eye on several streams, so they start with equal tiles. */
@@ -96,8 +104,10 @@ const NEW_SCREEN: ScreenLayout = { layout: 'grid', sizes: {} };
 
 /** The screen a stream is on. The app's window takes in the streams of a screen that is away. */
 export function screenOf(state: AppState, stream: Stream): number {
-  return stream.screen < state.openScreens ? stream.screen : 0;
+  return Math.max(0, state.openScreens.indexOf(stream.screen));
 }
+
+const nameOf = (state: AppState, screen: number) => state.openScreens[screen] ?? HOME;
 
 /**
  * The state as if one screen were all there is, so that everything about layouts can ignore the
@@ -106,35 +116,32 @@ export function screenOf(state: AppState, stream: Stream): number {
 export function viewOf(state: AppState, screen: number): AppState {
   const streams = state.streams.filter((s) => screenOf(state, s) === screen);
   const mainId = (streams.find((s) => s.id === state.mainId) ?? streams[0])?.id ?? null;
-  const own = screen === 0 ? state : (state.screens[screen - 1] ?? NEW_SCREEN);
+  const own = screen === 0 ? state : (state.screens[nameOf(state, screen)] ?? NEW_SCREEN);
   return { ...state, streams, mainId, layout: own.layout, sizes: own.sizes };
 }
 
 function setLayout(state: AppState, screen: number, change: Partial<ScreenLayout>): AppState {
   if (screen === 0) return { ...state, ...change };
-  const screens = Array.from({ length: Math.max(state.screens.length, screen) }, (_, i) => ({
-    ...(state.screens[i] ?? NEW_SCREEN),
-    ...(i === screen - 1 ? change : {}),
-  }));
-  return { ...state, screens };
+  const name = nameOf(state, screen);
+  const own = { ...(state.screens[name] ?? NEW_SCREEN), ...change };
+  return { ...state, screens: { ...state.screens, [name]: own } };
 }
 
 /** Whether there is anything to drag, or anywhere to drag it to. */
 export function canArrange(state: AppState): boolean {
-  return state.streams.length > (state.openScreens > 1 ? 0 : 1);
+  return state.streams.length > (state.openScreens.length > 1 ? 0 : 1);
 }
 
 /** An empty screen comes first. After that, a screen that shows one stream alone is left so. */
 function screenForNew(state: AppState): number {
-  const counts = Array.from(
-    { length: state.openScreens },
+  const counts = state.openScreens.map(
     (_, i) => state.streams.filter((s) => screenOf(state, s) === i).length,
   );
   const free = counts.indexOf(0);
   if (free >= 0) return free;
   const shared = counts.filter((n) => n > 1);
   if (shared.length > 0) return counts.indexOf(Math.min(...shared));
-  return state.openScreens > 1 ? 1 : 0;
+  return state.openScreens.length > 1 ? 1 : 0;
 }
 
 const sizesKey = (layout: Layout, count: number) => `${layout}-${count}`;
@@ -173,7 +180,7 @@ export function reduce(state: AppState, action: Action): AppState {
         fill: true,
         muted: false,
         blockAds: true,
-        screen: screenForNew(state),
+        screen: nameOf(state, screenForNew(state)),
       };
       return {
         ...state,
@@ -195,7 +202,9 @@ export function reduce(state: AppState, action: Action): AppState {
       const comes = main && heir && on(screen).length === 0 && on(screenOf(state, heir)).length > 1;
       return {
         ...state,
-        streams: comes ? streams.map((s) => (s === heir ? { ...s, screen } : s)) : streams,
+        streams: comes
+          ? streams.map((s) => (s === heir ? { ...s, screen: nameOf(state, screen) } : s))
+          : streams,
         mainId: main ? (heir?.id ?? null) : state.mainId,
         closed: [...state.closed, { ...rest, index, main }].slice(-MAX_CLOSED),
       };
@@ -267,29 +276,44 @@ export function reduce(state: AppState, action: Action): AppState {
     }
     case 'layout':
       return setLayout(state, action.screen ?? 0, { layout: action.layout });
-    case 'allScreens':
-      return { ...state, allScreens: action.on };
+    case 'home': {
+      const { name } = action;
+      const old = state.home;
+      if (name === old) return state;
+      if (!old || !state.chosen.includes(name)) return { ...state, home: name };
+      // The app's window came to a chosen screen, so the two screens trade what they show.
+      const { [name]: layout, ...screens } = state.screens;
+      return {
+        ...state,
+        home: name,
+        chosen: state.chosen.map((n) => (n === name ? old : n)),
+        streams: state.streams.map((s) => (s.screen === name ? { ...s, screen: old } : s)),
+        screens: layout ? { ...screens, [old]: layout } : screens,
+      };
+    }
+    case 'choose':
+      return { ...state, chosen: [...new Set(action.names)].slice(0, MAX_SCREENS - 1) };
     case 'openScreens': {
-      const openScreens = Math.min(MAX_SCREENS, Math.max(1, action.count));
-      if (openScreens === state.openScreens) return state;
-      const opened = { ...state, openScreens };
-      if (openScreens === 1 || state.streams.some((s) => screenOf(opened, s) > 0)) return opened;
-      // Nobody has put streams on other screens yet: the main one stays, the others share the rest.
+      const others = action.others.slice(0, MAX_SCREENS - 1);
+      const opened = { ...state, openScreens: [HOME, ...others] };
+      if (JSON.stringify(opened.openScreens) === JSON.stringify(state.openScreens)) return state;
+      if (others.length === 0 || state.streams.some((s) => screenOf(opened, s) > 0)) return opened;
+      // Nobody has put streams on these screens yet: the main one stays, the others share the rest.
       let next = 0;
       const streams = state.streams.map((s) =>
-        s.id === state.mainId ? s : { ...s, screen: 1 + (next++ % (openScreens - 1)) },
+        s.id === state.mainId ? s : { ...s, screen: others[next++ % others.length] as string },
       );
       return { ...opened, streams };
     }
     case 'move': {
       const stream = state.streams.find((s) => s.id === action.id);
       const { screen } = action;
-      if (!stream || !Number.isInteger(screen) || screen < 0 || screen >= state.openScreens)
-        return state;
+      const name = state.openScreens[screen];
+      if (!stream || name === undefined) return state;
       if (screenOf(state, stream) === screen) return state;
       // To the end, because the first place on a screen can be the large one.
       const others = state.streams.filter((s) => s !== stream);
-      return { ...state, streams: [...others, { ...stream, screen }] };
+      return { ...state, streams: [...others, { ...stream, screen: name }] };
     }
     case 'sound':
       return { ...state, sound: action.sound };
@@ -323,6 +347,9 @@ function oneOf<T extends string>(options: readonly T[], value: unknown, fallback
   return options.includes(value as T) ? (value as T) : fallback;
 }
 
+const isScreenName = (value: unknown): value is string =>
+  typeof value === 'string' && value.length > 0 && value.length <= 200;
+
 function parseSettings(item: object): Omit<Stream, 'id'> | null {
   const { url, fill, muted, blockAds, screen } = item as Record<string, unknown>;
   if (typeof url !== 'string' || !isWebUrl(url)) return null;
@@ -331,7 +358,7 @@ function parseSettings(item: object): Omit<Stream, 'id'> | null {
     fill: fill !== false,
     muted: muted === true,
     blockAds: blockAds !== false,
-    screen: Array.from({ length: MAX_SCREENS }, (_, i) => i).find((i) => i === screen) ?? 0,
+    screen: isScreenName(screen) ? screen : HOME,
   };
 }
 
@@ -372,6 +399,21 @@ function parseLayout(raw: unknown, fallback: Layout): ScreenLayout {
   return { layout: oneOf(LAYOUTS, layout, fallback), sizes: parseSizes(sizes) };
 }
 
+function parseNames(raw: unknown): string[] {
+  const names = (Array.isArray(raw) ? raw : []).filter(isScreenName);
+  return [...new Set(names)].slice(0, MAX_SCREENS - 1);
+}
+
+function parseScreens(raw: unknown): AppState['screens'] {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return {};
+  const named = Object.entries(raw).filter(([name]) => isScreenName(name));
+  return Object.fromEntries(
+    named
+      .slice(-MAX_KNOWN_SCREENS)
+      .map(([name, item]) => [name, parseLayout(item, NEW_SCREEN.layout)]),
+  );
+}
+
 /** Reads saved state without trusting it: anything malformed is dropped. */
 export function parseState(raw: unknown): AppState {
   if (typeof raw !== 'object' || raw === null) return EMPTY_STATE;
@@ -395,10 +437,9 @@ export function parseState(raw: unknown): AppState {
     favourites: parseFavourites(data.favourites),
     closed: parseClosed(data.closed),
     sound: oneOf(SOUND_MODES, data.sound, EMPTY_STATE.sound),
-    allScreens: data.allScreens === true,
-    openScreens: 1,
-    screens: (Array.isArray(data.screens) ? data.screens : [])
-      .slice(0, MAX_SCREENS - 1)
-      .map((item) => parseLayout(item, NEW_SCREEN.layout)),
+    home: isScreenName(data.home) ? data.home : EMPTY_STATE.home,
+    chosen: parseNames(data.chosen),
+    openScreens: [HOME],
+    screens: parseScreens(data.screens),
   };
 }
