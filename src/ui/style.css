@@ -126,7 +126,7 @@ input:focus-visible {
   display: flex;
   align-items: center;
   flex: 0 1 270px;
-  min-width: 194px;
+  min-width: 218px;
   height: 28px;
   border-radius: 6px;
   background: var(--raised);
@@ -184,6 +184,15 @@ input:focus-visible {
   align-items: center;
   justify-content: center;
   text-align: center;
+}
+#free {
+  position: absolute;
+  inset: 40px 0 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--dim);
+  font-size: 14px;
 }
 #empty h1 {
   margin: 0;

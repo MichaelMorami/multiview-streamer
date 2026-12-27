@@ -35,6 +35,8 @@ Anyway**, which can ask for an admin password.
 | Make a stream the main one                                  | its name         | Cmd+1 to Cmd+9                  |
 | Switch between one large and equal tiles                    | Layout           | Cmd+L                           |
 | Drag streams to other places, or drag their edges to resize | Arrange          | Cmd+D                           |
+| Fill every connected screen, or go back to one window       | Screens          | Cmd+Shift+F                     |
+| Move a stream to the next screen                            | its screens icon | Cmd+Shift+D (main)              |
 | Change what you hear                                        | Sound            | Cmd+Shift+S                     |
 | Mute one stream                                             | its speaker icon | Cmd+Shift+M (main)              |
 | Show the whole page, to log in or use the site's controls   | its page icon    | Cmd+E (main)                    |
@@ -43,6 +45,9 @@ Anyway**, which can ask for an admin password.
 | Hide or show the toolbar                                    | Hide             | Cmd+B                           |
 
 A hidden toolbar shows itself while the pointer is at the top of the window.
+
+With several screens, the main stream stays in the app's window and the others share the rest. In
+**Arrange** you can drag streams from one screen to another and choose a layout for each.
 
 Streams, layout and sound are remembered between runs.
 

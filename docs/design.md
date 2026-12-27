@@ -10,8 +10,9 @@ install. Electron was picked because its engine is Chrome's, which is what playe
 ## Parts
 
 ```
-main process (src/main)         owns the state, the window and the streams
+main process (src/main)         owns the state, the windows and the streams
  ├─ main.ts    commands, menu actions, permissions, where each tile goes
+ ├─ screens.ts windows that fill the other screens
  ├─ adblock.ts which requests are for adverts
  ├─ tile.ts    one stream: its view, what its page may do, when to reload it
  └─ store.ts   streams.json in the app's data folder
@@ -42,6 +43,23 @@ overlap.
 
 Stream pages keep the pointer to themselves, so dragging needs a layer above them. **Arrange** puts
 a see-through page of the app's own (`board.ts`) there, and removes it afterwards.
+
+## Several screens
+
+Each screen has a window of its own, because macOS shows no window across two screens. The app's
+window is screen 0 and has the only toolbar. The others are in full screen and numbered from left to
+right.
+
+- A stream remembers the number of its screen. If fewer screens are open, `screenOf()` puts it on
+  screen 0, so nothing is lost when one is unplugged and everything returns with it.
+- `viewOf()` gives the state as if one screen were all there is. Layouts and sizes work on that, and
+  need not know about other screens.
+- A screen belongs to a place, not to a stream, so two streams that trade places trade screens.
+  The page moves between windows without loading again.
+- When screens are first used, the main stream stays and the others share the rest in equal tiles.
+  A new stream takes an empty screen first, and otherwise joins the streams that already share one.
+- A page gets no pointer position on another screen that it could use, so the drag layer sends the
+  position and the main process finds what is there.
 
 ## Showing only the video
 
@@ -113,6 +131,7 @@ Not noticed: a player that covers a video that could go on, because the user may
 - `tests/unit`: the shared functions. Layout is checked for 1 to 16 streams in five window shapes.
 - `tests/e2e`: the built app, driven against local pages that imitate stream sites: a player in a
   cross-site frame, an overlay advert, pop-ups, hijacks, a failing server, a crash and a freeze.
+  A second screen is imitated, so only a Mac with two shows how macOS treats full screen there.
   The shortcuts are pressed on Linux only. macOS is expected to keep simulated keys from the menu, which is untested.
 - CI runs both on Linux for every pull request, in under a minute.
 - `npm run test:mac` covers what only a Mac can show: the same tests there, the packaged app's

@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 
 const VIDEO_BOX = `(() => { const r = document.querySelector('video').getBoundingClientRect();
@@ -385,4 +386,96 @@ test('keeps favourite sites, and follows their links to a match', async ({ mv, s
     .getByRole('button', { name: 'Remove 127.0.0.1 from favourites' })
     .click();
   await expect(mv.ui.locator('#add-form .favourite')).toHaveCount(0);
+});
+
+test('fills a second screen, trades streams with it, and copes without it', async ({
+  mv,
+  site,
+}) => {
+  /** Pretends that a screen was plugged in to the right of the real one, or pulled out. */
+  const plug = (connected: boolean) =>
+    mv.app.evaluate(({ screen }, connected) => {
+      const real = screen.getPrimaryDisplay();
+      const { x, y, width, height } = real.bounds;
+      const second = { ...real, id: 4242, bounds: { x: x + width, y, width: 900, height } };
+      screen.getAllDisplays = () => (connected ? [real, second] : [real]);
+      (screen as unknown as NodeJS.EventEmitter).emit(
+        connected ? 'display-added' : 'display-removed',
+      );
+    }, connected);
+  const windows = () =>
+    mv.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length);
+  const where = async () => {
+    const { state, tiles } = await mv.snapshot();
+    return state.streams.map(({ id }) => tiles[id]?.screen).join('');
+  };
+  const isBoard = (p: Page) => p.url().endsWith('/board.html');
+
+  for (const url of [site.match, site.other, site.other]) await mv.add(url);
+  await expect.poll(() => mv.inFrame('/player', VIDEO_BOX)).toBe('0,0,0,0');
+  const button = mv.ui.locator('#all-screens');
+  await expect(button).toBeHidden();
+  await plug(true);
+  await button.click();
+  await expect.poll(windows).toBe(2);
+  await expect.poll(where).toBe('011');
+
+  // The page that plays goes to the other window and back without loading again.
+  const [main, second] = (await mv.snapshot()).state.streams.map((s) => s.id) as [string, string];
+  await mv.ui.locator(`.chip[data-id="${second}"] .name`).click();
+  await expect.poll(async () => (await mv.snapshot()).tiles[main]?.screen).toBe(1);
+  await expect.poll(() => mv.inFrame('/player', VIDEO_BOX)).toBe('0,0,0,0');
+
+  // Drag the stream in the app's window onto the one it traded places with.
+  await mv.ui.getByRole('button', { name: 'Arrange' }).click();
+  await expect.poll(() => mv.app.windows().filter(isBoard).length).toBe(2);
+  const boards = mv.app.windows().filter(isBoard);
+  const ofApp = async () => {
+    for (const board of boards) if (await board.locator('#own-screen').isHidden()) return board;
+    throw new Error('No board');
+  };
+  await Promise.all(boards.map((b) => b.locator('.tile').first().waitFor()));
+  const board = await ofApp();
+  const point = await mv.app.evaluate(({ BrowserWindow }) => {
+    const [a, b] = BrowserWindow.getAllWindows()
+      .map((w) => w.getContentBounds())
+      .sort((x, y) => x.x - y.x) as [Electron.Rectangle, Electron.Rectangle];
+    return { left: b.x - a.x, top: b.y - a.y - 40, width: b.width, height: b.height };
+  });
+  const rect = (await mv.snapshot()).tiles[main]?.rect;
+  if (!rect) throw new Error('No tile');
+  const box = board.locator(`[data-id="${second}"]`);
+  const drag = async (x: number, y: number) => {
+    const from = await box.boundingBox();
+    if (!from) throw new Error('No box');
+    const at = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
+    // The test's own pointer cannot leave a window, so send what a real one causes.
+    const pointer = { pointerId: 1, button: 0, bubbles: true };
+    await box.evaluate((el) => {
+      el.setPointerCapture = () => {};
+    });
+    await box.dispatchEvent('pointerdown', { ...pointer, clientX: at.x, clientY: at.y });
+    await box.dispatchEvent('pointermove', { ...pointer, clientX: x, clientY: y });
+    await expect.poll(async () => (await mv.snapshot()).goal?.id).toBe(main);
+    await box.dispatchEvent('pointerup', { ...pointer, clientX: x, clientY: y });
+  };
+  await drag(point.left + rect.x + rect.width / 2, point.top + rect.y + rect.height / 2);
+  await expect.poll(async () => (await mv.snapshot()).tiles[main]?.screen).toBe(0);
+  expect((await mv.snapshot()).state.mainId).toBe(main);
+  expect(site.hits('/match')).toBe(1);
+
+  // Without the screen everything is in one window, and with it everything returns.
+  await plug(false);
+  await expect.poll(windows).toBe(1);
+  await expect.poll(where).toBe('000');
+  await plug(true);
+  await expect.poll(where).toBe('011');
+
+  await mv.restart();
+  await expect.poll(where).toBe('000');
+  await plug(true);
+  await expect.poll(where).toBe('011');
+  await mv.ui.locator('#all-screens').click();
+  await expect.poll(windows).toBe(1);
+  await expect.poll(where).toBe('000');
 });

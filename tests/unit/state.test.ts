@@ -9,7 +9,9 @@ import {
   QUIET_VOLUME,
   reduce,
   type Stream,
+  screenOf,
   soundFor,
+  viewOf,
 } from '../../src/shared/state';
 
 const url = (id: string) => `https://${id}.example/`;
@@ -137,6 +139,94 @@ describe('changing the main stream', () => {
   });
 });
 
+describe('several screens', () => {
+  const open = (s: AppState, count: number) => reduce(s, { type: 'openScreens', count });
+  /** The streams of each screen, the large one first where there is one. */
+  const shown = (s: AppState) =>
+    Array.from({ length: s.openScreens }, (_, i) =>
+      [...placeStreams(viewOf(s, i), { x: 0, y: 0, width: 1600, height: 900 }).keys()].join(''),
+    ).join('|');
+  const five = open(withStreams('a', 'b', 'c', 'd', 'e'), 2);
+
+  it('keeps the main stream in the window and shares out the others', () => {
+    expect(shown(five)).toBe('a|bcde');
+    expect(shown(open(withStreams('a', 'b', 'c', 'd', 'e'), 3))).toBe('a|bd|ce');
+    expect(shown(open(withStreams('a'), 2))).toBe('a|');
+  });
+
+  it('brings streams home when a screen goes, and back when it returns', () => {
+    const away = open(five, 1);
+    expect(shown(away)).toBe('abcde');
+    expect(viewOf(away, 0)).toEqual(away);
+    expect(shown(open(away, 2))).toBe('a|bcde');
+  });
+
+  it('trades a new main stream with the large one, across screens', () => {
+    const s = reduce(five, { type: 'promote', id: 'd' });
+    expect(shown(s)).toBe('d|bcae');
+    expect(s.mainId).toBe('d');
+    expect(shown(reduce(five, { type: 'swap', id: 'a', with: 'c' }))).toBe('c|bade');
+  });
+
+  it('moves only the sound when every screen has equal tiles', () => {
+    const equal = reduce(five, { type: 'layout', layout: 'grid' });
+    const s = reduce(equal, { type: 'promote', id: 'd' });
+    expect(shown(s)).toBe('a|bcde');
+    expect(s.mainId).toBe('d');
+  });
+
+  it('uses the large place of the other screen when the main one had none', () => {
+    const equal = reduce(five, { type: 'layout', layout: 'grid' });
+    const mixed = reduce(equal, { type: 'layout', layout: 'focus', screen: 1 });
+    expect(shown(reduce(mixed, { type: 'promote', id: 'd' }))).toBe('a|dcbe');
+  });
+
+  it('moves a stream to another screen, behind the ones already there', () => {
+    const s = reduce(five, { type: 'move', id: 'b', screen: 0 });
+    expect(shown(s)).toBe('ab|cde');
+    expect(shown(reduce(s, { type: 'move', id: 'a', screen: 1 }))).toBe('b|cdea');
+    for (const screen of [1, 2, -1, 0.5]) {
+      expect(reduce(five, { type: 'move', id: 'b', screen })).toBe(five);
+    }
+  });
+
+  it('puts a new stream on an empty screen, or else where streams already share', () => {
+    const add = (s: AppState, id: string) => reduce(s, { type: 'add', id, url: url(id) });
+    const two = add(open(withStreams('a'), 2), 'b');
+    expect(shown(two)).toBe('a|b');
+    expect(shown(add(add(two, 'c'), 'd'))).toBe('a|bcd');
+    const other = reduce(open(withStreams('a', 'b', 'c'), 2), { type: 'move', id: 'b', screen: 0 });
+    expect(shown(add(other, 'd'))).toBe('abd|c');
+  });
+
+  it('fills the place of a removed main stream from a screen with several', () => {
+    expect(shown(reduce(five, { type: 'remove', id: 'a' }))).toBe('b|cde');
+    const two = open(withStreams('a', 'b'), 2);
+    expect(shown(reduce(two, { type: 'remove', id: 'a' }))).toBe('|b');
+  });
+
+  it('keeps a layout and sizes for each screen', () => {
+    const sizes = [0, 0.25, 0.5, 0.75].map((x) => ({ x, y: 0, width: 0.25, height: 1 }));
+    const s = reduce(five, { type: 'resize', sizes, screen: 1 });
+    expect(s.sizes).toEqual({});
+    expect(viewOf(s, 1).sizes).toEqual({ 'grid-4': sizes });
+    expect(viewOf(reduce(s, { type: 'resetSizes', screen: 1 }), 1).sizes).toEqual({});
+    const focus = reduce(s, { type: 'layout', layout: 'focus', screen: 2 });
+    expect([0, 1, 2].map((i) => viewOf(focus, i).layout)).toEqual(['focus', 'grid', 'focus']);
+  });
+
+  it('remembers all of it, and starts with one screen until the others are found', () => {
+    const before = reduce(five, { type: 'layout', layout: 'focus', screen: 1 });
+    const saved = parseState(JSON.parse(JSON.stringify(before)));
+    expect(saved).toEqual({ ...before, openScreens: 1 });
+    expect(open(saved, 2)).toEqual(before);
+    const odd = { streams: [{ id: 'a', url: url('a'), screen: 99 }], screens: [null, 3] };
+    const read = parseState(odd);
+    expect(screenOf(read, get(read, 'a'))).toBe(0);
+    expect(read.screens.map((x) => x.layout)).toEqual(['grid', 'grid']);
+  });
+});
+
 describe('sound', () => {
   const s = withStreams('a', 'b');
   it('plays the main stream in full and the others quietly by default', () => {
@@ -176,7 +266,7 @@ describe('saved state', () => {
       sound: 'loud',
     });
     expect(s.streams).toEqual([
-      { id: 'b', url: url('b'), fill: true, muted: false, blockAds: true },
+      { id: 'b', url: url('b'), fill: true, muted: false, blockAds: true, screen: 0 },
     ]);
     expect(s).toMatchObject({ mainId: 'b', layout: 'focus', sound: 'quiet' });
   });
