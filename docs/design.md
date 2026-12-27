@@ -63,6 +63,10 @@ The lists are fetched once a day and kept in the app's data folder. They are not
 they go stale within days and have licences of their own. Only their address rules are used: rules
 that hide elements are not needed here, and rules that run scripts would let a list act in a page.
 
+The engine does not know every kind of rule and can misread one so badly that it blocks half the web.
+Such rules are left out (`rules.ts`), and new lists are only used if they let ordinary player
+requests through.
+
 ## Sound
 
 | Mode                   | Main stream | Others |
@@ -75,22 +79,34 @@ The default keeps the other commentators just loud enough that a goal is noticed
 the page's video and audio elements, and "silent" mutes the whole page. A page that makes sound in
 some other way is therefore not turned down in "others quiet", only in "main only".
 
+## A window of its own
+
+A page in a small tile would see that the window around it is much larger, which is also what open
+developer tools look like, and some players then refuse to play. The helper therefore reports the
+tile's size as the window's size.
+
 ## Recovery
 
 A stream reloads when its page fails to load, the server answers with an error, its process
-crashes or hangs, or the video stops moving for 20 seconds without being paused. Waits grow from 1
-second to 1 minute over eight tries, then the tile offers "Try again". A minute of playing resets
-the count.
+crashes or hangs, or the video stops moving for 8 seconds without being paused. The first reload
+comes after half a second, and later ones after 2 seconds to 1 minute. After eight tries the tile
+offers "Try again". A minute of playing resets the count.
 
-While only the video shows, two more things cause a reload:
+While only the video shows, the helper also looks for a player that failed in other ways:
 
-- **The video is gone** for 20 seconds, or never started because of an error. Players do this to show
-  a message of their own.
-- **The picture stands still** for a minute although time passes, such as a black screen. The helper
-  compares tiny copies of the picture. It may be a "back soon" card, so the next reloads for this
-  wait 5 and then 15 minutes, until the picture has moved for a minute.
+| What it sees                                                     | Reloads after                    |
+| ---------------------------------------------------------------- | -------------------------------- |
+| the video was taken away or has an error, and no other one loads | 1.5 seconds                      |
+| nothing but a short text about an error                          | 1.5 seconds                      |
+| the video was taken away and another one is loading              | 8 seconds                        |
+| the picture is dark and does not change, although time passes    | 5 seconds                        |
+| the picture does not change, although time passes                | 15 seconds, then 5 or 15 minutes |
+| the video is paused with nothing left to play                    | 8 seconds                        |
 
-Not noticed: a player that pauses its video behind a message, because the user may have paused it.
+It checks once a second and compares tiny copies of the picture. A picture that does not change may
+be a "back soon" card, which a reload does not help, so it gets patient quickly.
+
+Not noticed: a player that covers a video that could go on, because the user may have paused it.
 
 ## Tests
 

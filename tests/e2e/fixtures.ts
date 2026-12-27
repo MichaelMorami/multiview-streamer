@@ -52,7 +52,13 @@ const STUBBORN = PLAYER.replace(
 /** Time passes, but the picture is always the same, as when only the sound survives. */
 const STILL = PLAYER.replace(
   "'hsl(' + (n++ * 7 % 360) + ' 80% 50%)'",
-  "n++ % 2 ? '#101010' : '#111111'",
+  "n++ % 2 ? '#406080' : '#416080'",
+);
+
+/** The picture goes dark while the video plays on. */
+const DARK = PLAYER.replace(
+  "ctx.fillStyle = 'hsl",
+  "ctx.fillStyle = n > 100 ? (n++, '#000') : 'hsl",
 );
 
 /** After a few seconds, the player swaps its video for a message. */
@@ -74,6 +80,8 @@ export interface Site {
   adverts: string;
   adLists: string;
   still: string;
+  dark: string;
+  refuses: string;
   errors: string;
   hits(path: string): number;
 }
@@ -108,6 +116,10 @@ async function serve(): Promise<{ server: Server; site: Site }> {
       '/freezes': FREEZES,
       '/stubborn': STUBBORN,
       '/still': STILL,
+      '/dark': DARK,
+      '/refuses': page('')
+        .replace('Header and ads', '')
+        .replace('Comments', 'Player failed to load. (Error Code: 101102)'),
       '/errors': ERRORS,
       '/adverts': page(
         `<script src="${other}/ad.js"></script><script src="${other}/fine.js"></script>`,
@@ -137,6 +149,8 @@ async function serve(): Promise<{ server: Server; site: Site }> {
       flaky: `${own}/flaky`,
       freezes: `${own}/freezes`,
       stubborn: `${own}/stubborn`,
+      refuses: `${own}/refuses`,
+      dark: `${own}/dark`,
       still: `${own}/still`,
       errors: `${own}/errors`,
       adverts: `${own}/adverts`,

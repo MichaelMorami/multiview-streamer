@@ -212,9 +212,28 @@ test('reloads a stream whose picture stands still, but not over and over', async
   expect(site.hits('/still')).toBe(2);
 });
 
-test('reloads a player that swaps its video for an error', async ({ mv, site }) => {
+test('reloads a player soon after it swaps its video for an error', async ({ mv, site }) => {
   await mv.add(site.errors);
-  await expect.poll(() => site.hits('/errors'), { timeout: 25_000 }).toBeGreaterThan(1);
+  const failed = `document.body.textContent.includes('Error 232011') && !document.querySelector('video')`;
+  await expect.poll(() => mv.inFrame('/errors', failed), { intervals: [100] }).toBe(true);
+  await expect.poll(() => site.hits('/errors'), { timeout: 5_000 }).toBe(2);
+});
+
+test('reloads a player that shows an error instead of ever starting', async ({ mv, site }) => {
+  await mv.add(site.refuses);
+  await expect.poll(() => site.hits('/refuses'), { timeout: 12_000 }).toBeGreaterThan(1);
+});
+
+test('reloads a stream that goes dark', async ({ mv, site }) => {
+  await mv.add(site.dark);
+  await expect.poll(() => site.hits('/dark'), { timeout: 20_000 }).toBeGreaterThan(1);
+});
+
+test('makes a small tile look like a window of its own to its page', async ({ mv, site }) => {
+  for (const url of [site.other, site.match]) await mv.add(url);
+  const gap = '[outerWidth - innerWidth, outerHeight - innerHeight].join()';
+  await expect.poll(() => mv.inFrame('/match', gap)).toBe('0,0');
+  await expect.poll(() => mv.inFrame('/player', gap)).toBe('0,0');
 });
 
 test('leaves a playing stream, and a page shown whole, alone', async ({ mv, site }) => {

@@ -2,6 +2,27 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), plus a section on what is broken.
 
+## [0.4.0-alpha.5] - 2026-12-27
+
+### Fixed
+
+- The advert blocker, since 0.3.0, blocked every request from other sites with "de" or "in" in its
+  address, because it misread one rule in the public lists. That broke many players.
+- A stream in a small tile no longer looks to its page as if developer tools were open, which can
+  make a player refuse to play.
+
+### Changed
+
+- Failed streams reload much sooner: about 2 seconds after an error, 5 after going dark, 8 after
+  freezing and 15 when the picture stands still.
+- A player that shows an error instead of ever starting is reloaded too.
+
+### Broken or limited
+
+- Error messages are recognised in English only.
+- A slow connection that needs more than 8 seconds to catch up now causes a reload.
+- Everything else listed under 0.4.0-alpha.4 still applies.
+
 ## [0.4.0-alpha.4] - 2026-12-27
 
 ### Added
