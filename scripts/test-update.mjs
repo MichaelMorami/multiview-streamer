@@ -10,7 +10,8 @@ import { chromium } from '@playwright/test';
 
 process.chdir(resolve(process.argv[2] ?? join(import.meta.dirname, '..')));
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
-const OLD = '0.0.1';
+/** An alpha, because a stable version would not be offered the alpha that is being tested. */
+const OLD = '0.0.1-alpha.1';
 const PORT = 19222;
 const folder = realpathSync(mkdtempSync(join(tmpdir(), 'mv-update-')));
 const app = join(folder, 'MultiView Streamer.app');
