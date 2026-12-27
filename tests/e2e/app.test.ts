@@ -241,6 +241,8 @@ test('makes a small tile look like a window of its own to its page', async ({ mv
 
 test('reopens removed streams from the menu', async ({ mv, site }) => {
   for (const url of [site.match, site.other]) await mv.add(url);
+  // Removed any sooner, its page may never have been asked for.
+  await expect.poll(() => site.hits('/match')).toBe(1);
   await mv.ui.getByRole('button', { name: 'Remove', exact: true }).first().click();
   await expect(mv.ui.locator('.chip')).toHaveCount(1);
   await mv.menu('Streams', 'Reopen Closed Stream');
