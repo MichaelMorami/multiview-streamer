@@ -1,3 +1,4 @@
+import type { Side } from './columns';
 import type { Rect } from './layout';
 import type { Edge } from './resize';
 import type { AppState, Layout, SoundMode } from './state';
@@ -39,6 +40,8 @@ export interface Goal {
   screen: number;
   /** The stream to trade places with. Without one, the dragged stream joins that screen. */
   id: string | null;
+  /** The stream becomes a column at this side of that screen. */
+  side?: Side | null;
 }
 
 export type Command =
@@ -60,6 +63,9 @@ export type Command =
   | { type: 'nextScreen'; id: string }
   | { type: 'chooseScreens' }
   | { type: 'swap'; id: string; with: string }
+  | { type: 'column'; id: string; to: Side | { over: string; below: boolean } | null }
+  /** The new position of the edge, as a share of the sender's stage. */
+  | { type: 'columnWidth' | 'columnHeight'; id: string; to: number }
   | { type: 'resize'; id: string; edges: { edge: Edge; to: number }[] }
   | { type: 'resetSizes' }
   | { type: 'toggleFavourite'; url: string }

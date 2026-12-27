@@ -37,6 +37,7 @@ Anyway**, which can ask for an admin password.
 | Drag streams to other places, or drag their edges to resize | Arrange          | Cmd+D                           |
 | Choose which connected screens the app uses                 | Screens          | Cmd+Shift+F                     |
 | Move a stream to the next screen                            | its screens icon | Cmd+Shift+D (main)              |
+| Give a page the full height at the side, or put it back     | its column icon  |                                 |
 | Change what you hear                                        | Sound            | Cmd+Shift+S                     |
 | Mute one stream                                             | its speaker icon | Cmd+Shift+M (main)              |
 | Show the whole page, to log in or use the site's controls   | its page icon    | Cmd+E (main)                    |
@@ -49,6 +50,11 @@ A hidden toolbar shows itself while the pointer is at the top of the window.
 With several screens, the main stream first stays in the app's window and the others share the rest.
 In **Arrange**, drag a stream to another screen to add it there, or onto the middle of a stream to
 trade places. Each screen has its own layout.
+
+A page with scores or line-ups can use the full height of the screen beside the streams. Its column
+icon puts it at the right. In **Arrange**, drag any stream to the left or right side for a column of
+its own, or onto the upper or lower part of one in a column to stack them. Drag the green lines to
+change the sizes.
 
 Streams, layout and sound are remembered between runs.
 

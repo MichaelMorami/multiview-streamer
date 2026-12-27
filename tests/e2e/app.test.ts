@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import type { Rect } from '../../src/shared/layout';
 import { expect, test } from './fixtures';
 
 const VIDEO_BOX = `(() => { const r = document.querySelector('video').getBoundingClientRect();
@@ -361,6 +362,83 @@ test('resizes streams by dragging their edges, remembers it and resets it', asyn
   await expect.poll(width).toBe(before);
 });
 
+test('gives pages the full height in columns, and stacks and resizes them there', async ({
+  mv,
+  site,
+}) => {
+  for (const url of [site.match, site.other, site.other, site.other]) await mv.add(url);
+  const [main, second, third, last] = (await mv.snapshot()).state.streams.map((s) => s.id) as [
+    string,
+    string,
+    string,
+    string,
+  ];
+  const rect = async (id: string) => {
+    const tile = (await mv.snapshot()).tiles[id];
+    if (!tile) throw new Error('No tile');
+    const { x, y, width, height }: Rect = tile.rect;
+    return { x, y, width, height, right: x + width, bottom: y + height };
+  };
+  const { width, height } = (await mv.snapshot()).stage;
+  const before = await rect(last);
+
+  await mv.ui
+    .locator(`.chip[data-id="${last}"]`)
+    .getByRole('button', { name: 'Use the full height' })
+    .click();
+  await expect.poll(() => rect(last)).toMatchObject({ y: 40, height, right: width });
+  expect((await rect(main)).right).toBeLessThanOrEqual((await rect(last)).x);
+
+  const board = await mv.arrange();
+  const drag = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
+    await board.mouse.move(from.x, from.y - 40);
+    await board.mouse.down();
+    await board.mouse.move(to.x, to.y - 40, { steps: 6 });
+    await board.mouse.up();
+  };
+  const middle = async (id: string) => {
+    const r = await rect(id);
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  };
+
+  // Onto the lower part of the column, which it then shares.
+  await untilDone(async () => {
+    const column = await rect(last);
+    await drag(await middle(third), { x: column.x + 60, y: column.bottom - 30 });
+    await expect.poll(async () => (await rect(third)).x, { timeout: 3_000 }).toBe(column.x);
+  });
+  expect((await rect(third)).y).toBe((await rect(last)).bottom);
+
+  const line = await rect(third);
+  await untilDone(async () => {
+    const { x, y } = await rect(third);
+    await drag({ x: x + 100, y }, { x: x + 100, y: line.y - 120 });
+    await expect.poll(async () => (await rect(third)).y, { timeout: 3_000 }).toBe(line.y - 120);
+  });
+  await untilDone(async () => {
+    await drag({ x: (await rect(last)).x, y: 90 }, { x: width - 400, y: 90 });
+    await expect.poll(async () => (await rect(third)).width, { timeout: 3_000 }).toBe(400);
+  });
+
+  // To the left side of the window, where it gets the full height for itself.
+  await untilDone(async () => {
+    await drag(await middle(second), { x: 20, y: 400 });
+    await expect.poll(() => rect(second), { timeout: 3_000 }).toMatchObject({ x: 0, height });
+  });
+
+  const places = () => Promise.all([main, second, third, last].map(rect));
+  const kept = await places();
+  await mv.restart();
+  await expect.poll(places).toEqual(kept);
+  for (const id of [second, third, last]) {
+    await mv.ui
+      .locator(`.chip[data-id="${id}"]`)
+      .getByRole('button', { name: 'Put back among the streams' })
+      .click();
+  }
+  await expect.poll(() => rect(last)).toEqual(before);
+});
+
 test('keeps favourite sites, and follows their links to a match', async ({ mv, site }) => {
   await mv.add(site.match);
   await mv.ui.getByRole('button', { name: 'Add 127.0.0.1 to favourites' }).click();
@@ -477,13 +555,21 @@ test('fills a second screen, trades streams with it, and copes without it', asyn
     await expect.poll(async () => (await mv.snapshot()).goal?.id).toBe(goal);
     await box.dispatchEvent('pointerup', { ...pointer, clientX: x, clientY: y });
   };
+  const chip = mv.ui.locator(`.chip[data-id="${second}"]`);
+  // At the side of the other screen it becomes a column there.
+  await drag(point.left + 20, point.top + 200, null);
+  await expect
+    .poll(async () => (await mv.snapshot()).tiles[second])
+    .toMatchObject({ screen: 1, rect: { x: 0, y: 0, height: point.height } });
+  await chip.getByRole('button', { name: 'Put back among the streams' }).click();
+  await chip.getByRole('button', { name: /^Move to/ }).click();
+  await chip.locator('.name').click();
+  await expect.poll(async () => (await mv.snapshot()).state.mainId).toBe(second);
+  await box.waitFor();
   // On the edge of a stream it joins that screen, although streams fill all of it.
-  await drag(point.left + rect.x + 20, point.top + rect.y + 20, null);
+  await drag(point.left + rect.x + 100, point.top + rect.y + 20, null);
   await expect.poll(where).toBe('111');
-  await mv.ui
-    .locator(`.chip[data-id="${second}"]`)
-    .getByRole('button', { name: /^Move to/ })
-    .click();
+  await chip.getByRole('button', { name: /^Move to/ }).click();
   await expect.poll(async () => (await mv.snapshot()).tiles[second]?.screen).toBe(0);
   const now = (await mv.snapshot()).tiles[main]?.rect ?? rect;
   await drag(point.left + now.x + now.width / 2, point.top + now.y + now.height / 2, main);

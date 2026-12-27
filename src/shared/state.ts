@@ -1,3 +1,14 @@
+import {
+  type Column,
+  isTiled,
+  leastWidths,
+  MAX_COLUMNS,
+  MIN_COLUMN,
+  placeStacks,
+  type Side,
+  stacksOf,
+  widen,
+} from './columns';
 import { focusLayout, gridLayout, place, type Rect } from './layout';
 import { areShares } from './resize';
 import { isWebUrl, siteOf } from './url';
@@ -29,12 +40,17 @@ export interface Stream {
   blockAds: boolean;
   /** The name of the screen it was put on. See `screenOf` for where it is now. */
   screen: string;
+  /** Its place in a column at the side of the screen, or null among the other streams. */
+  column: Column | null;
 }
 
 /** How one screen arranges its streams. */
 export interface ScreenLayout {
   layout: Layout;
-  /** Sizes set by hand, for each layout and number of streams, as shares of the stage. */
+  /**
+   * Sizes set by hand, for each layout and number of streams outside columns, as shares of the
+   * room that the columns leave.
+   */
   sizes: Record<string, Rect[]>;
 }
 
@@ -74,7 +90,17 @@ export type Action =
   | { type: 'toggleFill'; id: string }
   | { type: 'toggleMute'; id: string }
   | { type: 'toggleAds'; id: string }
-  | { type: 'resize'; sizes: Rect[]; screen?: number }
+  /** A side for a new column there, a place in an existing one, or null for back to the others. */
+  | {
+      type: 'column';
+      id: string;
+      to: Side | { over: string; below: boolean } | null;
+      screen?: number;
+    }
+  | { type: 'columnWidth'; id: string; width: number }
+  | { type: 'columnHeights'; heights: Record<string, number> }
+  /** The widths, by the column's number, stay as they were when the sizes were set. */
+  | { type: 'resize'; sizes: Rect[]; widths?: Record<number, number>; screen?: number }
   | { type: 'resetSizes'; screen?: number }
   | { type: 'toggleFavourite'; url: string }
   | { type: 'layout'; layout: Layout; screen?: number }
@@ -111,11 +137,12 @@ const nameOf = (state: AppState, screen: number) => state.openScreens[screen] ??
 
 /**
  * The state as if one screen were all there is, so that everything about layouts can ignore the
- * others. Without the main stream, the first one takes the large place.
+ * others. Without the main stream, the first one outside a column takes the large place.
  */
 export function viewOf(state: AppState, screen: number): AppState {
   const streams = state.streams.filter((s) => screenOf(state, s) === screen);
-  const mainId = (streams.find((s) => s.id === state.mainId) ?? streams[0])?.id ?? null;
+  const tiled = streams.filter(isTiled);
+  const mainId = (tiled.find((s) => s.id === state.mainId) ?? tiled[0])?.id ?? null;
   const own = screen === 0 ? state : (state.screens[nameOf(state, screen)] ?? NEW_SCREEN);
   return { ...state, streams, mainId, layout: own.layout, sizes: own.sizes };
 }
@@ -135,7 +162,7 @@ export function canArrange(state: AppState): boolean {
 /** An empty screen comes first. After that, a screen that shows one stream alone is left so. */
 function screenForNew(state: AppState): number {
   const counts = state.openScreens.map(
-    (_, i) => state.streams.filter((s) => screenOf(state, s) === i).length,
+    (_, i) => state.streams.filter((s) => isTiled(s) && screenOf(state, s) === i).length,
   );
   const free = counts.indexOf(0);
   if (free >= 0) return free;
@@ -148,19 +175,90 @@ const sizesKey = (layout: Layout, count: number) => `${layout}-${count}`;
 
 /** The sizes set by hand for what is on screen now, if there are any. */
 export function ownSizes(state: AppState): Rect[] | undefined {
-  return state.sizes[sizesKey(state.layout, state.streams.length)];
+  return state.sizes[sizesKey(state.layout, state.streams.filter(isTiled).length)];
+}
+
+/** Whether anything on screen now has a size set by hand. */
+export function canReset(state: AppState): boolean {
+  const byHand = ({ column }: Stream) => !!column && (column.width ?? column.height) !== null;
+  return !!ownSizes(state) || state.streams.some(byHand);
+}
+
+function editColumns(state: AppState, change: (c: Column, s: Stream) => Column): AppState {
+  const streams = state.streams.map((s) => (s.column ? { ...s, column: change(s.column, s) } : s));
+  return { ...state, streams };
+}
+
+/** Removed streams count too, because they return to their columns. */
+function newColumnId(state: AppState): number {
+  return 1 + Math.max(0, ...[...state.streams, ...state.closed].map((s) => s.column?.id ?? 0));
+}
+
+/** All streams of a column have to agree on its side and width. The first one decides. */
+function agreed(streams: Stream[]): Stream[] {
+  const first = new Map<number, Column>();
+  return streams.map((s) => {
+    if (!s.column) return s;
+    const { side, width } = first.get(s.column.id) ?? s.column;
+    if (!first.has(s.column.id)) first.set(s.column.id, s.column);
+    return { ...s, column: { ...s.column, side, width } };
+  });
+}
+
+/** The main stream is one outside the columns, for as long as there are any. */
+function withMain(state: AppState): AppState {
+  const main = state.streams.find((s) => s.id === state.mainId);
+  if (main && isTiled(main)) return state;
+  const tiled = state.streams.filter(isTiled);
+  const near = main && tiled.find((s) => screenOf(state, s) === screenOf(state, main));
+  const mainId = (near ?? tiled[0] ?? main ?? state.streams[0])?.id ?? null;
+  return mainId === state.mainId ? state : { ...state, mainId };
+}
+
+function setColumn(state: AppState, action: Extract<Action, { type: 'column' }>): AppState {
+  const { id, to } = action;
+  const stream = state.streams.find((s) => s.id === id);
+  if (!stream) return state;
+  const others = state.streams.filter((s) => s !== stream);
+  if (to && typeof to === 'object') {
+    const index = others.findIndex((s) => s.id === to.over);
+    const over = others[index];
+    if (!over?.column) return state;
+    const same = stream.column?.id === over.column.id;
+    const column = { ...over.column, height: same ? (stream.column?.height ?? null) : null };
+    const streams = others.toSpliced(index + (to.below ? 1 : 0), 0, {
+      ...stream,
+      screen: over.screen,
+      column,
+    });
+    if (same && streams.every((s, i) => s.id === state.streams[i]?.id)) return state;
+    return { ...state, streams };
+  }
+  const from = screenOf(state, stream);
+  const screen = action.screen ?? from;
+  if (state.openScreens[screen] === undefined) return state;
+  if (!to && !stream.column && screen === from) return state;
+  const alone = !others.some((s) => s.column && s.column.id === stream.column?.id);
+  const width = alone ? (stream.column?.width ?? null) : null;
+  const moved: Stream = {
+    ...stream,
+    screen: screen === from ? stream.screen : nameOf(state, screen),
+    column: to ? { id: newColumnId(state), side: to, width, height: null } : null,
+  };
+  // The outermost place: columns go from left to right in the order of the streams.
+  return { ...state, streams: to === 'left' ? [moved, ...others] : [...others, moved] };
 }
 
 function edit(state: AppState, id: string, change: (s: Stream) => Stream): AppState {
   return { ...state, streams: state.streams.map((s) => (s.id === id ? change(s) : s)) };
 }
 
-/** The screen belongs to the place, so it stays when two streams trade places. */
+/** The screen and the column belong to the place, so they stay when two streams trade places. */
 function traded(streams: Stream[], a: string, b: string): Stream[] {
   const find = (id: string) => streams.find((s) => s.id === id) as Stream;
   return streams.map((s) => {
     if (s.id !== a && s.id !== b) return s;
-    return { ...find(s.id === a ? b : a), screen: s.screen };
+    return { ...find(s.id === a ? b : a), screen: s.screen, column: s.column };
   });
 }
 
@@ -171,6 +269,11 @@ function viewAround(state: AppState, id: string): AppState | undefined {
 }
 
 export function reduce(state: AppState, action: Action): AppState {
+  const next = change(state, action);
+  return next === state ? state : withMain(next);
+}
+
+function change(state: AppState, action: Action): AppState {
   switch (action.type) {
     case 'add': {
       if (state.streams.length >= MAX_STREAMS || !isWebUrl(action.url)) return state;
@@ -181,6 +284,7 @@ export function reduce(state: AppState, action: Action): AppState {
         muted: false,
         blockAds: true,
         screen: nameOf(state, screenForNew(state)),
+        column: null,
       };
       return {
         ...state,
@@ -196,8 +300,8 @@ export function reduce(state: AppState, action: Action): AppState {
       const main = state.mainId === action.id;
       const { id: _id, ...rest } = removed;
       const screen = screenOf(state, removed);
-      const on = (n: number) => streams.filter((s) => screenOf(state, s) === n);
-      const heir = on(screen)[0] ?? streams[0];
+      const on = (n: number) => streams.filter((s) => isTiled(s) && screenOf(state, s) === n);
+      const heir = on(screen)[0] ?? streams.find(isTiled);
       // The main stream's screen does not stay empty while another one has streams to spare.
       const comes = main && heir && on(screen).length === 0 && on(screenOf(state, heir)).length > 1;
       return {
@@ -205,7 +309,7 @@ export function reduce(state: AppState, action: Action): AppState {
         streams: comes
           ? streams.map((s) => (s === heir ? { ...s, screen: nameOf(state, screen) } : s))
           : streams,
-        mainId: main ? (heir?.id ?? null) : state.mainId,
+        mainId: main ? (heir?.id ?? streams[0]?.id ?? null) : state.mainId,
         closed: [...state.closed, { ...rest, index, main }].slice(-MAX_CLOSED),
       };
     }
@@ -215,14 +319,16 @@ export function reduce(state: AppState, action: Action): AppState {
       const { index, main, ...rest } = last;
       return {
         ...state,
-        streams: state.streams.toSpliced(index, 0, { id: action.id, ...rest }),
+        streams: agreed(state.streams.toSpliced(index, 0, { id: action.id, ...rest })),
         mainId: main || !state.mainId ? action.id : state.mainId,
         closed: state.closed.slice(0, -1),
       };
     }
     case 'promote': {
-      if (action.id === state.mainId || !state.streams.some((s) => s.id === action.id))
-        return state;
+      const stream = state.streams.find((s) => s.id === action.id);
+      if (!stream || action.id === state.mainId) return state;
+      // A page in a column stays there, and the sound stays with the main stream.
+      if (stream.column && state.streams.some(isTiled)) return state;
       // The two trade places, so every other tile stays where the eye expects it.
       // On whatever screen the main one is large, that is where the new one goes.
       const large = [state.mainId, action.id]
@@ -235,6 +341,13 @@ export function reduce(state: AppState, action: Action): AppState {
       const { id, with: other } = action;
       if (id === other || ![id, other].every((x) => state.streams.some((s) => s.id === x))) {
         return state;
+      }
+      const [a, b] = [id, other].map((x) => state.streams.find((s) => s.id === x));
+      if (a?.column || b?.column) {
+        const comes = a?.column ? id : other;
+        const isMain = (id === state.mainId || other === state.mainId) && !(a?.column && b?.column);
+        const streams = traded(state.streams, id, other);
+        return { ...state, streams, mainId: isMain ? comes : state.mainId };
       }
       // The large place belongs to the main stream, so whichever moves there becomes that.
       const main = [id, other].find((x) => x === state.mainId);
@@ -255,15 +368,34 @@ export function reduce(state: AppState, action: Action): AppState {
       return edit(state, action.id, (s) => ({ ...s, blockAds: !s.blockAds }));
     case 'resize': {
       const view = viewOf(state, action.screen ?? 0);
-      const count = view.streams.length;
+      const count = view.streams.filter(isTiled).length;
       if (count < 2 || !areShares(action.sizes, count)) return state;
       const sizes = { ...view.sizes, [sizesKey(view.layout, count)]: action.sizes };
-      return setLayout(state, action.screen ?? 0, { sizes });
+      const { widths = {} } = action;
+      const kept = editColumns(state, (c) => ({ ...c, width: widths[c.id] ?? c.width }));
+      return setLayout(kept, action.screen ?? 0, { sizes });
     }
+    case 'column':
+      return setColumn(state, action);
+    case 'columnWidth': {
+      const column = state.streams.find((s) => s.id === action.id)?.column;
+      if (!column || !Number.isFinite(action.width)) return state;
+      const width = Math.max(MIN_COLUMN, Math.min(MAX_COLUMNS, action.width));
+      return editColumns(state, (c) => (c.id === column.id ? { ...c, width } : c));
+    }
+    case 'columnHeights':
+      return editColumns(state, (c, s) => {
+        const height = action.heights[s.id];
+        return isShare(height) ? { ...c, height } : c;
+      });
     case 'resetSizes': {
       const view = viewOf(state, action.screen ?? 0);
-      const { [sizesKey(view.layout, view.streams.length)]: _dropped, ...sizes } = view.sizes;
-      return setLayout(state, action.screen ?? 0, { sizes });
+      const key = sizesKey(view.layout, view.streams.filter(isTiled).length);
+      const { [key]: _dropped, ...sizes } = view.sizes;
+      const automatic = editColumns(state, (c, s) =>
+        screenOf(state, s) === (action.screen ?? 0) ? { ...c, width: null, height: null } : c,
+      );
+      return setLayout(automatic, action.screen ?? 0, { sizes });
     }
     case 'toggleFavourite': {
       const site = siteOf(action.url);
@@ -301,7 +433,9 @@ export function reduce(state: AppState, action: Action): AppState {
       // Nobody has put streams on these screens yet: the main one stays, the others share the rest.
       let next = 0;
       const streams = state.streams.map((s) =>
-        s.id === state.mainId ? s : { ...s, screen: others[next++ % others.length] as string },
+        s.id === state.mainId || s.column
+          ? s
+          : { ...s, screen: others[next++ % others.length] as string },
       );
       return { ...opened, streams };
     }
@@ -313,7 +447,9 @@ export function reduce(state: AppState, action: Action): AppState {
       if (screenOf(state, stream) === screen) return state;
       // To the end, because the first place on a screen can be the large one.
       const others = state.streams.filter((s) => s !== stream);
-      return { ...state, streams: [...others, { ...stream, screen: name }] };
+      const { column } = stream;
+      const own = column && { ...column, id: newColumnId(state), height: null };
+      return { ...state, streams: [...others, { ...stream, screen: name, column: own }] };
     }
     case 'sound':
       return { ...state, sound: action.sound };
@@ -326,21 +462,70 @@ export function soundFor(state: AppState, stream: Stream): { muted: boolean; vol
   return { muted: false, volume: state.sound === 'quiet' && !isMain ? QUIET_VOLUME : 1 };
 }
 
-export function placeStreams(state: AppState, area: Rect): Map<string, Rect> {
-  const { streams, mainId } = state;
-  const ids = streams.map((s) => s.id);
+/** Where everything goes on one screen, and the room between the columns. */
+export interface Arrangement {
+  columns: Map<string, Rect>;
+  /** The streams outside the columns, the one in the large place first. */
+  tiles: Map<string, Rect>;
+  room: Rect;
+  /** How wide each column is now, as a share of the stage. */
+  widths: Record<number, number>;
+}
+
+export function arrangement(state: AppState, area: Rect): Arrangement {
+  const { mainId } = state;
+  const ids = state.streams.filter(isTiled).map((s) => s.id);
+  const stacks = stacksOf(state.streams);
+  const least = leastWidths(stacks, area.width);
+  const sum = (widths: number[], side?: Side) =>
+    widths.reduce((all, w, i) => (!side || stacks[i]?.side === side ? all + w : all), 0);
+  const between = (widths: number[]): Rect => ({
+    ...area,
+    x: area.x + sum(widths, 'left'),
+    width: area.width - sum(widths),
+  });
+  const arranged = (widths: number[], rects: Rect[] = [], order: string[] = []): Arrangement => ({
+    columns: placeStacks(stacks, widths, area),
+    tiles: new Map(rects.map((r, i) => [order[i] as string, r])),
+    room: between(widths),
+    widths: Object.fromEntries(stacks.map((s, i) => [s.id, (widths[i] as number) / area.width])),
+  });
+  if (ids.length === 0) {
+    const edge = (i: number) => Math.round((area.width * i) / stacks.length);
+    return arranged(stacks.map((_, i) => edge(i + 1) - edge(i)));
+  }
+
   const focus = state.layout === 'focus' && mainId;
   const order = focus ? [mainId, ...ids.filter((id) => id !== mainId)] : ids;
+  const room = between(least);
   const own = ownSizes(state)?.map((r) =>
     place(
-      area.x + r.x * area.width,
-      area.y + r.y * area.height,
-      r.width * area.width,
-      r.height * area.height,
+      room.x + r.x * room.width,
+      room.y + r.y * room.height,
+      r.width * room.width,
+      r.height * room.height,
     ),
   );
-  const rects = own ?? (focus ? focusLayout : gridLayout)(order.length, area);
-  return new Map(rects.map((r, i) => [order[i] as string, r]));
+  if (own) return arranged(least, own, order);
+  const rects = (focus ? focusLayout : gridLayout)(order.length, room);
+  if (stacks.length === 0 || rects.length === 0) return arranged(least, rects, order);
+
+  // The videos keep their size, and the columns take what is left beside them.
+  const left = Math.min(...rects.map((r) => r.x));
+  const right = Math.max(...rects.map((r) => r.x + r.width));
+  const widths = widen(stacks, least, room.width - (right - left), area.width);
+  const { x, width } = between(widths);
+  const shift = x + Math.floor((width - (right - left)) / 2) - left;
+  return arranged(
+    widths,
+    rects.map((r) => ({ ...r, x: r.x + shift })),
+    order,
+  );
+}
+
+export function placeStreams(state: AppState, area: Rect): Map<string, Rect> {
+  const { columns, tiles } = arrangement(state, area);
+  return new Map([...tiles, ...columns]);
 }
 
 function oneOf<T extends string>(options: readonly T[], value: unknown, fallback: T): T {
@@ -350,8 +535,24 @@ function oneOf<T extends string>(options: readonly T[], value: unknown, fallback
 const isScreenName = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0 && value.length <= 200;
 
+const isShare = (value: unknown): value is number =>
+  typeof value === 'number' && value > 0 && value <= 1;
+
+function parseColumn(raw: unknown): Column | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const { id, side, width, height } = raw as Record<string, unknown>;
+  if (!Number.isSafeInteger(id) || (id as number) < 1) return null;
+  if (side !== 'left' && side !== 'right') return null;
+  return {
+    id: id as number,
+    side,
+    width: isShare(width) ? width : null,
+    height: isShare(height) ? height : null,
+  };
+}
+
 function parseSettings(item: object): Omit<Stream, 'id'> | null {
-  const { url, fill, muted, blockAds, screen } = item as Record<string, unknown>;
+  const { url, fill, muted, blockAds, screen, column } = item as Record<string, unknown>;
   if (typeof url !== 'string' || !isWebUrl(url)) return null;
   return {
     url,
@@ -359,6 +560,7 @@ function parseSettings(item: object): Omit<Stream, 'id'> | null {
     muted: muted === true,
     blockAds: blockAds !== false,
     screen: isScreenName(screen) ? screen : HOME,
+    column: parseColumn(column),
   };
 }
 
@@ -429,9 +631,9 @@ export function parseState(raw: unknown): AppState {
     streams.push({ id, ...settings });
   }
   const mainId = streams.find((s) => s.id === data.mainId)?.id ?? streams[0]?.id ?? null;
-  return {
+  return withMain({
     version: 1,
-    streams,
+    streams: agreed(streams),
     mainId,
     ...parseLayout(data, EMPTY_STATE.layout),
     favourites: parseFavourites(data.favourites),
@@ -441,5 +643,5 @@ export function parseState(raw: unknown): AppState {
     chosen: parseNames(data.chosen),
     openScreens: [HOME],
     screens: parseScreens(data.screens),
-  };
+  });
 }

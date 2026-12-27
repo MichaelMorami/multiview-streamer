@@ -306,7 +306,15 @@ describe('saved state', () => {
       sound: 'loud',
     });
     expect(s.streams).toEqual([
-      { id: 'b', url: url('b'), fill: true, muted: false, blockAds: true, screen: '' },
+      {
+        id: 'b',
+        url: url('b'),
+        fill: true,
+        muted: false,
+        blockAds: true,
+        screen: '',
+        column: null,
+      },
     ]);
     expect(s).toMatchObject({ mainId: 'b', layout: 'focus', sound: 'quiet' });
   });

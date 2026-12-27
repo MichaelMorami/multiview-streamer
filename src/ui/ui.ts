@@ -2,8 +2,8 @@ import type { Command, Snapshot, TileInfo, UiApi } from '../shared/ipc';
 import {
   type AppState,
   canArrange,
+  canReset,
   MAX_STREAMS,
-  ownSizes,
   type SoundMode,
   type Stream,
   screenOf,
@@ -49,6 +49,7 @@ const ICONS = {
   star: 'M8 2l1.8 3.9 4.2.5-3.1 2.9.8 4.2L8 11.4l-3.7 2.1.8-4.2L2 6.4l4.2-.5z',
   close: 'M4 4l8 8M12 4l-8 8',
   adverts: 'M8 2l5 2v4c0 3-2 5-5 6-3-1-5-3-5-6V4zM3 13L13 3',
+  column: 'M2 3h12v10H2zM10 3v10',
   screen: 'M1.5 3h8v6h-8zM11.5 7h3v6h-8v-2M4 11h1',
   leave: 'M6 3H3v10h10v-3M9 3h4v4M13 3L7.5 8.5',
 };
@@ -113,7 +114,12 @@ function chip(
   const title = info?.title || hostOf(stream.url);
   const note = info?.blockedPopups ? `\n${info.blockedPopups} pop-ups blocked` : '';
   const name = button(title, `${index + 1}  ${title}`, { type: 'promote', id }, 'name');
-  name.title = `${title}\n${isMain ? 'Main stream' : 'Click to make this the main stream'}${note}`;
+  const role = isMain
+    ? 'Main stream'
+    : stream.column
+      ? 'In a column at the side'
+      : 'Click to make this the main stream';
+  name.title = `${title}\n${role}${note}`;
   element.append(name);
   if (info?.blockedUrl) {
     const label = `This page tried to go to ${hostOf(info.blockedUrl)}. Click to allow it.`;
@@ -142,6 +148,12 @@ function chip(
       icon(stream.fill ? 'page' : 'video'),
       { type: 'toggleFill', id },
       stream.fill ? '' : 'off',
+    ),
+    button(
+      stream.column ? 'Put back among the streams' : 'Use the full height',
+      icon('column'),
+      { type: 'column', id, to: stream.column ? null : 'right' },
+      stream.column ? 'column on' : 'column',
     ),
     ...(nextScreen
       ? [button(`Move to ${nextScreen}`, icon('screen'), { type: 'nextScreen', id })]
@@ -202,7 +214,7 @@ function render(snapshot: Snapshot): void {
   free.hidden = !empty.hidden || view.streams.length > 0;
   screensButton.hidden = snapshot.displays < 2;
   screensButton.textContent = `Screens: ${state.openScreens.length} of ${snapshot.displays}`;
-  resetButton.hidden = !snapshot.arranging || !ownSizes(view);
+  resetButton.hidden = !snapshot.arranging || !canReset(view);
   arrangeButton.hidden = !canArrange(state);
   arrangeButton.textContent = snapshot.arranging ? 'Done' : 'Arrange';
   arrangeButton.classList.toggle('primary', snapshot.arranging);

@@ -15,12 +15,14 @@ import {
   WebContentsView,
   type WebPreferences,
 } from 'electron';
+import { columnHeightsAt, columnWidthAt, sideAt } from '../shared/drop';
 import type { Command, Goal, Snapshot, TileConfig } from '../shared/ipc';
 import type { Rect } from '../shared/layout';
 import { dragEdge, type Edge, toShares } from '../shared/resize';
 import {
   type Action,
   type AppState,
+  arrangement,
   canArrange,
   LAYOUTS,
   MAX_STREAMS,
@@ -116,7 +118,8 @@ function dispatch(action: Action): void {
   if (state === previous) return;
   // Dragging an edge changes the state many times a second, so that is saved when it pauses.
   clearTimeout(saveTimer);
-  if (action.type === 'resize') saveTimer = setTimeout(save, 500);
+  if (['resize', 'columnWidth', 'columnHeights'].includes(action.type))
+    saveTimer = setTimeout(save, 500);
   else save();
   sync();
 }
@@ -129,11 +132,30 @@ function save(): void {
 function resize(index: number, id: string, edges: { edge: Edge; to: number }[]): void {
   const view = viewOf(state, index);
   const area = stage(index);
-  const places = placeStreams(view, area);
+  const { tiles: places, room, widths } = arrangement(view, area);
   const held = [...places.keys()].indexOf(id);
-  let sizes = ownSizes(view) ?? toShares([...places.values()], area);
-  for (const { edge, to } of edges) sizes = dragEdge(sizes, held, edge, to);
-  dispatch({ type: 'resize', sizes, screen: index });
+  if (held < 0) return;
+  let sizes = ownSizes(view) ?? toShares([...places.values()], room);
+  for (const { edge, to } of edges) {
+    const sideways = edge === 'left' || edge === 'right';
+    // The pointer is counted from the whole stage, and the sizes from the room between columns.
+    const inRoom = sideways ? (area.x + to * area.width - room.x) / room.width : to;
+    sizes = dragEdge(sizes, held, edge, inRoom);
+  }
+  dispatch({ type: 'resize', sizes, widths, screen: index });
+}
+
+function resizeColumn(index: number, command: Extract<Command, { to: number }>): void {
+  const { type, id, to } = command;
+  const view = viewOf(state, index);
+  const area = stage(index);
+  if (type === 'columnWidth') {
+    const width = columnWidthAt(view, area, id, area.x + to * area.width);
+    if (width !== null) dispatch({ type, id, width });
+  } else {
+    const heights = columnHeightsAt(view, area, id, area.y + to * area.height);
+    if (heights) dispatch({ type: 'columnHeights', heights });
+  }
 }
 
 /** Makes the tiles on screen match the state. */
@@ -286,11 +308,12 @@ function target(from: number, at: { x: number; y: number }): Goal | null {
   const hit = [...places].find(([, r]) =>
     inside(middle(r), x - there.x + area.x, y - there.y + area.y),
   );
-  return { screen: index, id: hit?.[0] ?? null };
+  const side = sideAt(there, x);
+  return { screen: index, id: side ? null : (hit?.[0] ?? null), side };
 }
 
 function setGoal(next: Goal | null): void {
-  if (next?.screen === goal?.screen && next?.id === goal?.id) return;
+  if (next?.screen === goal?.screen && next?.id === goal?.id && next?.side === goal?.side) return;
   goal = next;
   publish();
 }
@@ -299,7 +322,7 @@ function drop(from: number, id: string, at: { x: number; y: number }): void {
   const found = target(from, at);
   setGoal(null);
   if (found?.id) dispatch({ type: 'swap', id, with: found.id });
-  else if (found) dispatch({ type: 'move', id, screen: found.screen });
+  else if (found) dispatch({ type: 'column', id, to: found.side ?? null, screen: found.screen });
 }
 
 function moveToNextScreen(id: string): void {
@@ -436,6 +459,13 @@ function run(command: Command, from: number): boolean {
       return true;
     case 'swap':
       dispatch({ type: 'swap', id: command.id, with: command.with });
+      return true;
+    case 'column':
+      dispatch({ type: 'column', id: command.id, to: command.to });
+      return true;
+    case 'columnWidth':
+    case 'columnHeight':
+      resizeColumn(from, command);
       return true;
     case 'resize':
       resize(from, command.id, command.edges);
