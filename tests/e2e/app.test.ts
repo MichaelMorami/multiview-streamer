@@ -822,3 +822,31 @@ test('fills a second screen, trades streams with it, and copes without it', asyn
   await expect.poll(windows).toBe(1);
   await expect.poll(where).toBe('000');
 });
+
+test('offers a newer version in the toolbar, and says when it could not be installed', async ({
+  site,
+  mv,
+}) => {
+  const button = mv.ui.locator('#update');
+  await expect(button).toBeHidden();
+  site.updates.publish('99.0.0');
+  await mv.restart();
+  await expect(mv.ui.locator('#update')).toHaveText('Update');
+  await expect(mv.ui.locator('#update')).toHaveAttribute('title', /99\.0\.0/);
+  // It has the right signature and checksum, but it is not an app.
+  await mv.ui.locator('#update').click();
+  await expect(mv.ui.locator('#update')).toHaveText('Update failed');
+  expect(site.hits(`/download/v99.0.0/MultiView-Streamer-99.0.0-${process.arch}.zip`)).toBe(1);
+});
+
+test('does not offer a version whose signature is wrong', async ({ site, mv }) => {
+  site.updates.publish('99.0.0');
+  const path = '/download/v99.0.0/update.json';
+  const manifest = JSON.parse(site.updates.served.get(path) as string);
+  manifest.signed = manifest.signed.replace('"1.0"', '"1.1"');
+  site.updates.served.set(path, JSON.stringify(manifest));
+  await mv.restart();
+  await expect.poll(() => site.hits(path)).toBe(1);
+  await mv.add(site.scores);
+  await expect(mv.ui.locator('#update')).toBeHidden();
+});

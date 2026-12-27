@@ -16,6 +16,7 @@ main process (src/main)         owns the state, the windows and the streams
  ├─ adblock.ts which requests are for adverts
  ├─ panel.ts   the stats panel of a screen, which holds one more tile
  ├─ tile.ts    one stream: its view, what its page may do, when to reload it
+ ├─ update.ts  finds, checks and installs newer versions of the app
  └─ store.ts   streams.json in the app's data folder
 interface (src/ui)              draws the toolbar, placeholders and drag layer; sends commands, holds no state
 page helper (src/tile)          runs in every frame of a stream page, isolated from its scripts
@@ -179,6 +180,22 @@ be a "back soon" card, which a reload does not help, so it gets patient quickly.
 
 Not noticed: a player that covers a video that could go on, because the user may have paused it.
 
+## Updates
+
+Everything the app is made of, the browser engine included, comes with a version, so one update brings
+all of it. Electron's own updater is not used: on macOS it wants the new version to
+have the same signing identity as the old one, and an app that is signed ad hoc has none.
+
+`update.ts` looks for a newer signed release at the start and every six hours. The user's click downloads it
+into a folder beside the app, where it is checked and unpacked. A running app still reads from its files, so a
+small script waits until it has quit and then trades the two with renames. That happens at "Restart to update"
+or at the next normal quit, never during a match.
+
+Stable versions offer only stable ones. An alpha or beta turns on "Include Alpha and Beta Versions"
+in the app menu, which stays on until the user turns it off. A version for a newer macOS than the user has is not
+offered. A copy that its user cannot change, such as one in `/Applications` without admin rights, says how to
+install one that updates itself. Builds without a key, such as `npm start`, do not look for updates.
+
 ## Tests
 
 - `tests/unit`: the shared functions. Layout is checked for 1 to 16 streams in five window shapes.
@@ -188,7 +205,7 @@ Not noticed: a player that covers a video that could go on, because the user may
   The shortcuts are pressed on Linux only. macOS is expected to keep simulated keys from the menu, which is untested.
 - CI runs both on Linux for every pull request, in under a minute.
 - `npm run test:mac` covers what only a Mac can show: the same tests there, the packaged app's
-  signature, and whether it starts. That app was never downloaded, so this cannot show how macOS
+  signature, whether it starts, and whether an older copy updates itself to it (`test-update.mjs`). That app was never downloaded, so this cannot show how macOS
   treats a browser download, which it has frozen at the start (see the README). The Intel app is started through Rosetta where possible, which
   only warns when it fails. It runs on the maintainer's Mac, because GitHub's free Macs were often
   unavailable for hours. `npm run release` always runs it first, and refuses to publish unless there

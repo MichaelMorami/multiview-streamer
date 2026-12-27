@@ -2,9 +2,13 @@ version: 2
 updates:
   - package-ecosystem: npm
     directory: /
-    schedule: { interval: weekly }
+    # Daily, because the browser engine's security fixes come with Electron.
+    schedule: { interval: daily }
+    # Others wait a week, so that a hijacked package has time to be found out.
+    cooldown: { default-days: 7, exclude: [electron] }
     groups:
-      dependencies: { patterns: ["*"] }
+      electron: { patterns: [electron] }
+      dependencies: { patterns: ["*"], exclude-patterns: [electron] }
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }

@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import {
   app,
   BrowserWindow,
   type Display,
+  dialog,
   type IpcMainInvokeEvent,
   ipcMain,
   Menu,
@@ -38,6 +39,7 @@ import {
   viewOf,
 } from '../shared/state';
 import { parseStreamUrl } from '../shared/url';
+import { isPreview } from '../shared/version';
 import { AdBlocker } from './adblock';
 import { buildMenu } from './menu';
 import { StatsPanel } from './panel';
@@ -51,6 +53,11 @@ import {
 } from './screens';
 import { loadState, saveState } from './store';
 import { Tile } from './tile';
+import { Updater } from './update';
+
+/** Set by scripts/build.mjs. The key is empty in builds that are not releases. */
+declare const UPDATE_KEY: string;
+declare const UPDATE_URL: string;
 
 const TOOLBAR_HEIGHT = 40;
 const STALL_MS = Number(process.env.MV_STALL_MS) || 8_000;
@@ -93,6 +100,8 @@ let state: AppState;
 let peekTimer: NodeJS.Timeout | undefined;
 let saveTimer: NodeJS.Timeout | undefined;
 let sleepBlocker: number | undefined;
+let updater: Updater | undefined;
+let restarting = false;
 const tiles = new Map<string, Tile>();
 /** The window that each tile is in now. */
 const hosts = new Map<string, BrowserWindow>();
@@ -328,6 +337,7 @@ function publish(): void {
     displays: screen.getAllDisplays().length,
     goal,
     arranging,
+    update: updater?.info ?? null,
     platform: process.platform,
   };
   panes.forEach(({ window, board, panel, toolbar, peeking }, index) => {
@@ -567,6 +577,9 @@ function run(command: Command, from: number): boolean {
     case 'dragEnd':
       setGoal(null);
       return true;
+    case 'update':
+      update();
+      return true;
     case 'nextScreen':
       moveToNextScreen(command.id);
       return true;
@@ -633,6 +646,80 @@ function run(command: Command, from: number): boolean {
       return true;
     default:
       return false;
+  }
+}
+
+function createUpdater(): Updater | undefined {
+  // Tests run the app unpackaged, and only there can its surroundings choose the key and the address.
+  const key = app.isPackaged ? UPDATE_KEY : process.env.MV_UPDATE_KEY;
+  const url = app.isPackaged ? UPDATE_URL : process.env.MV_UPDATE_URL;
+  if (!key || !(app.isPackaged ? process.platform === 'darwin' : url)) return undefined;
+  const repository = 'MichaelMorami/multiview-streamer/releases';
+  return new Updater({
+    key,
+    list: url ? `${url}/releases.json` : `https://api.github.com/repos/${repository}?per_page=30`,
+    files: url ? `${url}/download` : `https://github.com/${repository}/download`,
+    version: app.getVersion(),
+    // An Intel copy on Apple silicon gets the version that needs no translation.
+    arch: app.runningUnderARM64Translation ? 'arm64' : process.arch,
+    system: process.getSystemVersion(),
+    bundle: resolve(app.getPath('exe'), '../../..'),
+    previews: () => state.previews ?? isPreview(app.getVersion()),
+    changed: publish,
+  });
+}
+
+/** What a click on the update button does. */
+function update(): void {
+  if (updater?.info?.status === 'ready') {
+    restarting = true;
+    app.quit();
+  } else if (updater?.info?.status === 'blocked') {
+    void tell(
+      `Version ${updater.info.version} is out, but this copy cannot replace itself`,
+      'It is in a folder that your account cannot change. Install the app once with the command in the README on GitHub. That copy then updates itself.',
+    );
+  } else {
+    void updater?.download();
+  }
+}
+
+/** Says something in a window of the system, which no stream page can draw. */
+async function tell(message: string, detail = '', buttons = ['OK']): Promise<number> {
+  const options = { message, detail, buttons, defaultId: 0, cancelId: buttons.length - 1 };
+  const { response } = await (win
+    ? dialog.showMessageBox(win, options)
+    : dialog.showMessageBox(options));
+  return response;
+}
+
+async function checkForUpdates(): Promise<void> {
+  if (!updater) return;
+  const known = await updater.check();
+  const { info } = updater;
+  if (!known) {
+    await tell(
+      'Could not look for updates',
+      'GitHub could not be reached, or its answer was not right. Try again later.',
+    );
+  } else if (!info) {
+    await tell('You have the newest version', `MultiView Streamer ${app.getVersion()}`);
+  } else if (info.status === 'blocked') {
+    update();
+  } else if (info.status === 'downloading') {
+    await tell(`Version ${info.version} is being downloaded`);
+  } else {
+    const ready = info.status === 'ready';
+    const buttons = [ready ? 'Restart Now' : 'Update', 'Later'];
+    const detail = ready ? 'Otherwise it starts the next time.' : 'You can go on watching.';
+    if (
+      (await tell(
+        `Version ${info.version} is ${ready ? 'ready' : 'available'}`,
+        detail,
+        buttons,
+      )) === 0
+    )
+      update();
   }
 }
 
@@ -758,8 +845,17 @@ function installMenu(): void {
     const stream = mainStream();
     if (stream) act(stream);
   };
+  const updates = updater && {
+    check: () => void checkForUpdates(),
+    previews: state.previews ?? isPreview(app.getVersion()),
+    setPreviews: (on: boolean) => {
+      dispatch({ type: 'previews', on });
+      void updater?.check();
+    },
+  };
   Menu.setApplicationMenu(
     buildMenu({
+      updates,
       openAdd: () => {
         const index = focusedScreen();
         const pane = panes[index];
@@ -810,14 +906,20 @@ if (app.requestSingleInstanceLock()) {
   app.on('before-quit', () => {
     quitting = true;
   });
+  app.on('will-quit', () => updater?.install(restarting, process.argv.slice(1)));
   app.on('window-all-closed', () => app.quit());
   void app.whenReady().then(() => {
     stateFile = join(app.getPath('userData'), 'streams.json');
     state = loadState(stateFile);
     streamSession = createStreamSession();
     registerIpc();
+    updater = createUpdater();
+    // Who tries out alphas goes on getting them after a stable version.
+    if (updater && state.previews === null && isPreview(app.getVersion()))
+      dispatch({ type: 'previews', on: true });
     installMenu();
     createWindow();
+    void updater?.start();
     screen.on('display-added', updateScreensSoon);
     screen.on('display-removed', updateScreensSoon);
     screen.on('display-metrics-changed', updateScreensSoon);

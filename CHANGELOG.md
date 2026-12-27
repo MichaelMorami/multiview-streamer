@@ -2,6 +2,25 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), plus a section on what is broken.
 
+## [0.5.0-alpha.5] - 2026-12-27
+
+### Added
+
+- **Updates inside the app.** When a newer version is out, the toolbar shows **Update**. It downloads while
+  you watch, and installs when you choose **Restart to update** or quit. Streams and settings are kept. A new version
+  brings its libraries and browser engine along.
+- **Check for Updates…** and **Include Alpha and Beta Versions** in the app menu. The second is on if you
+  have used an alpha or beta.
+- The app accepts only updates that carry this project's signature, and never an older version.
+
+### Broken or limited
+
+- This version still has to be installed with the command in the README. It can update itself to later ones.
+- A copy in a folder that your account cannot change, such as `/Applications` without admin rights, cannot
+  update itself. It tells you how to install one that can.
+- If a new version does not open, go back with the install command and the older version's number.
+- Everything listed under 0.5.0-alpha.4 still applies.
+
 ## [0.5.0-alpha.4] - 2026-12-27
 
 ### Added

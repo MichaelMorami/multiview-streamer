@@ -1,4 +1,4 @@
-import { Menu, type MenuItemConstructorOptions } from 'electron';
+import { app, Menu, type MenuItemConstructorOptions } from 'electron';
 
 export interface MenuActions {
   openAdd(): void;
@@ -17,12 +17,40 @@ export interface MenuActions {
   moveMainToNextScreen(): void;
   cycleSound(): void;
   toggleToolbar(): void;
+  /** Left out when this copy cannot update itself. */
+  updates?: { check(): void; previews: boolean; setPreviews(on: boolean): void };
+}
+
+/** The usual one of macOS, with updates in the usual place. */
+function appMenu(updates: MenuActions['updates']): MenuItemConstructorOptions {
+  if (!updates) return { role: 'appMenu' };
+  return {
+    label: app.name,
+    submenu: [
+      { role: 'about' },
+      { label: 'Check for Updates…', click: updates.check },
+      {
+        label: 'Include Alpha and Beta Versions',
+        type: 'checkbox',
+        checked: updates.previews,
+        click: (item) => updates.setPreviews(item.checked),
+      },
+      { type: 'separator' },
+      { role: 'services' },
+      { type: 'separator' },
+      { role: 'hide' },
+      { role: 'hideOthers' },
+      { role: 'unhide' },
+      { type: 'separator' },
+      { role: 'quit' },
+    ],
+  };
 }
 
 export function buildMenu(actions: MenuActions): Menu {
   const mac = process.platform === 'darwin';
   const template: MenuItemConstructorOptions[] = [
-    ...(mac ? [{ role: 'appMenu' } as const] : []),
+    ...(mac ? [appMenu(actions.updates)] : []),
     {
       label: 'Streams',
       submenu: [

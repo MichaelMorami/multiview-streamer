@@ -2,6 +2,7 @@ import type { Side } from './columns';
 import type { Rect } from './layout';
 import type { Edge } from './resize';
 import type { AppState, Layout, SoundMode } from './state';
+import type { UpdateInfo } from './update';
 
 export type TileStatus = 'loading' | 'ready' | 'reconnecting' | 'failed';
 
@@ -49,6 +50,8 @@ export interface Snapshot {
   /** The part of the window that belongs to the streams. */
   stage: Rect;
   fullScreen: boolean;
+  /** A newer version of the app, if there is one. */
+  update: UpdateInfo | null;
   platform: string;
 }
 
@@ -78,6 +81,8 @@ export type Command =
   | { type: 'dragEnd' }
   | { type: 'nextScreen'; id: string }
   | { type: 'chooseScreens' }
+  /** Gets the newer version, or restarts into it when it is ready. */
+  | { type: 'update' }
   | { type: 'swap'; id: string; with: string }
   | { type: 'column'; id: string; to: Side | { over: string; below: boolean } | null }
   /** The new position of the edge, as a share of the sender's stage. */
