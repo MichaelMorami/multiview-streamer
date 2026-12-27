@@ -850,3 +850,154 @@ test('does not offer a version whose signature is wrong', async ({ site, mv }) =
   await mv.add(site.scores);
   await expect(mv.ui.locator('#update')).toBeHidden();
 });
+
+test('asks before a site forwards the tile to another one', async ({ mv, site }) => {
+  await mv.add(site.match);
+  let visits = 1;
+  for (const code of [
+    `location.href = '/hop'`,
+    `window.open('/hop')`,
+    `document.body.insertAdjacentHTML('beforeend', '<form method="post" action="/hop">'), document.forms[0].submit()`,
+  ]) {
+    await expect.poll(() => mv.inFrame('/match', '1')).toBe(1);
+    const before = site.hits('/hop');
+    await mv.inFrame('/match', `${code}; 1`);
+    await expect.poll(() => site.hits('/hop')).toBe(before + 1);
+    await expect(mv.ui.getByRole('button', { name: /tried to go to localhost/ })).toBeVisible();
+    await mv.ui.waitForTimeout(500);
+    expect(site.hits('/elsewhere')).toBe(0);
+    expect((await mv.snapshot()).state.streams[0]?.url).toBe(site.match);
+    await mv.ui.getByRole('button', { name: 'Reload' }).click();
+    // The old page is on its way out, and never answers once it has gone.
+    await expect.poll(() => site.hits('/match')).toBe(++visits);
+    await mv.ui.waitForTimeout(700);
+    await expect(mv.ui.getByRole('button', { name: /tried to go/ })).toBeHidden();
+  }
+});
+
+test('follows a short link that the user typed, but asks when it changes later', async ({
+  mv,
+  site,
+}) => {
+  await mv.add(site.hop);
+  await expect.poll(async () => (await mv.snapshot()).state.streams[0]?.url).toBe(site.other);
+  await mv.ui.getByRole('button', { name: 'Remove', exact: true }).click();
+
+  // A site that used to be fine and forwards its visitors now, when the app opens it again.
+  await mv.add(site.match);
+  await expect.poll(() => mv.inFrame('/match', '1')).toBe(1);
+  await mv.inFrame('/match', `history.replaceState(0, '', '/hop'); 1`);
+  await expect.poll(async () => (await mv.snapshot()).state.streams[0]?.url).toBe(site.hop);
+  const seen = site.hits('/elsewhere');
+  await mv.ui.getByRole('button', { name: 'Reload' }).click();
+  const go = mv.ui.getByRole('button', { name: 'Go to localhost', exact: true });
+  await expect(go).toBeVisible();
+  expect(site.hits('/elsewhere')).toBe(seen);
+  await go.click();
+  await expect.poll(() => site.hits('/elsewhere')).toBe(seen + 1);
+});
+
+test('goes only where the user agreed to go', async ({ mv, site }) => {
+  await mv.add(site.match);
+  await expect.poll(() => mv.inFrame('/match', '1')).toBe(1);
+  await mv.inFrame('/match', `location.href = '${site.other}'; 1`);
+  await expect(mv.ui.getByRole('button', { name: /tried to go/ })).toBeVisible();
+  const id = (await mv.snapshot()).state.streams[0]?.id ?? '';
+  await mv.ui.evaluate(
+    (id) => window.multiview.send({ type: 'followBlocked', id, url: 'http://nice.test/' }),
+    id,
+  );
+  await mv.ui.waitForTimeout(500);
+  expect(site.hits('/elsewhere')).toBe(0);
+});
+
+test('keeps clicks in a stream from reaching the clipboard, dialogs and other windows', async ({
+  mv,
+  site,
+}) => {
+  await mv.add(site.match);
+  // Running code here counts as a click, which is all that pages need for these.
+  await expect.poll(() => mv.inFrame('/player', '1')).toBe(1);
+  await mv.app.evaluate(({ clipboard }) => clipboard.writeText('mine'));
+  for (const where of ['/match', '/player']) {
+    const found = await mv.inFrame(
+      where,
+      `(() => {
+        const text = document.body.appendChild(document.createElement('textarea'));
+        text.value = 'planted'; text.select();
+        const copied = document.execCommand('copy');
+        text.remove(); print();
+        const floats = document.createElement('video').requestPictureInPicture();
+        return floats.catch((e) => e.message).then((floating) =>
+          [copied, typeof showSaveFilePicker, typeof showDirectoryPicker, floating].join());
+      })()`,
+    );
+    expect(found).toBe('false,undefined,undefined,Not allowed');
+  }
+  expect(await mv.app.evaluate(({ clipboard }) => clipboard.readText())).toBe('mine');
+  // The user's own copying goes past the page.
+  await mv.ui.getByRole('button', { name: 'Show the whole page' }).click();
+  await mv.ui.waitForTimeout(500);
+  await mv.inFrame(
+    '/match',
+    `window.focus(); document.body.innerHTML = 'chosen text'; getSelection().selectAllChildren(document.body); 1`,
+  );
+  await mv.app.evaluate(({ webContents }) => {
+    const page = webContents.getAllWebContents().find((w) => w.getURL().includes('/match'));
+    page?.focus();
+    page?.copy();
+  });
+  await expect
+    .poll(() => mv.app.evaluate(({ clipboard }) => clipboard.readText()))
+    .toBe('chosen text');
+});
+
+test('gives a stream whose page closes itself a new view', async ({ mv, site }) => {
+  await mv.add(site.match);
+  await expect.poll(() => mv.inFrame('/match', '1')).toBe(1);
+  await mv.app.evaluate(({ webContents }) =>
+    webContents
+      .getAllWebContents()
+      .find((w) => w.getURL().includes('/match'))
+      ?.close(),
+  );
+  await expect.poll(() => site.hits('/match'), { timeout: 10_000 }).toBe(2);
+  await expect.poll(() => mv.inFrame('/match', '1')).toBe(1);
+});
+
+test('stays quick when a page keeps changing its address', async ({ mv, site }) => {
+  await mv.add(site.match);
+  await expect.poll(() => mv.inFrame('/match', '1')).toBe(1);
+  await mv.inFrame(
+    '/match',
+    `{ let n = 0; const long = 'x'.repeat(100000);
+       setInterval(() => { try { history.replaceState(0, '', '/match?' + n++ + long); } catch {} }, 20); } 1`,
+  );
+  await mv.ui.waitForTimeout(2_000);
+  expect((await mv.snapshot()).state.streams[0]?.url).toBe(site.match);
+  await mv.add(site.scores);
+  await expect.poll(() => mv.inFrame('/scores', '1')).toBe(1);
+});
+
+test('keeps pages from the internet away from servers at home', async ({ mv, site }) => {
+  // Every address in these tests is on this computer, so pretend that one of them is not.
+  await mv.app.evaluate(({ session }) => {
+    const streams = session.fromPartition('persist:streams');
+    const real = streams.resolveHost.bind(streams);
+    streams.resolveHost = async (host, options) =>
+      host === 'stream.test'
+        ? { endpoints: [{ address: '203.0.113.5', family: 'ipv4' }] }
+        : real(host, options);
+  });
+  await mv.add(`${site.named}/scores`);
+  await expect.poll(() => mv.inFrame('stream.test', '1')).toBe(1);
+  const reach = (url: string) =>
+    mv.inFrame(
+      'stream.test',
+      `fetch('${url}', { mode: 'no-cors' }).then(() => 'sent', () => 'refused')`,
+    );
+  expect(await reach(`${site.named}/lineups`)).toBe('sent');
+  expect(await reach(site.other)).toBe('refused');
+  expect(await reach(site.match)).toBe('refused');
+  expect(site.hits('/elsewhere') + site.hits('/match')).toBe(0);
+});

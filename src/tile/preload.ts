@@ -112,6 +112,17 @@ contextBridge.executeInMainWorld({
     ] as const) {
       Object.defineProperty(window, outer, { configurable: true, get: () => window[inner] });
     }
+    // All of these reach outside the tile. A floating video lies over other apps, and pages use the
+    // clipboard to plant a command that they then ask the user to paste somewhere.
+    window.print = () => {};
+    window.close = () => {};
+    HTMLVideoElement.prototype.requestPictureInPicture = () =>
+      Promise.reject(new DOMException('Not allowed', 'NotAllowedError'));
+    Object.defineProperty(Document.prototype, 'pictureInPictureEnabled', { get: () => false });
+    const run = Document.prototype.execCommand;
+    Document.prototype.execCommand = function (command, ...rest) {
+      return !/^(copy|cut)$/i.test(command) && run.call(this, command, ...rest);
+    };
   },
 });
 

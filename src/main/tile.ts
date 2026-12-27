@@ -9,10 +9,14 @@ import { hostOf, isSameSite, isWebUrl } from '../shared/url';
 const HEALTHY_MS = 60_000;
 /** Chromium's code for a load that was replaced or cancelled, which is not a failure. */
 const ERR_ABORTED = -3;
+/** Longer addresses are not remembered. A page can change its own as often as it likes. */
+const MAX_URL = 8_192;
 
 export interface TileEvents {
   changed(): void;
   navigated(url: string): void;
+  /** The page closed its own view, which cannot be used again. */
+  gone(): void;
 }
 
 /** One stream: a locked-down browser view plus the logic that keeps it alive. */
@@ -32,14 +36,20 @@ export class Tile {
   private stillReloads = 0;
   private stillReloadAt = 0;
   private loadFailed = false;
+  /** The address that the app itself is loading. Until it arrives, the old page is still there. */
+  private wanted = '';
   private closed = false;
+  /** The page being loaded is one that the user typed, and a short link may lead to another site. */
+  private typed: boolean;
 
   constructor(
     url: string,
     session: Session,
     config: TileConfig,
     private readonly events: TileEvents,
+    typed = false,
   ) {
+    this.typed = typed;
     this.url = url;
     this.title = hostOf(url);
     this.config = config;
@@ -55,6 +65,8 @@ export class Tile {
         nodeIntegrationInSubFrames: true,
         disableDialogs: true,
         disableHtmlFullscreenWindowResize: true,
+        // A file dialog of the system looks as if the app is asking.
+        disableBlinkFeatures: 'FileSystemAccessLocal',
         autoplayPolicy: 'no-user-gesture-required',
         backgroundThrottling: false,
         spellcheck: false,
@@ -93,8 +105,9 @@ export class Tile {
   }
 
   /** Goes to a page of the user's choice. */
-  open(url: string): void {
+  open(url: string, typed: boolean): void {
     this.url = url;
+    this.typed = typed;
     this.reload();
   }
 
@@ -106,8 +119,9 @@ export class Tile {
     this.load();
   }
 
-  followBlocked(): void {
-    if (!this.blockedUrl) return;
+  /** `seen` is the address that the user agreed to. The page may have asked for another since. */
+  followBlocked(seen: string): void {
+    if (!this.blockedUrl || this.blockedUrl !== seen) return;
     this.url = this.blockedUrl;
     this.reload();
   }
@@ -147,6 +161,7 @@ export class Tile {
     this.status = 'loading';
     this.contents.setAudioMuted(!this.config.audible);
     // Failures arrive through did-fail-load, which also covers later navigations.
+    this.wanted = this.url;
     this.contents.loadURL(this.url).catch(() => {});
     this.events.changed();
   }
@@ -191,10 +206,13 @@ export class Tile {
       return { action: 'deny' };
     });
     wc.on('will-navigate', (event) => {
-      if (!event.isMainFrame || isSameSite(event.url, wc.getURL())) return;
-      event.preventDefault();
-      if (isWebUrl(event.url)) this.blockedUrl = event.url;
-      this.events.changed();
+      if (event.isMainFrame && !isSameSite(event.url, wc.getURL())) this.askFirst(event);
+    });
+    // The site's own server can send the tile on as well, which the event above does not tell.
+    wc.on('will-redirect', (event) => {
+      if (!event.isMainFrame || this.typed || isSameSite(event.url, this.wanted || wc.getURL()))
+        return;
+      this.askFirst(event);
     });
     wc.on('will-frame-navigate', (event) => {
       if (event.isMainFrame || /^(https?|about|blob|data):/i.test(event.url)) return;
@@ -202,6 +220,19 @@ export class Tile {
     });
     // Pages may not hold the tile open with "are you sure you want to leave?".
     wc.on('will-prevent-unload', (event) => event.preventDefault());
+  }
+
+  private askFirst(event: { url: string; preventDefault(): void }): void {
+    event.preventDefault();
+    if (isWebUrl(event.url)) this.blockedUrl = event.url;
+    if (this.wanted && this.blockedUrl) {
+      // There is no page to show, so the question takes its place.
+      this.wanted = '';
+      this.status = 'asking';
+      this.loadFailed = true;
+      this.applyVisibility();
+    }
+    this.events.changed();
   }
 
   /**
@@ -222,7 +253,12 @@ export class Tile {
       this.title = title;
       this.events.changed();
     });
+    wc.on('destroyed', () => {
+      if (!this.closed) this.events.gone();
+    });
     wc.on('did-navigate', (_event, url, code) => {
+      this.typed = false;
+      this.wanted = '';
       if (code >= 500) {
         this.loadFailed = true;
         this.scheduleRetry();
@@ -258,7 +294,7 @@ export class Tile {
   }
 
   private remember(url: string): void {
-    if (!isWebUrl(url)) return;
+    if (!isWebUrl(url) || url.length > MAX_URL) return;
     this.url = url;
     this.events.navigated(url);
   }

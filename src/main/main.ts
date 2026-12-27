@@ -41,6 +41,7 @@ import {
 import { parseStreamUrl } from '../shared/url';
 import { isPreview } from '../shared/version';
 import { AdBlocker } from './adblock';
+import { HomeGuard } from './home';
 import { buildMenu } from './menu';
 import { StatsPanel } from './panel';
 import {
@@ -65,6 +66,7 @@ const STILL_MS = Number(process.env.MV_STILL_MS) || 15_000;
 /** A hidden toolbar shows itself while the pointer is this close to the top of the window. */
 const PEEK_EDGE = 6;
 const PEEK_CHECK_MS = 150;
+const REPLACE_MS = 2_000;
 /** What a streaming page may use. Everything else (camera, location, notifications…) is refused. */
 const ALLOWED_PERMISSIONS = new Set([
   'fullscreen',
@@ -91,6 +93,8 @@ interface Pane {
 let panes: Pane[] = [];
 let win: BrowserWindow | undefined;
 let arranging = false;
+/** The stream whose link the user typed just now. */
+let added = '';
 let goal: Goal | null = null;
 let screensTimer: NodeJS.Timeout | undefined;
 let quitting = false;
@@ -132,7 +136,8 @@ function dispatch(action: Action): void {
   if (state === previous) return;
   // Dragging an edge changes the state many times a second, so that is saved when it pauses.
   clearTimeout(saveTimer);
-  if (['resize', 'columnWidth', 'columnHeights'].includes(action.type))
+  // A page can change its address just as often.
+  if (['resize', 'columnWidth', 'columnHeights', 'navigated'].includes(action.type))
     saveTimer = setTimeout(save, 500);
   else save();
   sync();
@@ -188,10 +193,17 @@ function sync(): void {
     existing?.configure(config);
     const tile =
       existing ??
-      new Tile(stream.url, streamSession, config, {
-        changed: publish,
-        navigated: (url) => dispatch({ type: 'navigated', id: stream.id, url }),
-      });
+      new Tile(
+        stream.url,
+        streamSession,
+        config,
+        {
+          changed: publish,
+          navigated: (url) => dispatch({ type: 'navigated', id: stream.id, url }),
+          gone: () => replace(stream.id),
+        },
+        stream.id === added,
+      );
     tiles.set(stream.id, tile);
     house(stream.id, tile, panes[screenOf(state, stream)] ?? (panes[0] as Pane));
   }
@@ -199,6 +211,16 @@ function sync(): void {
   if (!canArrange(state)) arranging = false;
   layBoards();
   arrange();
+}
+
+/** A page closed itself. Its stream gets a new view, though not at once, or it could do this in a loop. */
+function replace(id: string): void {
+  const tile = tiles.get(id);
+  if (!win || quitting || !tile) return;
+  hosts.get(id)?.contentView.removeChildView(tile.view);
+  hosts.delete(id);
+  tiles.delete(id);
+  setTimeout(sync, REPLACE_MS);
 }
 
 /** Puts a tile in a window. The page plays on when it comes from another one. */
@@ -254,7 +276,7 @@ function togglePanel(index: number): void {
 function setPanelPage(index: number, input: string): boolean {
   const url = parseStreamUrl(input);
   if (!url) return false;
-  panes[index]?.panel.open(url);
+  panes[index]?.panel.open(url, true);
   dispatch({ type: 'panel', change: { url }, screen: index });
   return true;
 }
@@ -543,7 +565,9 @@ function run(command: Command, from: number): boolean {
     case 'add': {
       const url = parseStreamUrl(String(command.input));
       if (!url || state.streams.length >= MAX_STREAMS) return false;
-      dispatch({ type: 'add', id: randomUUID(), url, screen: from });
+      added = randomUUID();
+      dispatch({ type: 'add', id: added, url, screen: from });
+      added = '';
       return true;
     }
     case 'promote':
@@ -618,7 +642,7 @@ function run(command: Command, from: number): boolean {
       panel?.reload();
       return true;
     case 'panelFollow':
-      panel?.followBlocked();
+      panel?.followBlocked(String(command.url));
       return true;
     case 'toggleAds':
       toggleAds(command.id);
@@ -631,7 +655,7 @@ function run(command: Command, from: number): boolean {
       tiles.get(command.id)?.reload();
       return true;
     case 'followBlocked':
-      tiles.get(command.id)?.followBlocked();
+      tiles.get(command.id)?.followBlocked(String(command.url));
       return true;
     case 'layout':
       if (LAYOUTS.includes(command.layout)) {
@@ -779,11 +803,20 @@ function createStreamSession(): Session {
     process.env.MV_AD_LISTS?.split(' '),
   );
   void adBlocker.start();
+  const home = new HomeGuard(s);
   s.webRequest.onBeforeRequest((details, done) => {
     const allowed = state.streams.some(
       ({ id, blockAds }) => !blockAds && tiles.get(id)?.contents.id === details.webContentsId,
     );
-    done({ cancel: !allowed && adBlocker.blocks(details) });
+    if (!allowed && adBlocker.blocks(details)) {
+      done({ cancel: true });
+      return;
+    }
+    const page = details.webContents?.isDestroyed() ? undefined : details.webContents?.getURL();
+    home.blocks(details, page).then(
+      (cancel) => done({ cancel }),
+      () => done({ cancel: true }),
+    );
   });
   s.setPermissionRequestHandler((_wc, permission, done) =>
     done(ALLOWED_PERMISSIONS.has(permission)),
