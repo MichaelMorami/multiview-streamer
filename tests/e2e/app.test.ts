@@ -78,6 +78,8 @@ test('refuses requests to advert addresses, unless they are allowed', async ({ m
   await expect.poll(() => site.hits('/list.txt')).toBe(1);
   await mv.add(site.adverts);
   await expect.poll(() => site.hits('/fine.js')).toBe(1);
+  // The list also holds a rule that the engine misreads, which used to block this one.
+  await expect.poll(() => site.hits('/video/index.js')).toBe(1);
   expect(site.hits('/ad.js')).toBe(0);
 
   await mv.menu('Streams', 'Block or Allow Adverts in Main');
@@ -244,6 +246,39 @@ test('reopens removed streams from the menu', async ({ mv, site }) => {
   await expect(mv.ui.locator('.chip')).toHaveCount(2);
   await expect(mv.ui.locator('.chip').first()).toHaveClass(/main/);
   await expect.poll(() => site.hits('/match')).toBe(2);
+});
+
+test('obeys its keyboard shortcuts while a stream has the focus', async ({ mv, site }) => {
+  test.skip(process.platform === 'darwin', 'macOS passes only real key presses to the menu.');
+  for (const url of [site.match, site.other]) await mv.add(url);
+  const chips = mv.ui.locator('.chip');
+  await expect.poll(() => mv.inFrame('/player', VIDEO_BOX)).toBe('0,0,0,0');
+
+  // The new main stream takes the first place.
+  const second = (await chips.nth(1).getAttribute('data-id')) ?? '';
+  await mv.press('/match', '2');
+  await expect(chips.first()).toHaveAttribute('data-id', second);
+  await mv.press('/match', '2');
+  await expect(chips.nth(1)).toHaveAttribute('data-id', second);
+  await mv.press('/match', 'E');
+  await expect(mv.ui.getByRole('button', { name: 'Show only the video' })).toHaveCount(1);
+  await mv.press('/match', 'B');
+  await expect(mv.ui.locator('#toolbar')).toBeHidden();
+  await mv.press('/match', 'B');
+  await expect(mv.ui.locator('#toolbar')).toBeVisible();
+
+  const board = mv.app.waitForEvent('window', {
+    predicate: (p) => p.url().endsWith('/board.html'),
+  });
+  await mv.press('/match', 'D');
+  await (await board).locator('.tile').first().waitFor();
+  await mv.press('/board.html', 'D');
+  await expect.poll(async () => (await mv.snapshot()).arranging).toBe(false);
+
+  await mv.ui.getByRole('button', { name: 'Remove', exact: true }).nth(1).click();
+  await expect(chips).toHaveCount(1);
+  await mv.press('/match', 'T', 'shift');
+  await expect(chips).toHaveCount(2);
 });
 
 test('leaves a playing stream, and a page shown whole, alone', async ({ mv, site }) => {

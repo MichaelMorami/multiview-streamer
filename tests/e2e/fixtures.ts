@@ -66,6 +66,10 @@ const ERRORS = `${PLAYER}<script>
   setTimeout(() => { v.parentNode.textContent = 'Error 232011'; }, 4500);
 </script>`;
 
+/** From the uBlock Origin list. The engine alone reads it as "block every address with de or in". */
+const MISREAD =
+  '/^https:\\/\\/[0-9a-z]{6,12}\\.(?:com|de|in)(?:\\/[a-z]{2,10}){1,3}$/$script,xhr,3p,from=~edu|~gov,to=com|de|in,ipaddress=/^64\\.120\\.116\\.15[34]$/';
+
 const page = (body: string) => `<!doctype html><title>Match page</title>
 <body style="margin:0;background:#fff"><div style="height:900px">Header and ads</div>${body}
 <div style="height:2000px">Comments</div>`;
@@ -97,6 +101,8 @@ export interface App {
   arrange(): Promise<Page>;
   /** Picks an item from the application menu. */
   menu(...path: [string, string]): Promise<void>;
+  /** Presses a menu shortcut while the page whose address contains `where` has the focus. */
+  press(where: string, key: string, ...modifiers: 'shift'[]): Promise<void>;
   restart(): Promise<void>;
 }
 
@@ -122,11 +128,13 @@ async function serve(): Promise<{ server: Server; site: Site }> {
         .replace('Comments', 'Player failed to load. (Error Code: 101102)'),
       '/errors': ERRORS,
       '/adverts': page(
-        `<script src="${other}/ad.js"></script><script src="${other}/fine.js"></script>`,
+        `<script src="${other}/ad.js"></script><script src="${other}/fine.js"></script>
+        <script src="${other}/video/index.js"></script>`,
       ),
       '/ad.js': '',
       '/fine.js': '',
-      '/list.txt': '/ad.js$script\n',
+      '/video/index.js': '',
+      '/list.txt': `/ad.js$script\n${MISREAD}\n`,
       '/elsewhere': page('Elsewhere'),
       '/': page('<a href="/match" target="_blank" style="position:fixed;inset:0">Tonight</a>'),
       '/flaky': page('Recovered'),
@@ -234,6 +242,17 @@ export const test = base.extend<{ site: Site; mv: App }>({
             found.click();
           },
           [menu, item] as const,
+        ),
+      press: (where, key, ...modifiers) =>
+        mv.app.evaluate(
+          ({ webContents }, { where, keyCode, modifiers }) => {
+            const page = webContents.getAllWebContents().find((w) => w.getURL().includes(where));
+            if (!page) throw new Error(`No page with ${where}`);
+            page.focus();
+            page.sendInputEvent({ type: 'keyDown', keyCode, modifiers: ['control', ...modifiers] });
+            page.sendInputEvent({ type: 'keyUp', keyCode, modifiers: ['control', ...modifiers] });
+          },
+          { where, keyCode: key, modifiers },
         ),
       async restart() {
         await mv.app.close();
