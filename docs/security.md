@@ -42,8 +42,8 @@ An updater is trusted to replace the app, so it accepts little (`update.ts`):
 
 - **Signed by us.** Each release has an `update.json` with the version, the checksums and an Ed25519
   signature. The private key is on the computer that publishes releases, never on GitHub, and the public
-  half is built into the app. So someone who takes over the GitHub account cannot reach
-  installed apps. GitHub's own checksum could not show that.
+  half is built into the app. So someone who takes over the GitHub account cannot publish
+  an update by themselves. GitHub's own checksum could not show that.
 - **Never backwards.** The version is part of what is signed, and only a newer one than the running
   one is accepted, so an old version with a known weakness cannot be passed off as an update.
 - **Checked before anything is replaced:** the signature, then the size and checksum of the download,
@@ -67,6 +67,9 @@ of releases at the start and every six hours.
 
 ## Accepted risks
 
+- The signature on an update shows who published it, not that its code is good. Bad code that gets
+  into `main` or into a dependency would be signed with the next release. The release script therefore
+  lists the changes and asks before it starts, and new versions of dependencies other than Electron wait a week.
 - The advert lists come from others. A bad one could stop a stream from loading, but not run code.
 - Pages can still show misleading content inside their tile, and can track visits across tiles.
 - `nodeIntegrationInSubFrames` is on. In a sandboxed page it only loads the helper in frames; it

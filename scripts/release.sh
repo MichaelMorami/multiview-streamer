@@ -1,6 +1,6 @@
 #!/bin/bash
-# Tests, packages, tags and publishes every version on main that is not out yet, oldest first, and
-# checks that the published version installs and opens.
+# Tests, packages, tags and publishes every version on main that is newer than the last one published,
+# oldest first, and checks that the published version installs and opens.
 # With a version, such as "npm run release 0.4.0-alpha.2", only that one. Run on a Mac.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -104,13 +104,36 @@ gh release upload $tag 'release/$tag/update.json'"
 gh release upload $tag 'release/$tag/update.json'"
 }
 
-done=0
+# A version that was skipped stays skipped, because the later ones have everything that was in it.
+last=-1
+for i in "${!versions[@]}"; do
+  if grep -q "refs/tags/v${versions[$i]}\$" <<< "$published"; then last=$i; fi
+done
+
+chosen=()
 for i in "${!versions[@]}"; do
   version=${versions[$i]}
+  if [ -z "$only" ] && [ "$i" -le "$last" ]; then continue; fi
   if [ -n "$only" ] && [ "$only" != "$version" ]; then continue; fi
   if grep -q "refs/tags/v$version\$" <<< "$published"; then continue; fi
-  release "$version" "${commits[$i]}"
-  done=$((done + 1))
+  chosen+=("$i")
 done
-[ "$done" -gt 0 ] || fail "nothing to publish${only:+: $only is already out or not on main}."
-echo "Published: $done"
+[ "${#chosen[@]}" -gt 0 ] || fail "nothing to publish${only:+: $only is already out or not on main}."
+
+# Installed apps trust whatever is signed here, so somebody has to look at what that is. What is shown
+# is what gets built, even if main changes in the meantime.
+for i in "${chosen[@]}"; do
+  since=''
+  if previous=$(git describe --tags --abbrev=0 --match 'v*' "${commits[$i]}" 2>/dev/null); then
+    since="$previous.."
+  fi
+  echo "v${versions[$i]} has these changes${previous:+ since $previous}:"
+  git --no-pager log --no-merges --format='  %h %an: %s' "$since${commits[$i]}"
+done
+if [ -t 0 ]; then
+  read -r -p 'Test, sign and publish this? [y/N] ' answer
+  [[ $answer = [yY]* ]] || fail 'nothing was published.'
+fi
+
+for i in "${chosen[@]}"; do release "${versions[$i]}" "${commits[$i]}"; done
+echo "Published: ${#chosen[@]}"
