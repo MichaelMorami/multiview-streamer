@@ -1,5 +1,14 @@
 import type { Command, Snapshot, TileInfo, UiApi } from '../shared/ipc';
-import { MAX_STREAMS, ownSizes, type SoundMode, type Stream } from '../shared/state';
+import {
+  type AppState,
+  canArrange,
+  MAX_STREAMS,
+  ownSizes,
+  type SoundMode,
+  type Stream,
+  screenOf,
+  viewOf,
+} from '../shared/state';
 import { hostOf, siteOf } from '../shared/url';
 
 declare global {
@@ -23,6 +32,8 @@ const addError = byId('add-error');
 const chips = byId('chips');
 const placeholders = byId('placeholders');
 const empty = byId('empty');
+const free = byId('free');
+const screensButton = byId('screens');
 const resetButton = byId('reset-sizes');
 const arrangeButton = byId('arrange');
 const statsButton = byId('stats');
@@ -39,6 +50,7 @@ const ICONS = {
   star: 'M8 2l1.8 3.9 4.2.5-3.1 2.9.8 4.2L8 11.4l-3.7 2.1.8-4.2L2 6.4l4.2-.5z',
   close: 'M4 4l8 8M12 4l-8 8',
   adverts: 'M8 2l5 2v4c0 3-2 5-5 6-3-1-5-3-5-6V4zM3 13L13 3',
+  screen: 'M1.5 3h8v6h-8zM11.5 7h3v6h-8v-2M4 11h1',
   leave: 'M6 3H3v10h10v-3M9 3h4v4M13 3L7.5 8.5',
 };
 
@@ -93,6 +105,7 @@ function chip(
   index: number,
   isMain: boolean,
   isFavourite: boolean,
+  nextScreen: string | undefined,
 ) {
   const { id } = stream;
   const element = document.createElement('div');
@@ -131,10 +144,20 @@ function chip(
       { type: 'toggleFill', id },
       stream.fill ? '' : 'off',
     ),
+    ...(nextScreen
+      ? [button(`Move to ${nextScreen}`, icon('screen'), { type: 'nextScreen', id })]
+      : []),
     button('Reload', icon('reload'), { type: 'reload', id }),
     button('Remove', icon('close'), { type: 'remove', id }),
   );
   return element;
+}
+
+/** The name of the screen after the one a stream is on, if there are several. */
+function nextScreen(state: AppState, stream: Stream): string | undefined {
+  const { openScreens, home } = state;
+  if (openScreens.length < 2) return undefined;
+  return openScreens[(screenOf(state, stream) + 1) % openScreens.length] || home;
 }
 
 function placeholder(stream: Stream, info: TileInfo) {
@@ -169,15 +192,19 @@ function render(snapshot: Snapshot): void {
   document.body.classList.toggle('fullscreen', snapshot.fullScreen);
   document.body.classList.toggle(
     'no-toolbar',
-    !snapshot.toolbarVisible && !snapshot.toolbarPeeking,
+    snapshot.screen > 0 || (!snapshot.toolbarVisible && !snapshot.toolbarPeeking),
   );
   hideButton.textContent = snapshot.toolbarVisible ? 'Hide' : 'Keep';
   hideButton.title = snapshot.toolbarVisible
     ? 'Hide the toolbar. Move the pointer to the top of the window to see it again.'
     : 'Keep the toolbar in view';
-  empty.hidden = state.streams.length > 0;
-  resetButton.hidden = !snapshot.arranging || !ownSizes(state);
-  arrangeButton.hidden = state.streams.length < 2;
+  const view = viewOf(state, snapshot.screen);
+  empty.hidden = snapshot.screen > 0 || state.streams.length > 0;
+  free.hidden = !empty.hidden || view.streams.length > 0;
+  screensButton.hidden = snapshot.displays < 2;
+  screensButton.textContent = `Screens: ${state.openScreens.length} of ${snapshot.displays}`;
+  resetButton.hidden = !snapshot.arranging || !ownSizes(view);
+  arrangeButton.hidden = !canArrange(state);
   arrangeButton.textContent = snapshot.arranging ? 'Done' : 'Arrange';
   arrangeButton.classList.toggle('primary', snapshot.arranging);
   statsButton.classList.toggle('primary', snapshot.panel.shown);
@@ -197,6 +224,8 @@ function render(snapshot: Snapshot): void {
     state.favourites,
     state.streams,
     state.mainId,
+    state.openScreens,
+    state.home,
     state.streams.map(({ id }) => {
       const t = tiles[id];
       return [t?.title, t?.blockedUrl, t?.blockedPopups];
@@ -207,14 +236,14 @@ function render(snapshot: Snapshot): void {
     const isFavourite = (s: Stream) => state.favourites.includes(siteOf(s.url) ?? '');
     chips.replaceChildren(
       ...state.streams.map((s, i) =>
-        chip(s, tiles[s.id], i, s.id === state.mainId, isFavourite(s)),
+        chip(s, tiles[s.id], i, s.id === state.mainId, isFavourite(s), nextScreen(state, s)),
       ),
     );
   }
   placeholders.replaceChildren(
     ...state.streams.flatMap((s) => {
       const info = tiles[s.id];
-      return info ? [placeholder(s, info)] : [];
+      return info && screenOf(state, s) === snapshot.screen ? [placeholder(s, info)] : [];
     }),
   );
 }
@@ -267,6 +296,10 @@ statsButton.addEventListener('click', () => {
 layoutButton.addEventListener('click', () => {
   const layout = latest?.state.layout === 'focus' ? 'grid' : 'focus';
   void api.send({ type: 'layout', layout });
+});
+screensButton.title = 'Choose the screens that the app uses';
+screensButton.addEventListener('click', () => {
+  void api.send({ type: 'chooseScreens' });
 });
 soundButton.addEventListener('click', () => {
   if (latest) void api.send({ type: 'sound', sound: NEXT_SOUND[latest.state.sound] });

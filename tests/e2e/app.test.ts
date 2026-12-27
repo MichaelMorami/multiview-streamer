@@ -241,6 +241,8 @@ test('makes a small tile look like a window of its own to its page', async ({ mv
 
 test('reopens removed streams from the menu', async ({ mv, site }) => {
   for (const url of [site.match, site.other]) await mv.add(url);
+  // Removed any sooner, its page may never have been asked for.
+  await expect.poll(() => site.hits('/match')).toBe(1);
   await mv.ui.getByRole('button', { name: 'Remove', exact: true }).first().click();
   await expect(mv.ui.locator('.chip')).toHaveCount(1);
   await mv.menu('Streams', 'Reopen Closed Stream');
@@ -436,4 +438,122 @@ test('shows a stats page over the streams, and keeps its place while hidden', as
   expect(site.hits('/scores')).toBe(2);
   await mv.ui.locator('#stats').click();
   await expect.poll(() => site.hits('/scores')).toBe(3);
+});
+
+test('fills a second screen, trades streams with it, and copes without it', async ({
+  mv,
+  site,
+}) => {
+  /** Pretends that a screen was plugged in to the right of the real one, or pulled out. */
+  const plug = (connected: boolean) =>
+    mv.app.evaluate(({ screen }, connected) => {
+      const real = screen.getPrimaryDisplay();
+      const { x, y, width, height } = real.bounds;
+      const second = { ...real, id: 4242, label: 'Second' };
+      second.bounds = second.workArea = { x: x + width, y, width: 900, height };
+      screen.getAllDisplays = () => (connected ? [real, second] : [real]);
+      (screen as unknown as NodeJS.EventEmitter).emit(
+        connected ? 'display-added' : 'display-removed',
+      );
+    }, connected);
+  /** Opens the menu of screens and picks one item, which a test cannot do with the real menu. */
+  const pick = async (label: string) => {
+    await mv.app.evaluate(({ Menu }) => {
+      Menu.prototype.popup = function () {
+        (globalThis as unknown as { menu: unknown }).menu = this;
+      };
+    });
+    await mv.ui.locator('#screens').click();
+    await mv.app.evaluate((_, label) => {
+      const { menu } = globalThis as unknown as { menu: Electron.Menu };
+      menu.items.find((i) => i.label === label)?.click();
+    }, label);
+  };
+  const windows = () =>
+    mv.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length);
+  const where = async () => {
+    const { state, tiles } = await mv.snapshot();
+    return state.streams.map(({ id }) => tiles[id]?.screen).join('');
+  };
+  const isBoard = (p: Page) => p.url().endsWith('/board.html');
+
+  for (const url of [site.match, site.other, site.other]) await mv.add(url);
+  await expect.poll(() => mv.inFrame('/player', VIDEO_BOX)).toBe('0,0,0,0');
+  const button = mv.ui.locator('#screens');
+  await expect(button).toBeHidden();
+  await plug(true);
+  await expect(button).toHaveText('Screens: 1 of 2');
+  await pick('Second');
+  await expect(button).toHaveText('Screens: 2 of 2');
+  await expect.poll(windows).toBe(2);
+  await expect.poll(where).toBe('011');
+
+  // The page that plays goes to the other window and back without loading again.
+  const [main, second] = (await mv.snapshot()).state.streams.map((s) => s.id) as [string, string];
+  await mv.ui.locator(`.chip[data-id="${second}"] .name`).click();
+  await expect.poll(async () => (await mv.snapshot()).tiles[main]?.screen).toBe(1);
+  await expect.poll(() => mv.inFrame('/player', VIDEO_BOX)).toBe('0,0,0,0');
+
+  // Drag the stream in the app's window onto the one it traded places with.
+  await mv.ui.getByRole('button', { name: 'Arrange' }).click();
+  await expect.poll(() => mv.app.windows().filter(isBoard).length).toBe(2);
+  const boards = mv.app.windows().filter(isBoard);
+  const ofApp = async () => {
+    for (const board of boards) if (await board.locator('#own-screen').isHidden()) return board;
+    throw new Error('No board');
+  };
+  await Promise.all(boards.map((b) => b.locator('.tile').first().waitFor()));
+  const board = await ofApp();
+  const point = await mv.app.evaluate(({ BrowserWindow }) => {
+    const [a, b] = BrowserWindow.getAllWindows()
+      .map((w) => w.getContentBounds())
+      .sort((x, y) => x.x - y.x) as [Electron.Rectangle, Electron.Rectangle];
+    return { left: b.x - a.x, top: b.y - a.y - 40, width: b.width, height: b.height };
+  });
+  const rect = (await mv.snapshot()).tiles[main]?.rect;
+  if (!rect) throw new Error('No tile');
+  const box = board.locator(`[data-id="${second}"]`);
+  const drag = async (x: number, y: number, goal: string | null) => {
+    const from = await box.boundingBox();
+    if (!from) throw new Error('No box');
+    const at = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
+    // The test's own pointer cannot leave a window, so send what a real one causes.
+    const pointer = { pointerId: 1, button: 0, bubbles: true };
+    await box.evaluate((el) => {
+      el.setPointerCapture = () => {};
+    });
+    await box.dispatchEvent('pointerdown', { ...pointer, clientX: at.x, clientY: at.y });
+    await box.dispatchEvent('pointermove', { ...pointer, clientX: x, clientY: y });
+    await expect.poll(async () => (await mv.snapshot()).goal?.id).toBe(goal);
+    await box.dispatchEvent('pointerup', { ...pointer, clientX: x, clientY: y });
+  };
+  // On the edge of a stream it joins that screen, although streams fill all of it.
+  await drag(point.left + rect.x + 20, point.top + rect.y + 20, null);
+  await expect.poll(where).toBe('111');
+  await mv.ui
+    .locator(`.chip[data-id="${second}"]`)
+    .getByRole('button', { name: /^Move to/ })
+    .click();
+  await expect.poll(async () => (await mv.snapshot()).tiles[second]?.screen).toBe(0);
+  const now = (await mv.snapshot()).tiles[main]?.rect ?? rect;
+  await drag(point.left + now.x + now.width / 2, point.top + now.y + now.height / 2, main);
+  await expect.poll(async () => (await mv.snapshot()).tiles[main]?.screen).toBe(0);
+  expect((await mv.snapshot()).state.mainId).toBe(main);
+  expect(site.hits('/match')).toBe(1);
+
+  const settled = await where();
+  // Without the screen everything is in one window, and with it everything returns.
+  await plug(false);
+  await expect.poll(windows).toBe(1);
+  await expect.poll(where).toBe('000');
+  await plug(true);
+  await expect.poll(where).toBe(settled);
+
+  await mv.restart();
+  await expect.poll(where).toBe('000');
+  await plug(true);
+  await expect.poll(where).toBe(settled);
+  await pick('Second');
+  await expect.poll(windows).toBe(1);
+  await expect.poll(where).toBe('000');
 });

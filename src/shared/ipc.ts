@@ -11,6 +11,8 @@ export interface TileInfo {
   /** An address on another site that the page tried to take the tile to. */
   blockedUrl: string | null;
   rect: Rect;
+  /** The screen it is on. Its place is counted from that screen's window. */
+  screen: number;
 }
 
 /** The stats panel. It has no page until the user has chosen one and opened the panel. */
@@ -23,6 +25,12 @@ export interface Snapshot {
   state: AppState;
   tiles: Record<string, TileInfo>;
   toolbarVisible: boolean;
+  /** The screen of the page that this is sent to. 0 is the app's window. */
+  screen: number;
+  /** How many screens are connected. */
+  displays: number;
+  /** Where a stream dragged in from another screen would land. */
+  goal: Goal | null;
   /** The toolbar is hidden, and shows only while the pointer is at the top of the window. */
   toolbarPeeking: boolean;
   /** The streams are covered by a layer on which they can be dragged. */
@@ -32,6 +40,12 @@ export interface Snapshot {
   stage: Rect;
   fullScreen: boolean;
   platform: string;
+}
+
+export interface Goal {
+  screen: number;
+  /** The stream to trade places with. Without one, the dragged stream joins that screen. */
+  id: string | null;
 }
 
 export type Command =
@@ -47,6 +61,11 @@ export type Command =
         | 'followBlocked';
       id: string;
     }
+  /** While dragging, and at its end. The position is counted from the sender's stage. */
+  | { type: 'dragOver' | 'drop'; id: string; x: number; y: number }
+  | { type: 'dragEnd' }
+  | { type: 'nextScreen'; id: string }
+  | { type: 'chooseScreens' }
   | { type: 'swap'; id: string; with: string }
   | { type: 'resize'; id: string; edges: { edge: Edge; to: number }[] }
   | { type: 'resetSizes' }

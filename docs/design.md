@@ -10,10 +10,11 @@ install. Electron was picked because its engine is Chrome's, which is what playe
 ## Parts
 
 ```
-main process (src/main)         owns the state, the window and the streams
+main process (src/main)         owns the state, the windows and the streams
  ├─ main.ts    commands, menu actions, permissions, where each tile goes
+ ├─ screens.ts windows that fill the other screens
  ├─ adblock.ts which requests are for adverts
- ├─ panel.ts the stats panel, which holds one more tile
+ ├─ panel.ts   the stats panel, which holds one more tile
  ├─ tile.ts    one stream: its view, what its page may do, when to reload it
  └─ store.ts   streams.json in the app's data folder
 interface (src/ui)              draws the toolbar, placeholders and drag layer; sends commands, holds no state
@@ -54,6 +55,28 @@ The page is a tile, so the same locks and reloads apply, but its helper gets no 
 nothing, and a video in the page never causes a reload. Around it is a page of the app's own
 (`panel.html`) with the buttons. Hiding takes both out of the window without closing them, so the
 site keeps its place. The panel and Arrange exclude each other, because both lie over the streams.
+
+## Several screens
+
+Each screen that the user chose has a window of its own, because macOS shows no window across two
+screens. The app's window has the only toolbar. The others start in full screen, and the user can make
+them normal windows. Screens that were not chosen are never touched.
+
+- Screens are remembered by name, because the system's numbers for them can change. The one with the
+  app's window has no name in the streams, so it can move. If it moves to a chosen screen, the two
+  screens trade what they show.
+- A stream remembers its screen. If that one is not open, `screenOf()` puts it in the app's window, so
+  nothing is lost when a screen is unplugged and everything returns with it.
+- `viewOf()` gives the state as if one screen were all there is. Layouts and sizes work on that, and
+  need not know about other screens.
+- A screen belongs to a place, not to a stream, so two streams that trade places trade screens.
+  The page moves between windows without loading again.
+- When screens are first used, the main stream stays and the others share the rest in equal tiles.
+  A new stream takes an empty screen first, and otherwise joins the streams that already share one.
+- A drag to another screen adds the stream there, unless it ends on the middle of a stream. One
+  stream can fill a screen, so "empty space" alone would make it impossible to add a second.
+- A page cannot know what is on another screen, so the drag layer sends the position and the main
+  process finds what is there.
 
 ## Showing only the video
 
@@ -125,6 +148,7 @@ Not noticed: a player that covers a video that could go on, because the user may
 - `tests/unit`: the shared functions. Layout is checked for 1 to 16 streams in five window shapes.
 - `tests/e2e`: the built app, driven against local pages that imitate stream sites: a player in a
   cross-site frame, an overlay advert, pop-ups, hijacks, a failing server, a crash and a freeze.
+  A second screen is imitated, so only a Mac with two shows how macOS treats full screen there.
   The shortcuts are pressed on Linux only. macOS is expected to keep simulated keys from the menu, which is untested.
 - CI runs both on Linux for every pull request, in under a minute.
 - `npm run test:mac` covers what only a Mac can show: the same tests there, the packaged app's
