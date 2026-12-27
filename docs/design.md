@@ -113,7 +113,7 @@ Not noticed: a player that covers a video that could go on, because the user may
 - `tests/unit`: the shared functions. Layout is checked for 1 to 16 streams in five window shapes.
 - `tests/e2e`: the built app, driven against local pages that imitate stream sites: a player in a
   cross-site frame, an overlay advert, pop-ups, hijacks, a failing server, a crash and a freeze.
-  The shortcuts are pressed on Linux only, because macOS keeps simulated keys from the menu.
+  The shortcuts are pressed on Linux only. macOS is expected to keep simulated keys from the menu, which is untested.
 - CI runs both on Linux for every pull request, in under a minute.
 - `npm run test:mac` covers what only a Mac can show: the same tests there, the packaged app's
   signature, and whether it starts. That app was never downloaded, so this cannot show how macOS

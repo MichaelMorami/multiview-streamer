@@ -249,7 +249,10 @@ test('reopens removed streams from the menu', async ({ mv, site }) => {
 });
 
 test('obeys its keyboard shortcuts while a stream has the focus', async ({ mv, site }) => {
-  test.skip(process.platform === 'darwin', 'macOS passes only real key presses to the menu.');
+  test.skip(
+    process.platform === 'darwin',
+    'macOS is expected to pass only real key presses to the menu.',
+  );
   for (const url of [site.match, site.other]) await mv.add(url);
   const chips = mv.ui.locator('.chip');
   await expect.poll(() => mv.inFrame('/player', VIDEO_BOX)).toBe('0,0,0,0');
