@@ -193,13 +193,35 @@ describe('several screens', () => {
     }
   });
 
-  it('puts a new stream on an empty screen, or else where streams already share', () => {
-    const add = (s: AppState, id: string) => reduce(s, { type: 'add', id, url: url(id) });
-    const two = add(open(withStreams('a'), 2), 'b');
-    expect(shown(two)).toBe('a|b');
-    expect(shown(add(add(two, 'c'), 'd'))).toBe('a|bcd');
-    const other = reduce(open(withStreams('a', 'b', 'c'), 2), { type: 'move', id: 'b', screen: 0 });
-    expect(shown(add(other, 'd'))).toBe('abd|c');
+  it('puts a new stream on the screen it was added from', () => {
+    const add = (s: AppState, id: string, screen?: number) =>
+      reduce(s, { type: 'add', id, url: url(id), screen });
+    expect(shown(add(add(five, 'f', 1), 'g', 0))).toBe('ag|bcdef');
+    expect(shown(add(five, 'f'))).toBe('af|bcde');
+  });
+
+  it('makes a new main stream large on its own screen, if one is large there', () => {
+    const both = reduce(five, { type: 'layout', layout: 'focus', screen: 1 });
+    const s = reduce(both, { type: 'promote', id: 'd' });
+    expect(shown(s)).toBe('a|dcbe');
+    expect(s.mainId).toBe('d');
+    const only = reduce(both, { type: 'promote', id: 'b' });
+    expect(shown(only)).toBe('a|bcde');
+    expect(only.mainId).toBe('b');
+    expect(shown(reduce(both, { type: 'swap', id: 'a', with: 'c' }))).toBe('c|bade');
+  });
+
+  it('keeps the large stream of a screen when the main one is elsewhere', () => {
+    const start = open(withStreams('a', 'b', 'c', 'd'), 2);
+    const home = reduce(start, { type: 'move', id: 'c', screen: 0 });
+    const equal = reduce(home, { type: 'layout', layout: 'grid' });
+    const large = reduce(reduce(equal, { type: 'promote', id: 'c' }), {
+      type: 'layout',
+      layout: 'focus',
+    });
+    expect(shown(large)).toBe('ca|bd');
+    const away = reduce(large, { type: 'layout', layout: 'focus', screen: 1 });
+    expect(shown(reduce(away, { type: 'promote', id: 'd' }))).toBe('ca|db');
   });
 
   it('fills the place of a removed main stream from a screen with several', () => {

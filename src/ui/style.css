@@ -171,8 +171,15 @@ input:focus-visible {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+/* Leaves the room to the streams' names. */
+@media (max-width: 1600px) {
+  #modes .what {
+    display: none;
+  }
+}
 #modes {
   display: flex;
+  flex: none;
   gap: 6px;
   margin-left: auto;
 }
@@ -184,15 +191,6 @@ input:focus-visible {
   align-items: center;
   justify-content: center;
   text-align: center;
-}
-#free {
-  position: absolute;
-  inset: 40px 0 0;
-  display: grid;
-  place-items: center;
-  margin: 0;
-  color: var(--dim);
-  font-size: 14px;
 }
 #empty h1 {
   margin: 0;

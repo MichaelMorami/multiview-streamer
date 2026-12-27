@@ -48,7 +48,7 @@ A hidden toolbar shows itself while the pointer is at the top of the window.
 
 With several screens, the main stream first stays in the app's window and the others share the rest.
 In **Arrange**, drag a stream to another screen to add it there, or onto the middle of a stream to
-trade places. Each screen has its own layout.
+trade places. Each screen has its own toolbar and layout.
 
 Streams, layout and sound are remembered between runs.
 
