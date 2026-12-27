@@ -1,6 +1,6 @@
 #!/bin/bash
-# Tests, packages, tags and publishes every version on main that is not out yet, oldest first, and
-# checks that the published version installs and opens.
+# Tests, packages, tags and publishes every version on main that is newer than the last one published,
+# oldest first, and checks that the published version installs and opens.
 # With a version, such as "npm run release 0.4.0-alpha.2", only that one. Run on a Mac.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -104,9 +104,16 @@ gh release upload $tag 'release/$tag/update.json'"
 gh release upload $tag 'release/$tag/update.json'"
 }
 
+# A version that was skipped stays skipped, because the later ones have everything that was in it.
+last=-1
+for i in "${!versions[@]}"; do
+  if grep -q "refs/tags/v${versions[$i]}\$" <<< "$published"; then last=$i; fi
+done
+
 done=0
 for i in "${!versions[@]}"; do
   version=${versions[$i]}
+  if [ -z "$only" ] && [ "$i" -le "$last" ]; then continue; fi
   if [ -n "$only" ] && [ "$only" != "$version" ]; then continue; fi
   if grep -q "refs/tags/v$version\$" <<< "$published"; then continue; fi
   release "$version" "${commits[$i]}"
