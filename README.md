@@ -15,8 +15,13 @@ curl -fsSL https://raw.githubusercontent.com/MichaelMorami/multiview-streamer/ma
 ```
 
 It installs the newest version, alphas included, in your own Applications folder (`~/Applications`),
-and needs no admin account. Run it again to update. For one version, end the line with
+and needs no admin account. For one version, end the line with
 `| bash -s 0.3.0`.
+
+**Updates.** From 0.5.0-alpha.5 on, the toolbar shows **Update** when a newer version is out. Click it, go on
+watching, and restart when it suits you, or let it happen the next time you quit. To look for one yourself,
+choose **MultiView Streamer → Check for Updates…**. Older versions update with the command above. The app
+never speaks of updates inside a stream, so an "update" there is a trick.
 
 **Why not a normal download?** The app is not notarized by Apple, because that needs a paid account.
 macOS blocks such an app when a browser downloaded it, and has been seen to freeze it at the start
@@ -79,6 +84,7 @@ npm start          # build and run
 npm run check      # lint, types, unit tests
 npm run test:e2e   # drives the real app against local test pages
 npm run test:mac   # tests, packages and starts the Mac app (on a Mac)
+npm run test:update # only: does the packaged app update itself (after npm run dist)
 npm run release    # does that, then publishes the version (maintainer)
 ```
 

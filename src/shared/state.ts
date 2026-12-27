@@ -73,6 +73,8 @@ export interface AppState extends ScreenLayout {
   favourites: string[];
   /** Removed streams, the latest last. */
   closed: ClosedStream[];
+  /** Whether to offer alphas and betas. Null until the user or a preview version decided. */
+  previews: boolean | null;
   /** The name of the screen that the app's window was last on. */
   home: string;
   /** The names of the other screens that the user chose, whether or not they are connected. */
@@ -108,6 +110,7 @@ export type Action =
   | { type: 'toggleFavourite'; url: string }
   | { type: 'panel'; change: Partial<PanelSettings>; screen: number }
   | { type: 'layout'; layout: Layout; screen?: number }
+  | { type: 'previews'; on: boolean }
   | { type: 'home'; name: string }
   | { type: 'choose'; names: string[] }
   | { type: 'openScreens'; others: string[] }
@@ -123,6 +126,7 @@ export const EMPTY_STATE: AppState = {
   sizes: {},
   favourites: [],
   closed: [],
+  previews: null,
   home: '',
   chosen: [],
   openScreens: [HOME],
@@ -427,6 +431,8 @@ function change(state: AppState, action: Action): AppState {
     }
     case 'layout':
       return setLayout(state, action.screen ?? 0, { layout: action.layout });
+    case 'previews':
+      return state.previews === action.on ? state : { ...state, previews: action.on };
     case 'home': {
       const { name } = action;
       const old = state.home;
@@ -661,6 +667,7 @@ export function parseState(raw: unknown): AppState {
     ...parseLayout(data, EMPTY_STATE.layout),
     favourites: parseFavourites(data.favourites),
     closed: parseClosed(data.closed),
+    previews: typeof data.previews === 'boolean' ? data.previews : null,
     sound: oneOf(SOUND_MODES, data.sound, EMPTY_STATE.sound),
     home: isScreenName(data.home) ? data.home : EMPTY_STATE.home,
     chosen: parseNames(data.chosen),

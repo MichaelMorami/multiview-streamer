@@ -1,4 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -74,6 +75,41 @@ const page = (body: string) => `<!doctype html><title>Match page</title>
 <body style="margin:0;background:#fff"><div style="height:900px">Header and ads</div>${body}
 <div style="height:2000px">Comments</div>`;
 
+interface Updates {
+  key: string;
+  /** What the server answers, by address. */
+  served: Map<string, string>;
+  /** Offers a version signed with the right key. What it holds is not really an app. */
+  publish(version: string): void;
+}
+
+function createUpdates(): Updates {
+  const folder = mkdtempSync(join(tmpdir(), 'multiview-key-'));
+  const tool = (...args: string[]) =>
+    execFileSync('node', ['scripts/update-key.mjs', ...args], {
+      encoding: 'utf8',
+      env: { ...process.env, MV_UPDATE_KEY_FILE: join(folder, 'key.pem') },
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+  const served = new Map<string, string>();
+  return {
+    key: tool('public', '--new'),
+    served,
+    publish(version) {
+      for (const arch of ['arm64', 'x64']) {
+        const name = `MultiView-Streamer-${version}-${arch}.zip`;
+        writeFileSync(join(folder, name), 'not an app');
+        served.set(`/download/v${version}/${name}`, 'not an app');
+      }
+      tool('sign', version, '1.0', folder);
+      const manifest = readFileSync(join(folder, 'update.json'), 'utf8');
+      served.set(`/download/v${version}/update.json`, manifest);
+      const release = { tag_name: `v${version}`, assets: [{ name: 'update.json' }] };
+      served.set('/releases.json', JSON.stringify([release]));
+    },
+  };
+}
+
 export interface Site {
   /** A page on 127.0.0.1 whose player is in a frame from localhost, which is another site. */
   match: string;
@@ -83,6 +119,7 @@ export interface Site {
   stubborn: string;
   adverts: string;
   adLists: string;
+  updates: Updates & { url: string };
   scores: string;
   still: string;
   dark: string;
@@ -109,10 +146,13 @@ export interface App {
 
 async function serve(): Promise<{ server: Server; site: Site }> {
   const counts = new Map<string, number>();
+  const updates = createUpdates();
   const server = createServer((req, res) => {
     const path = new URL(req.url ?? '/', 'http://x').pathname;
     const hit = (counts.get(path) ?? 0) + 1;
     counts.set(path, hit);
+    const update = updates.served.get(path);
+    if (update !== undefined) return void res.end(update);
     const { port } = server.address() as AddressInfo;
     const other = `http://localhost:${port}`;
     const pages: Record<string, string> = {
@@ -167,6 +207,7 @@ async function serve(): Promise<{ server: Server; site: Site }> {
       adverts: `${own}/adverts`,
       scores: `${own}/scores`,
       adLists: `${own}/list.txt`,
+      updates: { ...updates, url: own },
       hits: (path) => counts.get(path) ?? 0,
     },
   };
@@ -191,6 +232,8 @@ export const test = base.extend<{ site: Site; mv: App }>({
           MV_STALL_MS: '3000',
           MV_STILL_MS: '5000',
           MV_AD_LISTS: site.adLists,
+          MV_UPDATE_URL: site.updates.url,
+          MV_UPDATE_KEY: site.updates.key,
         },
       });
       // Streams restored at start count as windows too, and one of them can be the first.

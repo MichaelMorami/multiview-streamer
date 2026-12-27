@@ -29,6 +29,20 @@ done < <(git log --first-parent --reverse --format=%H "$main" -- | while read -r
   git cat-file -e "$c:scripts/release.sh" 2>/dev/null && echo "$c"
 done)
 
+# Apps accept only updates that are signed with this Mac's key, and builds get its public half.
+if [ -f "$HOME/.config/multiview-streamer/update-key.pem" ]; then
+  MV_UPDATE_KEY=$(node scripts/update-key.mjs public)
+else
+  signed=$(gh api 'repos/{owner}/{repo}/releases?per_page=100' --jq 'any(.[].assets[]; .name == "update.json")') ||
+    fail 'GitHub did not say which versions are signed.'
+  [ "$signed" = false ] || [ "${MV_NEW_UPDATE_KEY:-}" = yes ] ||
+    fail "the key that updates are signed with is missing (~/.config/multiview-streamer/update-key.pem).
+Put it back from a backup. With a new key, apps that are already installed refuse all later updates, and
+their users have to run the install command once. To accept that: MV_NEW_UPDATE_KEY=yes npm run release"
+  MV_UPDATE_KEY=$(node scripts/update-key.mjs public --new)
+fi
+export MV_UPDATE_KEY
+
 work=$(mktemp -d)
 cleanup() { cd "$here"; git worktree remove --force "$work/source" 2>/dev/null || true; rm -rf "$work"; }
 trap cleanup EXIT
@@ -43,6 +57,9 @@ release() {
   "$here/scripts/test-mac.sh" "$work/source" 2>&1 | tee "$here/release.log" ||
     fail "a check failed for $tag. The details are in release.log."
 
+  # Engine fixes reach users only through a release, so do not miss one.
+  npm outdated electron || echo "NOTE: $tag does not have the newest Electron."
+
   # Every release is for both kinds of Mac.
   for arch in arm64 x64; do
     for kind in dmg zip; do
@@ -51,6 +68,12 @@ release() {
       files+=("$file")
     done
   done
+
+  # Signs what was tested here, not what GitHub hands out later.
+  node "$here/scripts/update-key.mjs" sign "$version" "$(plutil -extract LSMinimumSystemVersion raw \
+    'release/mac-arm64/MultiView Streamer.app/Contents/Info.plist')" release
+  mkdir -p "$here/release/$tag"
+  cp release/update.json "$here/release/$tag/"
 
   # The work log reads the tag, so make it here first. Publishing creates it on GitHub.
   git tag --force "$tag" "$commit" >/dev/null
@@ -71,7 +94,14 @@ release() {
   # What people get, which the checks above cannot see: they start an app that was never downloaded.
   "$here/scripts/test-install.sh" "$version" 2>&1 | tee -a "$here/release.log" ||
     fail "$tag is published, but the check of installing and opening it failed. Do not install it yet.
-The details are in release.log. To check again: npm run test:install $version"
+The details are in release.log. To check again: npm run test:install $version
+Installed apps are not offered it. If the check passes after all, offer it to them with:
+gh release upload $tag 'release/$tag/update.json'"
+
+  # Only now do installed apps see it.
+  gh release upload "$tag" "$here/release/$tag/update.json" ||
+    fail "$tag is published, but installed apps are not offered it yet. To do that:
+gh release upload $tag 'release/$tag/update.json'"
 }
 
 done=0

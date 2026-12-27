@@ -36,4 +36,9 @@ elif starts release/mac; then
 else
   echo 'WARNING: Intel app: signed, but it did NOT start through Rosetta. Try it on an Intel Mac.'
 fi
+
+# An older version is released with the newest checks, and may not have the updater yet.
+if [ -f src/main/update.ts ]; then
+  node "$scripts/test-update.mjs" "$PWD" || fail 'the app did not update itself properly.'
+fi
 echo 'Finished. The apps are in release/mac-arm64 and release/mac (Intel).'

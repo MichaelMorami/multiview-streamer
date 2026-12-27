@@ -43,5 +43,21 @@ Versions follow [Semantic Versioning](https://semver.org):
 
 GitHub shows alphas and betas as pre-releases.
 
+The first release makes the key that updates are signed with, in
+`~/.config/multiview-streamer/update-key.pem`. Keep a copy somewhere safe and offline, and never in this repository.
+[security.md](docs/security.md) says what happens without it. Installed apps are offered a version
+only after the check that it installs and opens has passed.
+
+## Dependencies
+
+The libraries and the browser engine are inside the app, so users get their fixes only with a new version.
+
+- Dependabot opens a pull request for a new Electron within a day, and for everything else after a week.
+- If Electron's notes mention a security fix, publish it within a few days, by itself if nothing else is
+  ready: set a new version, and write "Browser engine updated" in the changelog. A new major version of
+  Electron also gets `npm run test:mac` before merging.
+- Electron supports its latest three major versions. Never publish with an older one.
+- `npm run release` says so when it packages an Electron that is not the newest.
+
 Run `npm run test:mac` before merging anything that touches windows, menus, packaging or Electron's
 version. App windows open and close by themselves for about a minute.

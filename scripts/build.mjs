@@ -19,6 +19,12 @@ await Promise.all([
       'tile-preload': 'src/tile/preload.ts',
     },
     outdir: 'dist',
+    // The release script gives the key that updates have to be signed with. Without one, the app
+    // does not look for updates. Only test-update.mjs sets the address.
+    define: {
+      UPDATE_KEY: JSON.stringify(process.env.MV_UPDATE_KEY ?? ''),
+      UPDATE_URL: JSON.stringify(process.env.MV_UPDATE_URL ?? ''),
+    },
   }),
   build({
     ...common,

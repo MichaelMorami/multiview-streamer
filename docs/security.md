@@ -36,12 +36,34 @@ Each screen's page is locked down like a stream and shares their browser profile
 Stream pages cannot read it, because it belongs to another site. The bar above it and the mark at the edge are pages of
 the app's own, and commands are accepted from them.
 
+## Updates
+
+An updater is trusted to replace the app, so it accepts little (`update.ts`):
+
+- **Signed by us.** Each release has an `update.json` with the version, the checksums and an Ed25519
+  signature. The private key is on the computer that publishes releases, never on GitHub, and the public
+  half is built into the app. So someone who takes over the GitHub account cannot reach
+  installed apps. GitHub's own checksum could not show that.
+- **Never backwards.** The version is part of what is signed, and only a newer one than the running
+  one is accepted, so an old version with a known weakness cannot be passed off as an update.
+- **Checked before anything is replaced:** the signature, then the size and checksum of the download,
+  then the app's own code signature. The addresses are fixed in the app, not taken from GitHub's answer.
+- **Out of reach of pages.** Updates show only in the app's toolbar and menu, and in windows of the system.
+  A message about an update inside a stream is never from the app.
+- **Only when asked.** Nothing is downloaded or installed before the user clicks.
+- The old app comes back if the new one could not be put in place.
+
+If the key is lost, installed apps refuse everything after it, and users have to run the install command
+once. If it is stolen, whoever has it still needs a way to publish a release, and the same step
+replaces it. Keeping users from hearing of an update is possible for whoever controls GitHub or the network.
+
 ## Data
 
 `streams.json` holds the links, the stats page, favourite sites and the last 20 removed links, readable only by the user's account. A link can contain a personal
 token, so do not post that file in an issue. Cookies stay in the app's own profile, shared between
 stream tiles but not with your normal browser. The app sends nothing about you
-anywhere. Its only requests of its own fetch the advert lists from GitHub, once a day.
+anywhere. Its only requests of its own go to GitHub: for the advert lists once a day, and for the list
+of releases at the start and every six hours.
 
 ## Accepted risks
 
@@ -53,7 +75,8 @@ anywhere. Its only requests of its own fetch the advert lists from GitHub, once 
   only from this repository's releases. `scripts/install-mac.sh` downloads without a browser, so
   macOS does not run its check of downloaded apps. The script checks GitHub's checksum instead,
   which shows that the file is the published one, not that Apple has looked at it.
-- Browser engine fixes arrive only through new releases, so Electron has to be kept up to date.
+- Browser engine fixes arrive only through new releases, so Electron has to be kept up to date. See
+  "Dependencies" in [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Reporting a problem
 

@@ -1,7 +1,7 @@
 {
   "name": "multiview-streamer",
   "productName": "MultiView Streamer",
-  "version": "0.5.0-alpha.4",
+  "version": "0.5.0-alpha.5",
   "description": "Watch several streams side by side in one window, from any host",
   "author": "MichaelMorami",
   "license": "MIT",
@@ -25,6 +25,7 @@
     "worklog": "node scripts/worklog.mjs report",
     "test:mac": "scripts/test-mac.sh",
     "test:install": "scripts/test-install.sh",
+    "test:update": "node scripts/test-update.mjs",
     "release": "scripts/release.sh"
   },
   "devDependencies": {

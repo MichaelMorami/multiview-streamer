@@ -9,6 +9,7 @@ import {
   screenOf,
   viewOf,
 } from '../shared/state';
+import type { UpdateInfo } from '../shared/update';
 import { hostOf, siteOf } from '../shared/url';
 
 declare global {
@@ -39,6 +40,7 @@ const arrangeButton = byId('arrange');
 const layoutButton = byId('layout');
 const soundButton = byId('sound');
 const hideButton = byId('hide');
+const updateButton = byId('update');
 
 const ICONS = {
   sound: 'M3 6h2.5L9 3v10L5.5 10H3zM11.5 5.5a3.5 3.5 0 0 1 0 5',
@@ -202,12 +204,32 @@ function placeholder(stream: Stream, info: TileInfo) {
   return element;
 }
 
+/** The only place where the app speaks of updates, besides its menu. Pages can never draw here. */
+function showUpdate(update: UpdateInfo | null): void {
+  updateButton.hidden = !update;
+  if (!update) return;
+  const { version, status, percent } = update;
+  const [text, title] = {
+    available: ['Update', `Get version ${version}. You can go on watching.`],
+    blocked: ['Update', `Version ${version} is out. Click to see how to get it.`],
+    downloading: [`Updating ${percent}%`, `Getting version ${version}`],
+    ready: [
+      'Restart to update',
+      `Version ${version} is ready. Without a restart, it starts the next time.`,
+    ],
+    failed: ['Update failed', `Version ${version} was not installed. Click to try again.`],
+  }[status] as [string, string];
+  if (updateButton.textContent !== text) updateButton.textContent = text;
+  updateButton.title = title;
+}
+
 let latest: Snapshot | undefined;
 let lastChips = '';
 let lastFavourites = '';
 
 function render(snapshot: Snapshot): void {
   latest = snapshot;
+  showUpdate(snapshot.update);
   const { state, tiles } = snapshot;
   // Only the app's own window has its window buttons inside the toolbar.
   document.body.classList.toggle('mac', snapshot.platform === 'darwin' && snapshot.screen === 0);
@@ -336,6 +358,7 @@ screensButton.addEventListener('click', () => {
 soundButton.addEventListener('click', () => {
   if (latest) void api.send({ type: 'sound', sound: NEXT_SOUND[latest.state.sound] });
 });
+updateButton.addEventListener('click', () => void api.send({ type: 'update' }));
 hideButton.addEventListener('click', () => {
   if (latest) void api.send({ type: 'toolbar', visible: !latest.toolbarVisible });
 });
