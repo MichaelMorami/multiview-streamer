@@ -9,11 +9,17 @@ set -euo pipefail
 
 fail() { echo "Stopped: $1" >&2; exit 1; }
 
+# Puts the old copy back if the new one did not get there, also when interrupted.
+cleanup() {
+  if [ -e "$work/old.app" ] && [ ! -e "$installed" ]; then mv "$work/old.app" "$installed"; fi
+  rm -rf "$work"
+}
+
 # In a function, so that nothing runs if the download of this script is cut off.
 main() {
   local version=${1:-} name='MultiView Streamer.app' target="$HOME/Applications" arch=x64
   local api=https://api.github.com/repos/MichaelMorami/multiview-streamer/releases
-  local found tag url digest installed
+  local found tag url digest
   version=${version#v}
 
   [ "$(uname -s)" = Darwin ] || fail 'this needs a Mac.'
@@ -27,7 +33,8 @@ main() {
   mkdir -p "$target"
   # Beside the target, so that putting the app in place is only a rename.
   work=$(mktemp -d "$target/.multiview-install.XXXXXX")
-  trap 'rm -rf "$work"' EXIT
+  installed="$target/$name"
+  trap cleanup EXIT
 
   curl -fsSL "$api?per_page=100" -o "$work/releases.json" || fail 'GitHub could not be reached.'
   found=$(perl -MJSON::PP -0777 -e '
@@ -52,12 +59,8 @@ main() {
   ditto -x -k "$work/app.zip" "$work/new"
   codesign --verify --deep --strict "$work/new/$name" || fail 'the app is damaged.'
 
-  installed="$target/$name"
   if [ -e "$installed" ]; then mv "$installed" "$work/old.app"; fi
-  if ! mv "$work/new/$name" "$installed"; then
-    [ ! -e "$work/old.app" ] || mv "$work/old.app" "$installed"
-    fail 'the app could not be put in place.'
-  fi
+  mv "$work/new/$name" "$installed" || fail 'the app could not be put in place.'
 
   echo "Installed $tag in $target. Your streams and settings are kept."
   if [ -e "/Applications/$name" ]; then
