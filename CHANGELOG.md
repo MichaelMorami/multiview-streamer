@@ -22,6 +22,33 @@ The format follows [Keep a Changelog](https://keepachangelog.com), plus a sectio
 - After a restart it begins at the page you chose, not where you left it.
 - Unplugging a screen closes its panel, which then loads again when the screen returns.
 - Tested with imitation pages on Linux only. A site can still refuse to work in the app.
+- Everything listed under 0.5.0-alpha.3 still applies.
+
+## [0.5.0-alpha.3] - 2026-12-27
+
+### Added
+
+- **Full-height columns** for pages such as live scores and line-ups. The column icon next to a
+  stream's name puts it at the right side of its screen, and the other streams share the rest in the
+  usual layout. It works with any number of streams, and with several columns on either side.
+- In **Arrange**, drag a stream to the left or right side of a screen to make it a column. Drop it on
+  the upper or lower part of a stream in a column to stack them, or on its middle to trade places.
+  The place where it would land is shown.
+- Drag the green lines to change a column's width and the heights in it. **Reset sizes** goes back to
+  automatic sizes.
+
+### Fixed
+
+- A drag in **Arrange** that the system interrupts no longer leaves the streams stuck out of place.
+
+### Broken or limited
+
+- Tested on Linux with imitation pages only, not with real sites like Sofascore or Fotmob. If such a
+  page shows only a video, use its page icon to show the whole page.
+- Putting a page in a column can change its number in the toolbar, and so its Cmd+number.
+- A stream in a column cannot be the main one until it is put back.
+- A stream dragged to another screen cannot be stacked there in one go. Drop it at the side or among
+  the streams first.
 - Everything listed under 0.5.0-alpha.2 still applies.
 
 ## [0.5.0-alpha.2] - 2026-12-27

@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import type { Rect } from '../../src/shared/layout';
 import { type App, expect, test } from './fixtures';
 
 const VIDEO_BOX = `(() => { const r = document.querySelector('video').getBoundingClientRect();
@@ -332,6 +333,24 @@ test('swaps two streams that are dragged onto each other', async ({ mv, site }) 
   expect((await mv.snapshot()).arranging).toBe(false);
 });
 
+test('lets go of a stream when the system interrupts the drag', async ({ mv, site }) => {
+  for (const url of [site.match, site.other, site.other]) await mv.add(url);
+  const board = await mv.arrange();
+  const box = board.locator('.tile').nth(1);
+  const state = await box.evaluate((el) => {
+    const send = (type: string, x: number) =>
+      el.dispatchEvent(new PointerEvent(type, { pointerId: 1, clientX: x, clientY: 300 }));
+    el.setPointerCapture = () => {};
+    send('pointerdown', 300);
+    send('pointermove', 400);
+    const during = el.classList.contains('held');
+    send('lostpointercapture', 400);
+    return [during, el.classList.contains('held'), (el as HTMLElement).style.translate];
+  });
+  expect(state).toEqual([true, false, '']);
+  await expect(board.locator('#landing')).toBeHidden();
+});
+
 test('resizes streams by dragging their edges, remembers it and resets it', async ({
   mv,
   site,
@@ -359,6 +378,97 @@ test('resizes streams by dragging their edges, remembers it and resets it', asyn
   await mv.arrange();
   await mv.ui.getByRole('button', { name: 'Reset sizes' }).click();
   await expect.poll(width).toBe(before);
+});
+
+test('gives pages the full height in columns, and stacks and resizes them there', async ({
+  mv,
+  site,
+}) => {
+  for (const url of [site.match, site.other, site.other, site.other]) await mv.add(url);
+  const [main, second, third, last] = (await mv.snapshot()).state.streams.map((s) => s.id) as [
+    string,
+    string,
+    string,
+    string,
+  ];
+  const rect = async (id: string) => {
+    const tile = (await mv.snapshot()).tiles[id];
+    if (!tile) throw new Error('No tile');
+    const { x, y, width, height }: Rect = tile.rect;
+    return { x, y, width, height, right: x + width, bottom: y + height };
+  };
+  // The window can settle at another height, also after a restart, so compare shares of it.
+  const shares = async (...ids: string[]) => {
+    const { stage, tiles } = await mv.snapshot();
+    return ids.map((id) => {
+      const r = tiles[id]?.rect ?? { x: 0, y: 0, width: 0, height: 0 };
+      const [y, height] = [(r.y - stage.y) / stage.height, r.height / stage.height];
+      return [r.x / stage.width, y, r.width / stage.width, height].map((n) => Math.round(n * 50));
+    });
+  };
+  const { width } = (await mv.snapshot()).stage;
+  const before = await shares(last);
+
+  await mv.ui
+    .locator(`.chip[data-id="${last}"]`)
+    .getByRole('button', { name: 'Use the full height' })
+    .click();
+  await expect.poll(() => rect(last)).toMatchObject({ y: 40, right: width });
+  await expect.poll(async () => (await shares(last))[0]?.[3]).toBe(50);
+  expect((await rect(main)).right).toBeLessThanOrEqual((await rect(last)).x);
+
+  const board = await mv.arrange();
+  const drag = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
+    await board.mouse.move(from.x, from.y - 40);
+    await board.mouse.down();
+    // In few steps, which leaves the real pointer little time to get in the way.
+    await board.mouse.move(to.x, to.y - 40, { steps: 3 });
+    await board.mouse.up();
+  };
+  const middle = async (id: string) => {
+    const r = await rect(id);
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  };
+
+  // Onto the lower part of the column, which it then shares.
+  await untilDone(async () => {
+    const column = await rect(last);
+    await drag(await middle(third), { x: column.x + 60, y: column.bottom - 30 });
+    // The column can get wider, because the videos beside it need less room.
+    const together = async () => (await rect(third)).x === (await rect(last)).x;
+    await expect.poll(together, { timeout: 3_000 }).toBe(true);
+  });
+  expect((await rect(third)).y).toBe((await rect(last)).bottom);
+
+  const line = await rect(third);
+  await untilDone(async () => {
+    const { x, y } = await rect(third);
+    await drag({ x: x + 100, y }, { x: x + 100, y: line.y - 120 });
+    await expect.poll(async () => (await rect(third)).y, { timeout: 3_000 }).toBe(line.y - 120);
+  });
+  await untilDone(async () => {
+    await drag({ x: (await rect(last)).x, y: 90 }, { x: width - 400, y: 90 });
+    await expect.poll(async () => (await rect(third)).width, { timeout: 3_000 }).toBe(400);
+  });
+
+  // To the left side of the window, where it gets the full height for itself.
+  await untilDone(async () => {
+    await drag(await middle(second), { x: 20, y: 400 });
+    const tall = async () => (await shares(second))[0]?.filter((_, i) => i !== 2);
+    await expect.poll(tall, { timeout: 3_000 }).toEqual([0, 0, 50]);
+  });
+
+  const places = () => shares(main, second, third, last);
+  const kept = await places();
+  await mv.restart();
+  await expect.poll(places).toEqual(kept);
+  for (const id of [second, third, last]) {
+    await mv.ui
+      .locator(`.chip[data-id="${id}"]`)
+      .getByRole('button', { name: 'Put back among the streams' })
+      .click();
+  }
+  await expect.poll(() => shares(last)).toEqual(before);
 });
 
 test('keeps favourite sites, and follows their links to a match', async ({ mv, site }) => {
@@ -499,6 +609,15 @@ test('keeps the stats open beside the streams, at the width the user drags', asy
   await drag('pointerup', 900);
   await expect.poll(stage).toBe(full - 520);
 
+  // A full-height column stands beside it.
+  const { id = '' } = (await mv.snapshot()).state.streams[1] ?? {};
+  await mv.ui.evaluate((id) => window.multiview.send({ type: 'column', id, to: 'right' }), id);
+  const columnEnd = async () => {
+    const { x = 0, width = 0 } = (await mv.snapshot()).tiles[id]?.rect ?? {};
+    return x + width;
+  };
+  await expect.poll(columnEnd).toBe(full - 520);
+
   // It is there again after a restart, with its page.
   const hits = site.hits('/scores');
   await mv.restart();
@@ -614,13 +733,22 @@ test('fills a second screen, trades streams with it, and copes without it', asyn
     await expect.poll(async () => (await mv.snapshot()).goal?.id).toBe(goal);
     await box.dispatchEvent('pointerup', { ...pointer, clientX: x, clientY: y });
   };
+  const chip = mv.ui.locator(`.chip[data-id="${second}"]`);
+  const thereChip = there.locator(`.chip[data-id="${second}"]`);
+  // At the side of the other screen it becomes a column there.
+  await drag(point.left + 20, point.top + 200, null);
+  await expect
+    .poll(async () => (await mv.snapshot()).tiles[second])
+    .toMatchObject({ screen: 1, rect: { x: 0, y: 40, height: point.height - 40 } });
+  await thereChip.getByRole('button', { name: 'Put back among the streams' }).click();
+  await thereChip.getByRole('button', { name: /^Move to/ }).click();
+  await chip.locator('.name').click();
+  await expect.poll(async () => (await mv.snapshot()).state.mainId).toBe(second);
+  await box.waitFor();
   // On the edge of a stream it joins that screen, although streams fill all of it.
-  await drag(point.left + rect.x + 20, point.top + rect.y + 20, null);
+  await drag(point.left + rect.x + 100, point.top + rect.y + 20, null);
   await expect.poll(where).toBe('111');
-  await there
-    .locator(`.chip[data-id="${second}"]`)
-    .getByRole('button', { name: /^Move to/ })
-    .click();
+  await thereChip.getByRole('button', { name: /^Move to/ }).click();
   await expect.poll(async () => (await mv.snapshot()).tiles[second]?.screen).toBe(0);
   const now = (await mv.snapshot()).tiles[main]?.rect ?? rect;
   await drag(point.left + now.x + now.width / 2, point.top + now.y + now.height / 2, main);

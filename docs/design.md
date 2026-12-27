@@ -42,6 +42,24 @@ places, not to streams, and are stored as shares of the stage, so they follow th
 Dragging an edge (`resize.ts`) moves everything that touches it on either side, so tiles can never
 overlap.
 
+## Columns
+
+Any stream can stand in a column at the left or right side of its screen, with the full height, for
+pages like live scores. The usual layout fills the room that is left, so columns work with every
+layout and number of streams (`columns.ts`).
+
+- A stream's `column` holds the column's number, side and sizes. Streams with the same number are
+  stacked. Like the screen, it belongs to the place, so it stays when two streams trade places.
+- Columns go from left to right in the order of the streams.
+- Until its width is set by hand, a column takes at least a phone's width, and then what the videos
+  cannot use, so there is less black around them. All columns together take at most 70%.
+- Sizes set by hand for the other streams are shares of the room between the columns. Setting them
+  also fixes the columns' widths, because the room would otherwise move during the drag.
+- The main stream is never in a column while there are streams outside.
+- `drop.ts` says what letting go of a stream does. The drag layer uses it to show the result first.
+
+## Arranging
+
 Stream pages keep the pointer to themselves, so dragging needs a layer above them. **Arrange** puts
 a see-through page of the app's own (`board.ts`) there, and removes it afterwards.
 

@@ -126,7 +126,7 @@ input:focus-visible {
   display: flex;
   align-items: center;
   flex: 0 1 270px;
-  min-width: 218px;
+  min-width: 242px;
   height: 28px;
   border-radius: 6px;
   background: var(--raised);
@@ -237,7 +237,7 @@ input:focus-visible {
   stroke: currentColor;
   stroke-width: 1.6;
 }
-.chip .star.on {
+.chip :is(.star, .column).on {
   color: var(--accent);
 }
 .chip .star.on svg {

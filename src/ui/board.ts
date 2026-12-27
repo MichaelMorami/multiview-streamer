@@ -1,19 +1,60 @@
 // The layer that covers the streams while the user arranges them.
+
+import type { Side } from '../shared/columns';
+import { type Divider, dividersOf, dropAction, landing } from '../shared/drop';
 import type { Snapshot } from '../shared/ipc';
+import type { Rect } from '../shared/layout';
 import type { Edge } from '../shared/resize';
-import { screenOf } from '../shared/state';
+import { type Action, screenOf, viewOf } from '../shared/state';
 import { hostOf } from '../shared/url';
 
 const api = window.multiview;
 const board = document.getElementById('board') as HTMLElement;
+const zones = [...document.querySelectorAll<HTMLElement>('.zone')];
+const landingBox = document.getElementById('landing') as HTMLElement;
 const goalHint = document.getElementById('goal-hint') as HTMLElement;
 const boxes = new Map<string, HTMLElement>();
+const dividers = new Map<string, HTMLElement>();
 let latest: Snapshot | undefined;
-let held: { id: string; x: number; y: number; away?: boolean } | undefined;
+let held: { id: string; x: number; y: number; moved?: boolean; away?: boolean } | undefined;
 
-function boxAt(x: number, y: number): string | undefined {
-  const box = document.elementFromPoint(x, y)?.closest<HTMLElement>('.tile');
-  return box?.dataset.id;
+/** A click must not count as a drag, because a stream can lie where dropping it does something. */
+const DRAG_START = 5;
+
+const area = (): Rect => ({ x: 0, y: 0, width: innerWidth, height: innerHeight });
+
+/** What letting go here would do in this window. */
+function actionAt(event: PointerEvent): Action | null {
+  if (!held?.moved || !latest || isOutside(event)) return null;
+  const { state, screen } = latest;
+  return dropAction(state, screen, area(), held.id, event.clientX, event.clientY);
+}
+
+function markZones(which: Side | 'both' | undefined): void {
+  for (const zone of zones) {
+    zone.hidden = which !== 'both' && !(which && zone.classList.contains(which));
+  }
+}
+
+/** Marks the stream to trade places with, or else the place that the dragged one would take. */
+function preview(action: Action | null): void {
+  markGoal(action?.type === 'swap' ? action.with : undefined);
+  const rect =
+    latest && held && action?.type === 'column'
+      ? landing(latest.state, latest.screen, area(), held.id, action)
+      : undefined;
+  landingBox.hidden = !rect;
+  if (!rect || action?.type !== 'column') return;
+  setPlace(landingBox, rect);
+  const stacked = action.to && typeof action.to === 'object';
+  landingBox.textContent = stacked ? 'Share this column' : action.to ? 'Full height' : '';
+}
+
+function setPlace(element: HTMLElement, rect: Rect): void {
+  element.style.left = `${rect.x}px`;
+  element.style.top = `${rect.y}px`;
+  element.style.width = `${rect.width}px`;
+  element.style.height = `${rect.height}px`;
 }
 
 /** Past the edge of the window, only the main process knows what is there. */
@@ -35,7 +76,8 @@ function letGo(): void {
     box.classList.remove('held');
     box.style.translate = '';
   }
-  markGoal(undefined);
+  preview(null);
+  markZones(undefined);
   if (latest) render(latest);
 }
 
@@ -51,9 +93,10 @@ const GRIPS: Edge[][] = [
   ['right', 'bottom'],
 ];
 
-function createGrip(id: string, edges: Edge[]): HTMLElement {
+/** Something that can be dragged, and reports where it is as shares of the window. */
+function createHandle(className: string, send: (to: { x: number; y: number }) => void) {
   const grip = document.createElement('div');
-  grip.className = `grip ${edges.join(' ')}`;
+  grip.className = className;
   let next: { x: number; y: number } | undefined;
   grip.addEventListener('pointerdown', (event) => {
     event.stopPropagation();
@@ -68,10 +111,7 @@ function createGrip(id: string, edges: Edge[]): HTMLElement {
   const move = () => {
     const to = next;
     next = undefined;
-    if (!to) return;
-    const sideways = (edge: Edge) => edge === 'left' || edge === 'right';
-    const moves = edges.map((edge) => ({ edge, to: sideways(edge) ? to.x : to.y }));
-    void api.send({ type: 'resize', id, edges: moves });
+    if (to) send(to);
   };
   // The last movement must count even if no further picture is drawn.
   grip.addEventListener('pointerup', (event) => {
@@ -80,6 +120,41 @@ function createGrip(id: string, edges: Edge[]): HTMLElement {
     move();
   });
   return grip;
+}
+
+function createGrip(id: string, edges: Edge[]): HTMLElement {
+  return createHandle(`grip ${edges.join(' ')}`, (to) => {
+    const sideways = (edge: Edge) => edge === 'left' || edge === 'right';
+    const moves = edges.map((edge) => ({ edge, to: sideways(edge) ? to.x : to.y }));
+    void api.send({ type: 'resize', id, edges: moves });
+  });
+}
+
+function createDivider({ kind, id }: Divider): HTMLElement {
+  const divider = createHandle(`divider ${kind}`, ({ x, y }) => {
+    if (kind === 'width') void api.send({ type: 'columnWidth', id, to: x });
+    else void api.send({ type: 'columnHeight', id, to: y });
+  });
+  divider.dataset.id = id;
+  board.append(divider);
+  return divider;
+}
+
+function renderDividers(wanted: Divider[]): void {
+  const keys = new Set(wanted.map(({ kind, id }) => `${kind} ${id}`));
+  for (const [key, divider] of dividers) {
+    if (keys.has(key)) continue;
+    divider.remove();
+    dividers.delete(key);
+  }
+  for (const line of wanted) {
+    const key = `${line.kind} ${line.id}`;
+    const divider = dividers.get(key) ?? createDivider(line);
+    dividers.set(key, divider);
+    divider.style.left = `${line.x}px`;
+    divider.style.top = `${line.y}px`;
+    divider.style[line.kind === 'width' ? 'height' : 'width'] = `${line.length}px`;
+  }
 }
 
 function createBox(id: string): HTMLElement {
@@ -96,7 +171,9 @@ function createBox(id: string): HTMLElement {
   box.addEventListener('pointermove', (event) => {
     if (!held) return;
     box.style.translate = `${event.clientX - held.x}px ${event.clientY - held.y}px`;
-    markGoal(boxAt(event.clientX, event.clientY));
+    held.moved ||= Math.hypot(event.clientX - held.x, event.clientY - held.y) > DRAG_START;
+    markZones(held.moved && !isOutside(event) ? 'both' : undefined);
+    preview(actionAt(event));
     if (isOutside(event)) {
       held.away = true;
       void api.send({ type: 'dragOver', id, x: event.clientX, y: event.clientY });
@@ -107,12 +184,15 @@ function createBox(id: string): HTMLElement {
   });
   box.addEventListener('pointerup', (event) => {
     if (!held) return;
-    const goal = boxAt(event.clientX, event.clientY);
+    const action = actionAt(event);
     letGo();
     if (isOutside(event)) void api.send({ type: 'drop', id, x: event.clientX, y: event.clientY });
-    else if (goal && goal !== id) void api.send({ type: 'swap', id, with: goal });
+    else if (action?.type === 'swap' || action?.type === 'column') void api.send(action);
   });
-  box.addEventListener('pointercancel', letGo);
+  // Without the capture, the end of the drag would go unnoticed and everything would stay stuck.
+  box.addEventListener('lostpointercapture', () => {
+    if (held?.id === id) letGo();
+  });
   board.append(box);
   boxes.set(id, box);
   return box;
@@ -133,24 +213,29 @@ function render(snapshot: Snapshot): void {
     boxes.delete(id);
     if (held?.id === id) held = undefined;
   }
-  for (const { id, url } of snapshot.state.streams) {
+  for (const { id, url, column } of snapshot.state.streams) {
     const info = snapshot.tiles[id];
     if (!info || !here.has(id)) continue;
     const box = boxes.get(id) ?? createBox(id);
-    box.style.left = `${info.rect.x - snapshot.stage.x}px`;
-    box.style.top = `${info.rect.y - snapshot.stage.y}px`;
-    box.style.width = `${info.rect.width}px`;
-    box.style.height = `${info.rect.height}px`;
+    box.classList.toggle('column', !!column);
+    const { x, y } = snapshot.stage;
+    setPlace(box, { ...info.rect, x: info.rect.x - x, y: info.rect.y - y });
     const label = box.querySelector('span');
     if (label) label.textContent = info.title || hostOf(url);
   }
+  renderDividers(
+    dividersOf(viewOf(snapshot.state, snapshot.screen), { ...snapshot.stage, x: 0, y: 0 }),
+  );
   const goal = snapshot.goal?.screen === snapshot.screen ? snapshot.goal : undefined;
   markGoal(goal?.id ?? undefined);
-  document.body.classList.toggle('goal', !!goal && !goal.id);
+  markZones(goal?.side ?? undefined);
+  document.body.classList.toggle('goal', !!goal && !goal.id && !goal.side);
   goalHint.hidden = !goal;
-  goalHint.textContent = goal?.id
-    ? 'Drop here to trade places'
-    : 'Drop here to add it to this screen, or on the middle of a stream to trade places';
+  if (goal?.side) goalHint.textContent = 'Drop here to give it the full height of this screen';
+  else if (goal?.id) goalHint.textContent = 'Drop here to trade places';
+  else
+    goalHint.textContent =
+      'Drop here to add it to this screen, or on the middle of a stream to trade places';
 }
 
 window.addEventListener('keydown', (event) => {

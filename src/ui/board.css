@@ -69,6 +69,68 @@ body.goal::after {
   border: 3px solid var(--accent);
   background: rgb(79 209 139 / 30%);
 }
+.divider {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  background: rgb(79 209 139 / 25%);
+  touch-action: none;
+}
+.divider:hover {
+  background: rgb(79 209 139 / 70%);
+}
+.divider::after {
+  content: "";
+  border-radius: 2px;
+  background: var(--accent);
+}
+.divider.width {
+  width: 14px;
+  translate: -50%;
+  cursor: ew-resize;
+}
+.divider.width::after {
+  width: 4px;
+  height: 44px;
+}
+.divider.height {
+  height: 14px;
+  translate: 0 -50%;
+  cursor: ns-resize;
+}
+.divider.height::after {
+  width: 44px;
+  height: 4px;
+}
+/* Dropping a stream here makes it a column. As wide as SIDE_ZONE. */
+.zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 72px;
+  background: rgb(79 209 139 / 22%);
+  pointer-events: none;
+}
+.zone.left {
+  left: 0;
+  border-right: 1px dashed var(--accent);
+}
+.zone.right {
+  right: 0;
+  border-left: 1px dashed var(--accent);
+}
+#landing {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  border: 3px solid var(--accent);
+  background: rgb(79 209 139 / 30%);
+  font-size: 16px;
+  font-weight: 600;
+  pointer-events: none;
+}
 .grip {
   position: absolute;
   touch-action: none;
@@ -127,4 +189,8 @@ body.goal::after {
 .grip.right.top,
 .grip.left.bottom {
   cursor: nesw-resize;
+}
+/* A column is resized by the lines around it. */
+.tile.column .grip {
+  display: none;
 }
