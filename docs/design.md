@@ -47,7 +47,8 @@ a see-through page of the app's own (`board.ts`) there, and removes it afterward
 ## Several screens
 
 Each screen that the user chose has a window of its own, because macOS shows no window across two
-screens. The app's window has the only toolbar. The others start in full screen, and the user can make
+screens. Every window loads the same page, with a toolbar for the streams on that screen. The others
+start in full screen, and the user can make
 them normal windows. Screens that were not chosen are never touched.
 
 - Screens are remembered by name, because the system's numbers for them can change. The one with the
@@ -60,7 +61,9 @@ them normal windows. Screens that were not chosen are never touched.
 - A screen belongs to a place, not to a stream, so two streams that trade places trade screens.
   The page moves between windows without loading again.
 - When screens are first used, the main stream stays and the others share the rest in equal tiles.
-  A new stream takes an empty screen first, and otherwise joins the streams that already share one.
+  A new stream goes to the screen whose toolbar added it.
+- There is one main stream, because the sound follows it. A new one takes the large place on its own
+  screen, or trades with the main stream if its screen has equal tiles.
 - A drag to another screen adds the stream there, unless it ends on the middle of a stream. One
   stream can fill a screen, so "empty space" alone would make it impossible to add a second.
 - A page cannot know what is on another screen, so the drag layer sends the position and the main
