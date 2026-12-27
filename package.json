@@ -24,6 +24,7 @@
     "dist": "npm run build && electron-builder --publish never",
     "worklog": "node scripts/worklog.mjs report",
     "test:mac": "scripts/test-mac.sh",
+    "test:install": "scripts/test-install.sh",
     "release": "scripts/release.sh"
   },
   "devDependencies": {

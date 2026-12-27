@@ -1,6 +1,7 @@
 #!/bin/bash
 # Installs a published version into your own Applications folder, without a browser or an admin
-# account. Without a version it takes the newest one, alphas included.
+# account. Without a version it takes the newest one, alphas included. A second argument names
+# another folder to install in, which test-install.sh uses.
 #
 # Browsers mark what they download, and macOS can freeze a marked app that is not notarized before
 # any of its code runs. curl adds no mark. In place of the check that this skips, the file has to
@@ -17,16 +18,19 @@ cleanup() {
 
 # In a function, so that nothing runs if the download of this script is cut off.
 main() {
-  local version=${1:-} name='MultiView Streamer.app' target="$HOME/Applications" arch=x64
+  local version=${1:-} name='MultiView Streamer.app' target=${2:-$HOME/Applications} arch=x64
   local api=https://api.github.com/repos/MichaelMorami/multiview-streamer/releases
-  local found tag url digest
+  local found tag url digest running
   version=${version#v}
 
   [ "$(uname -s)" = Darwin ] || fail 'this needs a Mac.'
   # Unlike uname, this also tells the truth under Rosetta.
   [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" != 1 ] || arch=arm64
   # A copy that froze looks closed, but it is still running.
-  if pgrep -f "/$name/Contents/MacOS/" >/dev/null; then
+  running="/$name/Contents/MacOS/"
+  # In another folder, only a copy running from there is in the way.
+  if [ -n "${2:-}" ]; then running="^$target$running"; fi
+  if pgrep -f "$running" >/dev/null; then
     fail 'MultiView Streamer is running. Quit it first, or force quit it with Cmd+Option+Esc.'
   fi
 
@@ -63,7 +67,7 @@ main() {
   mv "$work/new/$name" "$installed" || fail 'the app could not be put in place.'
 
   echo "Installed $tag in $target. Your streams and settings are kept."
-  if [ -e "/Applications/$name" ]; then
+  if [ -z "${2:-}" ] && [ -e "/Applications/$name" ]; then
     echo "There is another copy in /Applications. Open the one in $target instead."
   fi
 }
