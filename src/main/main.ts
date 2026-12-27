@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import {
   app,
   BrowserWindow,
+  type Display,
   type IpcMainInvokeEvent,
   ipcMain,
   Menu,
@@ -14,12 +15,13 @@ import {
   WebContentsView,
   type WebPreferences,
 } from 'electron';
-import type { Command, Snapshot, TileConfig } from '../shared/ipc';
+import type { Command, Goal, Snapshot, TileConfig } from '../shared/ipc';
 import type { Rect } from '../shared/layout';
 import { dragEdge, type Edge, toShares } from '../shared/resize';
 import {
   type Action,
   type AppState,
+  canArrange,
   LAYOUTS,
   MAX_STREAMS,
   ownSizes,
@@ -27,11 +29,21 @@ import {
   reduce,
   SOUND_MODES,
   type Stream,
+  screenOf,
   soundFor,
+  viewOf,
 } from '../shared/state';
 import { parseStreamUrl } from '../shared/url';
 import { AdBlocker } from './adblock';
 import { buildMenu } from './menu';
+import {
+  centredOn,
+  coverScreen,
+  createScreenWindow,
+  namedDisplays,
+  retire,
+  showScreensMenu,
+} from './screens';
 import { loadState, saveState } from './store';
 import { Tile } from './tile';
 
@@ -50,7 +62,22 @@ const ALLOWED_PERMISSIONS = new Set([
   'top-level-storage-access',
 ]);
 
+/** One window, on one screen. */
+interface Pane {
+  window: BrowserWindow;
+  /** The name of the screen it was made for. The app's own window can be on any. */
+  screen?: string;
+  /** Lies over the streams while the user drags them around. They would keep the pointer otherwise. */
+  board?: WebContentsView;
+}
+
+/** The app's window, then one for each other screen in use. A stream's screen is an index in here. */
+let panes: Pane[] = [];
 let win: BrowserWindow | undefined;
+let arranging = false;
+let goal: Goal | null = null;
+let screensTimer: NodeJS.Timeout | undefined;
+let quitting = false;
 let streamSession: Session;
 let stateFile = '';
 let state: AppState;
@@ -60,8 +87,8 @@ let peekTimer: NodeJS.Timeout | undefined;
 let saveTimer: NodeJS.Timeout | undefined;
 let sleepBlocker: number | undefined;
 const tiles = new Map<string, Tile>();
-/** Lies over the streams while the user drags them around. They would keep the pointer otherwise. */
-let board: WebContentsView | undefined;
+/** The window that each tile is in now. */
+const hosts = new Map<string, BrowserWindow>();
 
 const uiPreferences = (): WebPreferences => ({
   preload: join(__dirname, 'ui-preload.cjs'),
@@ -99,12 +126,14 @@ function save(): void {
   saveState(stateFile, state);
 }
 
-function resize(id: string, edges: { edge: Edge; to: number }[]): void {
-  const places = placeStreams(state, stage());
-  const index = [...places.keys()].indexOf(id);
-  let sizes = ownSizes(state) ?? toShares([...places.values()], stage());
-  for (const { edge, to } of edges) sizes = dragEdge(sizes, index, edge, to);
-  dispatch({ type: 'resize', sizes });
+function resize(index: number, id: string, edges: { edge: Edge; to: number }[]): void {
+  const view = viewOf(state, index);
+  const area = stage(index);
+  const places = placeStreams(view, area);
+  const held = [...places.keys()].indexOf(id);
+  let sizes = ownSizes(view) ?? toShares([...places.values()], area);
+  for (const { edge, to } of edges) sizes = dragEdge(sizes, held, edge, to);
+  dispatch({ type: 'resize', sizes, screen: index });
 }
 
 /** Makes the tiles on screen match the state. */
@@ -112,66 +141,90 @@ function sync(): void {
   if (!win) return;
   for (const [id, tile] of tiles) {
     if (state.streams.some((s) => s.id === id)) continue;
+    hosts.get(id)?.contentView.removeChildView(tile.view);
+    hosts.delete(id);
     tiles.delete(id);
-    win.contentView.removeChildView(tile.view);
     tile.close();
   }
   for (const stream of state.streams) {
     const config = configFor(stream);
     const existing = tiles.get(stream.id);
-    if (existing) {
-      existing.configure(config);
-      continue;
-    }
-    const tile = new Tile(stream.url, streamSession, config, {
-      changed: publish,
-      navigated: (url) => dispatch({ type: 'navigated', id: stream.id, url }),
-    });
+    existing?.configure(config);
+    const tile =
+      existing ??
+      new Tile(stream.url, streamSession, config, {
+        changed: publish,
+        navigated: (url) => dispatch({ type: 'navigated', id: stream.id, url }),
+      });
     tiles.set(stream.id, tile);
-    win.contentView.addChildView(tile.view);
-    // Back on top of the new stream. Not at other times, because it interrupts a drag.
-    if (board) win.contentView.addChildView(board);
+    house(stream.id, tile, panes[screenOf(state, stream)] ?? (panes[0] as Pane));
   }
   keepAwake(state.streams.length > 0);
-  if (board && state.streams.length < 2) setArranging(false);
+  if (!canArrange(state)) arranging = false;
+  layBoards();
   arrange();
 }
 
-/** The part of the window that belongs to the streams. */
-function stage(): Rect {
-  const [width = 0, height = 0] = win?.getContentSize() ?? [];
-  const top = toolbarVisible || toolbarPeeking ? TOOLBAR_HEIGHT : 0;
+/** Puts a tile in a window. The page plays on when it comes from another one. */
+function house(id: string, tile: Tile, { window, board }: Pane): void {
+  const old = hosts.get(id);
+  if (old === window) return;
+  if (old && !old.isDestroyed()) old.contentView.removeChildView(tile.view);
+  hosts.set(id, window);
+  window.contentView.addChildView(tile.view);
+  // Back on top of the new stream. Not at other times, because it interrupts a drag.
+  if (board) window.contentView.addChildView(board);
+}
+
+/** The part of a window that belongs to the streams. Only the app's own window has a toolbar. */
+function stage(index: number): Rect {
+  const [width = 0, height = 0] = panes[index]?.window.getContentSize() ?? [];
+  const top = index === 0 && (toolbarVisible || toolbarPeeking) ? TOOLBAR_HEIGHT : 0;
   return { x: 0, y: top, width, height: Math.max(0, height - top) };
 }
 
 function setArranging(on: boolean): void {
-  if (!win || on === !!board || (on && state.streams.length < 2)) return;
-  if (board) {
-    win.contentView.removeChildView(board);
-    board.webContents.close();
-    board = undefined;
-  } else {
-    board = new WebContentsView({ webPreferences: uiPreferences() });
-    board.setBackgroundColor('#00000000');
-    guardUi(board.webContents);
-    win.contentView.addChildView(board);
-    void board.webContents.loadFile(join(__dirname, 'board.html'));
-    board.webContents.focus();
-  }
+  if (!win || on === arranging || (on && !canArrange(state))) return;
+  arranging = on;
+  goal = null;
+  layBoards();
+  if (on) panes[0]?.board?.webContents.focus();
   arrange();
+}
+
+/** Every window has a layer for dragging while the user arranges the streams. */
+function layBoards(): void {
+  for (const pane of panes) {
+    if (arranging === !!pane.board) continue;
+    if (pane.board) {
+      pane.window.contentView.removeChildView(pane.board);
+      pane.board.webContents.close();
+      pane.board = undefined;
+    } else {
+      const board = new WebContentsView({ webPreferences: uiPreferences() });
+      pane.board = board;
+      board.setBackgroundColor('#00000000');
+      guardUi(board.webContents);
+      pane.window.contentView.addChildView(board);
+      void board.webContents.loadFile(join(__dirname, 'board.html'));
+    }
+  }
 }
 
 function arrange(): void {
   if (!win) return;
-  const area = stage();
-  board?.setBounds(area);
-  for (const [id, rect] of placeStreams(state, area)) tiles.get(id)?.setRect(rect);
+  panes.forEach(({ board }, index) => {
+    const area = stage(index);
+    board?.setBounds(area);
+    for (const [id, rect] of placeStreams(viewOf(state, index), area)) tiles.get(id)?.setRect(rect);
+  });
   publish();
 }
 
 function publish(): void {
-  if (!win || win.webContents.isDestroyed()) return;
-  const snapshot: Snapshot = {
+  if (!win || win.isDestroyed()) return;
+  const screens = new Map(state.streams.map((s) => [s.id, screenOf(state, s)]));
+  const common = {
     state,
     tiles: Object.fromEntries(
       [...tiles].map(([id, t]) => [
@@ -182,18 +235,132 @@ function publish(): void {
           blockedPopups: t.blockedPopups,
           blockedUrl: t.blockedUrl,
           rect: t.rect,
+          screen: screens.get(id) ?? 0,
         },
       ]),
     ),
+    displays: screen.getAllDisplays().length,
+    goal,
     toolbarVisible,
     toolbarPeeking,
-    arranging: !!board,
-    stage: stage(),
-    fullScreen: win.isFullScreen(),
+    arranging,
     platform: process.platform,
   };
-  win.webContents.send('ui:snapshot', snapshot);
-  board?.webContents.send('ui:snapshot', snapshot);
+  panes.forEach(({ window, board }, index) => {
+    if (window.isDestroyed()) return;
+    const snapshot: Snapshot = {
+      ...common,
+      screen: index,
+      stage: stage(index),
+      fullScreen: window.isFullScreen(),
+    };
+    for (const page of [window.webContents, board?.webContents]) {
+      if (page && !page.isDestroyed()) page.send('ui:snapshot', snapshot);
+    }
+  });
+}
+
+/** What lies under a position that is counted from the stage of one window, on any screen. */
+function target(from: number, at: { x: number; y: number }): Goal | null {
+  const corner = (index: number) => {
+    const bounds = panes[index]?.window.getContentBounds() ?? { x: 0, y: 0 };
+    const area = stage(index);
+    return { ...area, x: bounds.x + area.x, y: bounds.y + area.y };
+  };
+  const inside = (r: Rect, x: number, y: number) =>
+    x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
+  const start = corner(from);
+  const [x, y] = [start.x + at.x, start.y + at.y];
+  const index = panes.findIndex((_, i) => i !== from && inside(corner(i), x, y));
+  if (index < 0) return null;
+  const [there, area] = [corner(index), stage(index)];
+  const places = placeStreams(viewOf(state, index), area);
+  // Only the middle of a stream stands for the stream. One stream can fill the whole screen, and
+  // there has to be a way to put a second one beside it.
+  const middle = (r: Rect) => ({
+    x: r.x + r.width * 0.3,
+    y: r.y + r.height * 0.3,
+    width: r.width * 0.4,
+    height: r.height * 0.4,
+  });
+  const hit = [...places].find(([, r]) =>
+    inside(middle(r), x - there.x + area.x, y - there.y + area.y),
+  );
+  return { screen: index, id: hit?.[0] ?? null };
+}
+
+function setGoal(next: Goal | null): void {
+  if (next?.screen === goal?.screen && next?.id === goal?.id) return;
+  goal = next;
+  publish();
+}
+
+function drop(from: number, id: string, at: { x: number; y: number }): void {
+  const found = target(from, at);
+  setGoal(null);
+  if (found?.id) dispatch({ type: 'swap', id, with: found.id });
+  else if (found) dispatch({ type: 'move', id, screen: found.screen });
+}
+
+function moveToNextScreen(id: string): void {
+  const stream = state.streams.find((s) => s.id === id);
+  if (!stream) return;
+  dispatch({ type: 'move', id, screen: (screenOf(state, stream) + 1) % state.openScreens.length });
+}
+
+function openScreensMenu(): void {
+  if (win) showScreensMenu(win, state.home, state.chosen, choose);
+}
+
+/** Which screens the app uses besides the one its window is on. */
+function choose(names: string[]): void {
+  dispatch({ type: 'choose', names });
+  updateScreens();
+}
+
+/** Opens and closes windows until there is one on every chosen screen that is connected. */
+function updateScreens(): void {
+  clearTimeout(screensTimer);
+  if (!win || quitting) return;
+  const displays = namedDisplays();
+  const own = screen.getDisplayMatching(win.getBounds()).id;
+  const home = [...displays].find(([, d]) => d.id === own)?.[0];
+  if (home) dispatch({ type: 'home', name: home });
+  const others = [...displays].filter(([n]) => n !== home && state.chosen.includes(n));
+  const [first, ...old] = panes as [Pane, ...Pane[]];
+  panes = [
+    first,
+    ...others.map(([name, d]) => old.find((p) => p.screen === name) ?? openPane(name, d)),
+  ];
+  // The streams have to be out of a window before it closes.
+  dispatch({ type: 'openScreens', others: others.map(([name]) => name) });
+  sync();
+  for (const pane of old) {
+    if (panes.includes(pane)) continue;
+    pane.board?.webContents.close();
+    pane.board = undefined;
+    retire(pane.window);
+  }
+}
+
+/** Screens come and go in several steps, so look when it has been quiet for a moment. */
+function updateScreensSoon(): void {
+  clearTimeout(screensTimer);
+  screensTimer = setTimeout(updateScreens, 500);
+}
+
+function openPane(name: string, display: Display): Pane {
+  const window = createScreenWindow(display, uiPreferences());
+  guardUi(window.webContents);
+  window.on('resize', arrange);
+  window.on('close', (event) => {
+    if (quitting || !win) return;
+    event.preventDefault();
+    choose(state.chosen.filter((n) => n !== name));
+  });
+  void window.loadFile(join(__dirname, 'index.html'), { query: { screen: 'other' } });
+  coverScreen(window);
+  return { window, screen: name };
 }
 
 function keepAwake(on: boolean): void {
@@ -252,7 +419,8 @@ function next<T>(options: readonly T[], current: T): T {
   return options[(options.indexOf(current) + 1) % options.length] as T;
 }
 
-function run(command: Command): boolean {
+/** Carries out what a page of the app asks for. `from` is the screen that page is on. */
+function run(command: Command, from: number): boolean {
   switch (command.type) {
     case 'add': {
       const url = parseStreamUrl(String(command.input));
@@ -270,10 +438,25 @@ function run(command: Command): boolean {
       dispatch({ type: 'swap', id: command.id, with: command.with });
       return true;
     case 'resize':
-      resize(command.id, command.edges);
+      resize(from, command.id, command.edges);
       return true;
     case 'resetSizes':
-      dispatch({ type: 'resetSizes' });
+      dispatch({ type: 'resetSizes', screen: from });
+      return true;
+    case 'dragOver':
+      setGoal(target(from, command));
+      return true;
+    case 'drop':
+      drop(from, command.id, command);
+      return true;
+    case 'dragEnd':
+      setGoal(null);
+      return true;
+    case 'nextScreen':
+      moveToNextScreen(command.id);
+      return true;
+    case 'chooseScreens':
+      openScreensMenu();
       return true;
     case 'toggleFavourite':
       dispatch({ type: 'toggleFavourite', url: String(command.url) });
@@ -295,7 +478,9 @@ function run(command: Command): boolean {
       tiles.get(command.id)?.followBlocked();
       return true;
     case 'layout':
-      if (LAYOUTS.includes(command.layout)) dispatch(command);
+      if (LAYOUTS.includes(command.layout)) {
+        dispatch({ type: 'layout', layout: command.layout, screen: from });
+      }
       return true;
     case 'sound':
       if (SOUND_MODES.includes(command.sound)) dispatch(command);
@@ -313,14 +498,21 @@ function tileOf(contentsId: number): Tile | undefined {
 }
 
 function registerIpc(): void {
-  const fromUi = (event: IpcMainInvokeEvent) =>
-    [win?.webContents, board?.webContents].some(
-      (ui) => ui && event.sender === ui && event.senderFrame === ui.mainFrame,
+  /** The screen of the app's own page that is asking, or -1 for any other page. */
+  const senderScreen = (event: IpcMainInvokeEvent) =>
+    panes.findIndex(({ window, board }) =>
+      [window, board].some(
+        (ui) =>
+          ui && event.sender === ui.webContents && event.senderFrame === ui.webContents.mainFrame,
+      ),
     );
 
-  ipcMain.handle('ui:command', (event, command: Command) => fromUi(event) && run(command));
+  ipcMain.handle('ui:command', (event, command: Command) => {
+    const from = senderScreen(event);
+    return from >= 0 && run(command, from);
+  });
   ipcMain.handle('ui:ready', (event) => {
-    if (fromUi(event)) publish();
+    if (senderScreen(event) >= 0) publish();
   });
   // Stream pages can only ask for their own tile's settings and say how their video is doing.
   ipcMain.handle('tile:hello', (event) => tileOf(event.sender.id)?.getConfig() ?? null);
@@ -377,9 +569,12 @@ function mainStream(): Stream | undefined {
 }
 
 function createWindow(): void {
+  const [width, height] = [1440, 850];
+  const home = namedDisplays().get(state.home);
   win = new BrowserWindow({
-    width: 1440,
-    height: 850,
+    width,
+    height,
+    ...(home ? centredOn(home, width, height) : {}),
     minWidth: 640,
     minHeight: 400,
     title: 'MultiView Streamer',
@@ -388,22 +583,31 @@ function createWindow(): void {
     trafficLightPosition: { x: 14, y: 13 },
     webPreferences: uiPreferences(),
   });
+  panes = [{ window: win }];
   guardUi(win.webContents);
   win.on('resize', arrange);
   win.on('enter-full-screen', arrange);
   win.on('leave-full-screen', arrange);
+  win.on('move', updateScreensSoon);
   win.on('closed', () => {
+    const [own, ...others] = panes;
     win = undefined;
+    panes = [];
     save();
-    board?.webContents.close();
-    board = undefined;
+    clearTimeout(screensTimer);
+    for (const { board } of [own, ...others].filter((p) => p !== undefined)) {
+      board?.webContents.close();
+    }
+    for (const { window } of others) if (!window.isDestroyed()) window.destroy();
     for (const tile of tiles.values()) tile.close();
     tiles.clear();
+    hosts.clear();
     clearInterval(peekTimer);
     keepAwake(false);
   });
   void win.loadFile(join(__dirname, 'index.html'));
   sync();
+  updateScreens();
 }
 
 function installMenu(): void {
@@ -430,8 +634,19 @@ function installMenu(): void {
       toggleFillMain: withMain((s) => dispatch({ type: 'toggleFill', id: s.id })),
       toggleMuteMain: withMain((s) => toggleMute(s.id)),
       toggleAdsMain: withMain((s) => toggleAds(s.id)),
-      toggleLayout: () => dispatch({ type: 'layout', layout: next(LAYOUTS, state.layout) }),
-      toggleArranging: () => setArranging(!board),
+      toggleLayout: () => {
+        // On the screen that the user is working on.
+        const focused = BrowserWindow.getFocusedWindow();
+        const index = Math.max(
+          0,
+          panes.findIndex((p) => p.window === focused),
+        );
+        const { layout } = viewOf(state, index);
+        dispatch({ type: 'layout', layout: next(LAYOUTS, layout), screen: index });
+      },
+      toggleArranging: () => setArranging(!arranging),
+      chooseScreens: openScreensMenu,
+      moveMainToNextScreen: withMain((s) => moveToNextScreen(s.id)),
       cycleSound: () => dispatch({ type: 'sound', sound: next(SOUND_MODES, state.sound) }),
       toggleToolbar: () => setToolbar(!toolbarVisible),
     }),
@@ -443,6 +658,9 @@ if (app.requestSingleInstanceLock()) {
     if (win?.isMinimized()) win.restore();
     win?.focus();
   });
+  app.on('before-quit', () => {
+    quitting = true;
+  });
   app.on('window-all-closed', () => app.quit());
   void app.whenReady().then(() => {
     stateFile = join(app.getPath('userData'), 'streams.json');
@@ -451,6 +669,9 @@ if (app.requestSingleInstanceLock()) {
     registerIpc();
     installMenu();
     createWindow();
+    screen.on('display-added', updateScreensSoon);
+    screen.on('display-removed', updateScreensSoon);
+    screen.on('display-metrics-changed', updateScreensSoon);
   });
 } else {
   app.quit();

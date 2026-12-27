@@ -11,6 +11,8 @@ export interface MenuActions {
   toggleAdsMain(): void;
   toggleLayout(): void;
   toggleArranging(): void;
+  chooseScreens(): void;
+  moveMainToNextScreen(): void;
   cycleSound(): void;
   toggleToolbar(): void;
 }
@@ -63,6 +65,16 @@ export function buildMenu(actions: MenuActions): Menu {
       submenu: [
         { label: 'One Large / Equal', accelerator: 'CmdOrCtrl+L', click: actions.toggleLayout },
         { label: 'Arrange Streams', accelerator: 'CmdOrCtrl+D', click: actions.toggleArranging },
+        {
+          label: 'Choose Screens…',
+          accelerator: 'CmdOrCtrl+Shift+F',
+          click: actions.chooseScreens,
+        },
+        {
+          label: 'Move Main to Next Screen',
+          accelerator: 'CmdOrCtrl+Shift+D',
+          click: actions.moveMainToNextScreen,
+        },
         {
           label: 'Show or Hide Toolbar',
           accelerator: 'CmdOrCtrl+B',

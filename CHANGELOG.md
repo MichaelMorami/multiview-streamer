@@ -2,6 +2,31 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), plus a section on what is broken.
 
+## [0.5.0-alpha.1] - 2026-12-27
+
+### Added
+
+- **Screens** (Cmd+Shift+F) chooses which connected screens the app uses. The others stay free for
+  other work. At first the main stream stays in the app's window and the others share the rest.
+- Any screen can hold any number of streams, with its own layout and sizes. In **Arrange**, drag a
+  stream to another screen to add it there, or onto the middle of a stream to trade places.
+- Choosing a new main stream trades it with the current one, also across screens.
+- Each stream has a button that moves it to the next screen, and Cmd+Shift+D moves the main one.
+- On another screen, the streams can leave full screen and be a normal window. Closing that window
+  frees the screen.
+- Unplugging a screen brings its streams back to the app's window without reloading them. They
+  return when the screen does.
+
+### Broken or limited
+
+- The tests run on Linux with an imitation second screen, not on a Mac with two.
+- On macOS, **Displays have separate Spaces** (System Settings → Desktop & Dock) has to be on, as it
+  is by default. Otherwise a window in full screen turns the other screens black.
+- At most eight screens are used, and two of the same model are told apart by their position. The toolbar is only on the screen of the app's window.
+- While a stream is dragged to another screen, its picture stops at the edge. The place where it
+  would land lights up.
+- Everything listed under 0.4.0 still applies.
+
 ## [0.4.0] - 2026-12-27
 
 Everything from the six 0.4.0 alphas, now stable. The app is the same as 0.4.0-alpha.6. Compared
