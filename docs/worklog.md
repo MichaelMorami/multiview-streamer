@@ -15,7 +15,7 @@ Tokens: 12000
 node scripts/worklog.mjs start [time]     # when starting, or the ISO time the work began
 node scripts/worklog.mjs trailers [n]     # paste the output at the end of the commit message
 npm run worklog > worklog.csv             # every commit: release, time, lines, subject
-node scripts/worklog.mjs summary v0.1.0   # totals for one release
+node scripts/worklog.mjs summary v0.1.0   # totals for one release (a stable one includes its alphas)
 ```
 
 Each GitHub release shows its totals and has the full `worklog.csv` attached.

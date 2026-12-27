@@ -22,7 +22,48 @@ The format follows [Keep a Changelog](https://keepachangelog.com), plus a sectio
 - At most four screens are used. The toolbar is only on the screen of the app's window.
 - While a stream is dragged to another screen, its picture stops at the edge. The place where it
   would land lights up.
-- Everything listed under 0.4.0-alpha.6 still applies.
+- Everything listed under 0.4.0 still applies.
+
+## [0.4.0] - 2026-12-27
+
+Everything from the six 0.4.0 alphas, now stable. The app is the same as 0.4.0-alpha.6. Compared
+with 0.3.0:
+
+### Added
+
+- **Arrange** (Cmd+D): drag a stream onto another to swap them, or drag an edge to resize. Your
+  sizes are remembered for each layout and number of streams.
+- Favourite sites: star a stream's site and open it later with one click. Until a video plays, links
+  to the same site open in the tile, so you can browse from a favourite to a match.
+- **Reopen Closed Stream** (Cmd+Shift+T) brings back the last 20 streams you removed, one by one.
+- Streams also reload when the player shows an error, goes dark or stands still.
+
+### Changed
+
+- Failed streams reload within seconds: about 2 after an error, 5 after going dark, 8 after freezing
+  and 15 when the picture stands still.
+
+### Fixed
+
+- The advert blocker in 0.3.0 broke many players, because it misread one rule in the public lists.
+- A stream in a small tile no longer looks to its page as if developer tools were open, which can
+  make a player refuse to play.
+
+### Broken or limited
+
+- On some Macs the app freezes at the start, without a message, when a browser downloaded it. This
+  affects every version. Install it with the command in the README instead.
+- Services with copy protection (DRM) will probably not play, and some other streams that work in
+  Chrome may still show an error here.
+- Adverts inside the video itself still show, and others can show until the video starts.
+- A picture that does not move, such as a half-time card, is reloaded too: after 15 seconds, then
+  after 5 more minutes, then every 15. So is a connection that needs over 8 seconds to catch up.
+- Error messages are recognised in English only, and not when they cover a paused video.
+- A reopened stream loads its page again, so it does not continue where it was.
+- A favourite is the site's front page, not the page you were on. A link that opens a new window on
+  a different site is blocked as a pop-up.
+- A video is never stretched, so a tile that is not 16:9 has black bars. While arranging, clicks do
+  not reach the streams.
 
 ## [0.4.0-alpha.6] - 2026-12-27
 
