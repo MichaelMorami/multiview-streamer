@@ -2,7 +2,7 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), plus a section on what is broken.
 
-## [0.5.0-alpha.4] - 2026-12-27
+## [0.5.0-alpha.2] - 2026-12-27
 
 ### Added
 
@@ -13,7 +13,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com), plus a sectio
 
 - On a screen with **one large**, choosing a stream as the main one now makes it large there. From a
   screen with equal tiles it still trades places with the main stream.
-- In a window up to 1600 pixels wide, the buttons show only their setting, to leave room for the streams.
+- In a window up to 1600 pixels wide, the buttons show only their setting, to leave room for the
+  streams.
 - Shortcuts such as Cmd+N, Cmd+L and Cmd+B work on the screen you are using.
 
 ### Broken or limited
