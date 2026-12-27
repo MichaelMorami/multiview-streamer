@@ -1,5 +1,6 @@
 #!/bin/bash
-# Tests, packages, tags and publishes every version on main that is not out yet, oldest first.
+# Tests, packages, tags and publishes every version on main that is not out yet, oldest first, and
+# checks that the published version installs and opens.
 # With a version, such as "npm run release 0.4.0-alpha.2", only that one. Run on a Mac.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -66,6 +67,11 @@ release() {
   fi
   cd "$here"
   git worktree remove --force "$work/source"
+
+  # What people get, which the checks above cannot see: they start an app that was never downloaded.
+  "$here/scripts/test-install.sh" "$version" 2>&1 | tee -a "$here/release.log" ||
+    fail "$tag is published, but the check of installing and opening it failed. Do not install it yet.
+The details are in release.log. To check again: npm run test:install $version"
 }
 
 done=0

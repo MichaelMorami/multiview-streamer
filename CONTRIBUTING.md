@@ -34,8 +34,12 @@ Versions follow [Semantic Versioning](https://semver.org):
 2. Merge it, then on a Mac with Apple silicon run `git checkout main && git pull && npm run release`.
    For each version on `main` that is not out yet, oldest first, it repeats all checks, packages the
    app for both kinds of Mac, and only then tags the commit and publishes it with those notes and
-   the work log. `npm run release 0.3.0` does just that one. It needs the
-   [GitHub CLI](https://cli.github.com), signed in. If it stops, the details are in `release.log`.
+   the work log. Then it installs the published version in a temporary folder and checks that it
+   opens; your own copy can stay open. If only that fails, the version is already out: do not
+   install it, and publish the fix under a new number. `npm run test:install` repeats just this
+   check, for the newest version or the one you name. `npm run release 0.3.0` publishes just that
+   one. It needs the [GitHub CLI](https://cli.github.com), signed in. If it stops, the details are in
+   `release.log`.
 
 GitHub shows alphas and betas as pre-releases.
 
