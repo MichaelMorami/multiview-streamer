@@ -36,7 +36,6 @@ const emptyHint = byId('empty-hint');
 const screensButton = byId('screens');
 const resetButton = byId('reset-sizes');
 const arrangeButton = byId('arrange');
-const statsButton = byId('stats');
 const layoutButton = byId('layout');
 const soundButton = byId('sound');
 const hideButton = byId('hide');
@@ -211,6 +210,8 @@ function render(snapshot: Snapshot): void {
     : 'Keep the toolbar in view';
   const view = viewOf(state, snapshot.screen);
   empty.hidden = view.streams.length > 0;
+  // A stats panel that stays open takes the rest.
+  empty.style.right = `${innerWidth - snapshot.stage.width}px`;
   emptyHint.textContent =
     state.streams.length > 0
       ? 'Add a stream to this screen, or choose Arrange on any screen and drag one here.'
@@ -221,8 +222,6 @@ function render(snapshot: Snapshot): void {
   arrangeButton.hidden = !canArrange(state);
   arrangeButton.textContent = snapshot.arranging ? 'Done' : 'Arrange';
   arrangeButton.classList.toggle('primary', snapshot.arranging);
-  statsButton.classList.toggle('primary', snapshot.panel.shown);
-  statsButton.hidden = snapshot.screen !== 0;
   label(layoutButton, 'Layout: ', view.layout === 'focus' ? 'one large' : 'equal');
   label(soundButton, 'Sound: ', SOUND_LABELS[state.sound]);
 
@@ -309,10 +308,6 @@ resetButton.addEventListener('click', () => void api.send({ type: 'resetSizes' }
 arrangeButton.title = 'Drag streams to other places, and their edges to resize them';
 arrangeButton.addEventListener('click', () => {
   if (latest) void api.send({ type: 'arranging', on: !latest.arranging });
-});
-statsButton.title = 'Show or hide a page such as live scores over the right side';
-statsButton.addEventListener('click', () => {
-  if (latest) void api.send({ type: 'panel', on: !latest.panel.shown });
 });
 layoutButton.addEventListener('click', () => {
   if (!latest) return;

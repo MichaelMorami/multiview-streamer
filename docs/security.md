@@ -32,8 +32,8 @@ worst result is a wrong element enlarged in its own tile, or its own tile reload
 
 ## The stats panel
 
-Its page is locked down like a stream and shares their browser profile, so a login there is kept.
-Stream pages cannot read it, because it belongs to another site. The buttons above it are a page of
+Each screen's page is locked down like a stream and shares their browser profile, so a login there is kept.
+Stream pages cannot read it, because it belongs to another site. The bar above it is a page of
 the app's own, and the only new one that commands are accepted from.
 
 ## Data

@@ -14,7 +14,7 @@ main process (src/main)         owns the state, the windows and the streams
  ├─ main.ts    commands, menu actions, permissions, where each tile goes
  ├─ screens.ts windows that fill the other screens
  ├─ adblock.ts which requests are for adverts
- ├─ panel.ts   the stats panel, which holds one more tile
+ ├─ panel.ts   the stats panel of a screen, which holds one more tile
  ├─ tile.ts    one stream: its view, what its page may do, when to reload it
  └─ store.ts   streams.json in the app's data folder
 interface (src/ui)              draws the toolbar, placeholders and drag layer; sends commands, holds no state
@@ -47,14 +47,26 @@ a see-through page of the app's own (`board.ts`) there, and removes it afterward
 
 ## Stats panel
 
-One page of the user's choice lies over the right side of the streams for a quick look (`panel.ts`).
-It covers them instead of making room, because otherwise every video would change size twice for each
-look. It is 420 pixels wide, where sites show their phone layout.
+Every screen has a panel at its right side for one page of the user's choice (`panel.ts`). The Dock
+is the model:
+
+- **Hiding on (default):** it slides out over the streams when the pointer rests at the edge, and goes
+  in shortly after the pointer leaves. It covers the streams instead of making room, because
+  otherwise every video would change size twice for each look. Opened with the keyboard, it stays
+  until the pointer has been there and left.
+- **Hiding off:** it takes its width from `stage()`, so layouts and Arrange need not know about it.
+
+The streams keep pointer events to themselves, so `panel.ts` looks where the pointer is several times
+a second. It has to rest at the edge for a moment, because it also passes there on its way to
+another screen. Nothing is loaded before the panel first comes out. Going in takes it out of the
+window without closing it, so the site keeps its place.
+
+The first width is 420 pixels, where sites show their phone layout. Page, width and hiding are kept
+with the screen's layout.
 
 The page is a tile, so the same locks and reloads apply, but its helper gets no settings: it enlarges
 nothing, and a video in the page never causes a reload. Around it is a page of the app's own
-(`panel.html`) with the buttons. Hiding takes both out of the window without closing them, so the
-site keeps its place. The panel and Arrange exclude each other, because both lie over the streams.
+(`panel.html`) with a slim bar and the edge for dragging.
 
 ## Several screens
 

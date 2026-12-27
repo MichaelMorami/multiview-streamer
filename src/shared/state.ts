@@ -1,4 +1,5 @@
 import { focusLayout, gridLayout, place, type Rect } from './layout';
+import { DEFAULT_PANEL, type PanelSettings, parsePanel } from './panel';
 import { areShares } from './resize';
 import { isWebUrl, siteOf } from './url';
 
@@ -36,6 +37,8 @@ export interface ScreenLayout {
   layout: Layout;
   /** Sizes set by hand, for each layout and number of streams, as shares of the stage. */
   sizes: Record<string, Rect[]>;
+  /** Missing until the user has changed something about it. */
+  panel?: PanelSettings;
 }
 
 /** A stream that was removed, with what it takes to put it back as it was. */
@@ -54,8 +57,6 @@ export interface AppState extends ScreenLayout {
   favourites: string[];
   /** Removed streams, the latest last. */
   closed: ClosedStream[];
-  /** The page that the stats panel starts with. */
-  statsUrl: string | null;
   /** The name of the screen that the app's window was last on. */
   home: string;
   /** The names of the other screens that the user chose, whether or not they are connected. */
@@ -79,7 +80,7 @@ export type Action =
   | { type: 'resize'; sizes: Rect[]; screen?: number }
   | { type: 'resetSizes'; screen?: number }
   | { type: 'toggleFavourite'; url: string }
-  | { type: 'statsPage'; url: string }
+  | { type: 'panel'; change: Partial<PanelSettings>; screen: number }
   | { type: 'layout'; layout: Layout; screen?: number }
   | { type: 'home'; name: string }
   | { type: 'choose'; names: string[] }
@@ -96,7 +97,6 @@ export const EMPTY_STATE: AppState = {
   sizes: {},
   favourites: [],
   closed: [],
-  statsUrl: null,
   home: '',
   chosen: [],
   openScreens: [HOME],
@@ -129,6 +129,12 @@ function setLayout(state: AppState, screen: number, change: Partial<ScreenLayout
   const name = nameOf(state, screen);
   const own = { ...(state.screens[name] ?? NEW_SCREEN), ...change };
   return { ...state, screens: { ...state.screens, [name]: own } };
+}
+
+/** The stats panel of a screen. A new one starts with the page that the app's window has. */
+export function panelOf(state: AppState, screen: number): PanelSettings {
+  const own = screen === 0 ? state.panel : state.screens[nameOf(state, screen)]?.panel;
+  return own ?? { ...DEFAULT_PANEL, url: state.panel?.url ?? null };
 }
 
 /** Whether there is anything to drag, or anywhere to drag it to. */
@@ -283,8 +289,10 @@ export function reduce(state: AppState, action: Action): AppState {
       if (state.favourites.length >= MAX_FAVOURITES) return state;
       return { ...state, favourites: [...state.favourites, site] };
     }
-    case 'statsPage':
-      return isWebUrl(action.url) ? { ...state, statsUrl: action.url } : state;
+    case 'panel': {
+      const { screen, change } = action;
+      return setLayout(state, screen, { panel: { ...panelOf(state, screen), ...change } });
+    }
     case 'layout':
       return setLayout(state, action.screen ?? 0, { layout: action.layout });
     case 'home': {
@@ -406,8 +414,12 @@ function parseSizes(raw: unknown): AppState['sizes'] {
 }
 
 function parseLayout(raw: unknown, fallback: Layout): ScreenLayout {
-  const { layout, sizes } = (raw ?? {}) as Record<string, unknown>;
-  return { layout: oneOf(LAYOUTS, layout, fallback), sizes: parseSizes(sizes) };
+  const { layout, sizes, panel } = (raw ?? {}) as Record<string, unknown>;
+  return {
+    layout: oneOf(LAYOUTS, layout, fallback),
+    sizes: parseSizes(sizes),
+    ...(panel ? { panel: parsePanel(panel) } : {}),
+  };
 }
 
 function parseNames(raw: unknown): string[] {
@@ -447,7 +459,6 @@ export function parseState(raw: unknown): AppState {
     ...parseLayout(data, EMPTY_STATE.layout),
     favourites: parseFavourites(data.favourites),
     closed: parseClosed(data.closed),
-    statsUrl: typeof data.statsUrl === 'string' && isWebUrl(data.statsUrl) ? data.statsUrl : null,
     sound: oneOf(SOUND_MODES, data.sound, EMPTY_STATE.sound),
     home: isScreenName(data.home) ? data.home : EMPTY_STATE.home,
     chosen: parseNames(data.chosen),

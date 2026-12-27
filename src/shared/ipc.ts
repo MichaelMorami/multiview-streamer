@@ -15,10 +15,17 @@ export interface TileInfo {
   screen: number;
 }
 
-/** The stats panel. It has no page until the user has chosen one and opened the panel. */
+/** The stats panel of a screen. It has no page until the user has chosen one. */
 export interface PanelInfo {
-  shown: boolean;
-  page: { url: string; title: string; status: TileStatus; blockedUrl: string | null } | null;
+  out: boolean;
+  pinned: boolean;
+  page: {
+    url: string;
+    title: string;
+    status: TileStatus;
+    blockedUrl: string | null;
+    canGoBack: boolean;
+  } | null;
 }
 
 export interface Snapshot {
@@ -70,8 +77,10 @@ export type Command =
   | { type: 'resize'; id: string; edges: { edge: Edge; to: number }[] }
   | { type: 'resetSizes' }
   | { type: 'toggleFavourite'; url: string }
-  | { type: 'arranging' | 'panel'; on: boolean }
+  | { type: 'arranging' | 'panelPin' | 'panelHold'; on: boolean }
   | { type: 'panelPage'; input: string }
+  /** While the user drags the edge of the panel, and at the end. */
+  | { type: 'panelWidth'; width: number; done: boolean }
   | { type: 'panelHome' | 'panelBack' | 'panelReload' | 'panelFollow' }
   | { type: 'layout'; layout: Layout }
   | { type: 'sound'; sound: SoundMode }

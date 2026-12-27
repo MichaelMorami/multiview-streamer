@@ -6,19 +6,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com), plus a sectio
 
 ### Added
 
-- **Stats** (Cmd+I): a page of your choice, such as a live scores list, slides over the right side of
-  the window, and the same key hides it. While hidden it stays loaded and keeps its place. Links
-  within the site open in the panel, and **Home** goes back to the page you chose.
+- A **stats panel** on every screen, for a page of your choice such as a live scores list. It works
+  like the Dock. Rest the pointer at the right edge of the screen and it slides out over the streams;
+  move away and it hides. While hidden it stays loaded and keeps its place.
+- The pin in the panel, or Cmd+Shift+I, turns hiding off. The panel then stays open and the streams
+  make room.
+- Drag the panel's left edge to change its width.
+- Cmd+I shows or hides the panel on the screen you are using.
+- Links within the site open in the panel. Click its title to choose another page, and the house to go
+  back to the one you chose.
 
 ### Broken or limited
 
-- The panel covers what is under it. It cannot be pinned beside the streams yet.
-- It has one width, and does not follow the match in the main stream.
-- It is always silent.
+- It is always at the right side, does not follow the match in the main stream, and is always silent.
 - After a restart it begins at the page you chose, not where you left it.
+- Unplugging a screen closes its panel, which then loads again when the screen returns.
 - Tested with imitation pages on Linux only. A site can still refuse to work in the app.
-- With several screens, it opens on the app's window only.
-- Everything listed under 0.5.0-alpha.1 still applies.
+- Everything listed under 0.5.0-alpha.2 still applies.
 
 ## [0.5.0-alpha.2] - 2026-12-27
 

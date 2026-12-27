@@ -37,7 +37,8 @@ Anyway**, which can ask for an admin password.
 | Drag streams to other places, or drag their edges to resize | Arrange          | Cmd+D                           |
 | Choose which connected screens the app uses                 | Screens          | Cmd+Shift+F                     |
 | Move a stream to the next screen                            | its screens icon | Cmd+Shift+D (main)              |
-| Show or hide a stats page, such as live scores              | Stats            | Cmd+I                           |
+| Show a stats page, such as live scores                      | the right edge   | Cmd+I                           |
+| Keep the stats page open beside the streams, or hide it     | its pin          | Cmd+Shift+I                     |
 | Change what you hear                                        | Sound            | Cmd+Shift+S                     |
 | Mute one stream                                             | its speaker icon | Cmd+Shift+M (main)              |
 | Show the whole page, to log in or use the site's controls   | its page icon    | Cmd+E (main)                    |

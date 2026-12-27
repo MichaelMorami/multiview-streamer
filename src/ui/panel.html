@@ -11,25 +11,26 @@
     <link rel="stylesheet" href="panel.css" />
   </head>
   <body>
+    <div id="handle" title="Drag to change the width"></div>
     <header id="bar">
-      <button id="back" type="button">Back</button>
-      <button id="home" type="button" title="Go to the page you chose for this panel">Home</button>
-      <button id="reload" type="button">Reload</button>
-      <button id="change" type="button" title="Choose another page for this panel">Change</button>
-      <button id="close" type="button" title="Hide the panel. It keeps its place.">Hide</button>
+      <button id="back" type="button"></button>
+      <button id="home" type="button"></button>
+      <form id="page-form">
+        <button id="page-name" type="button" title="Click to choose another page"></button>
+        <input
+          id="page-input"
+          type="text"
+          placeholder="Paste a link, such as a live scores page"
+          aria-label="Page for this panel"
+          autocomplete="off"
+          spellcheck="false"
+          hidden
+        />
+      </form>
+      <button id="follow" type="button" hidden></button>
+      <button id="reload" type="button"></button>
+      <button id="pin" type="button"></button>
     </header>
-    <form id="page-form" hidden>
-      <input
-        id="page-input"
-        type="text"
-        placeholder="Paste a link"
-        aria-label="Page for this panel"
-        autocomplete="off"
-        spellcheck="false"
-      />
-      <button type="submit" class="primary">Use</button>
-      <button id="page-cancel" type="button">Cancel</button>
-    </form>
     <main>
       <p id="message" role="status"></p>
       <button id="again" type="button" hidden>Try again</button>

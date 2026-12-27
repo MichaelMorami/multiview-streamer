@@ -12,6 +12,7 @@ export interface MenuActions {
   toggleLayout(): void;
   toggleArranging(): void;
   togglePanel(): void;
+  togglePanelPin(): void;
   chooseScreens(): void;
   moveMainToNextScreen(): void;
   cycleSound(): void;
@@ -67,6 +68,11 @@ export function buildMenu(actions: MenuActions): Menu {
         { label: 'One Large / Equal', accelerator: 'CmdOrCtrl+L', click: actions.toggleLayout },
         { label: 'Arrange Streams', accelerator: 'CmdOrCtrl+D', click: actions.toggleArranging },
         { label: 'Show or Hide Stats', accelerator: 'CmdOrCtrl+I', click: actions.togglePanel },
+        {
+          label: 'Keep Stats Open or Hide Them',
+          accelerator: 'CmdOrCtrl+Shift+I',
+          click: actions.togglePanelPin,
+        },
         {
           label: 'Choose Screens…',
           accelerator: 'CmdOrCtrl+Shift+F',
