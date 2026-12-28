@@ -85,6 +85,7 @@ npm run check      # lint, types, unit tests
 npm run test:e2e   # drives the real app against local test pages
 npm run test:mac   # tests, packages and starts the Mac app (on a Mac)
 npm run test:update # only: does the packaged app update itself (after npm run dist)
+npm run try:update # opens an older trial copy, so that you can click through an update yourself
 npm run release    # does that, then publishes the version (maintainer)
 ```
 

@@ -25,6 +25,7 @@
     "worklog": "node scripts/worklog.mjs report",
     "test:mac": "scripts/test-mac.sh",
     "test:install": "scripts/test-install.sh",
+    "try:update": "npm ci && npm run dist && node scripts/test-update.mjs --by-hand",
     "test:update": "node scripts/test-update.mjs",
     "release": "scripts/release.sh"
   },
