@@ -77,6 +77,9 @@ function render(): void {
     message.textContent = 'Paste the link of the page you want here, such as live scores.';
   } else if (page.status === 'failed') {
     message.textContent = `${hostOf(page.url)} did not load.`;
+  } else if (page.status === 'dangerous') {
+    message.textContent =
+      'The app did not open this page. Its site is on a list of dangerous ones, used for scams or malware.';
   } else if (page.status === 'asking' && page.blockedUrl) {
     message.textContent = `${hostOf(page.url)} wants to send you to ${hostOf(page.blockedUrl)}, which is another site. The arrow above takes you there.`;
   } else {

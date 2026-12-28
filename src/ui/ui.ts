@@ -195,7 +195,12 @@ function placeholder(stream: Stream, info: TileInfo) {
   element.style.height = `${rect.height}px`;
   const text = document.createElement('span');
   const host = hostOf(stream.url);
-  if (info.status === 'asking' && info.blockedUrl) {
+  if (info.status === 'dangerous') {
+    text.textContent =
+      'The app did not open this page. Its site is on a list of dangerous ones, used for scams or malware.';
+    const go = { type: 'openAnyway', id: stream.id } as const;
+    element.append(text, button('Open anyway', 'Open anyway', go));
+  } else if (info.status === 'asking' && info.blockedUrl) {
     const next = hostOf(info.blockedUrl);
     text.textContent = `${host} wants to send you to ${next}, which is another site.`;
     const go = { type: 'followBlocked', id: stream.id, url: info.blockedUrl } as const;

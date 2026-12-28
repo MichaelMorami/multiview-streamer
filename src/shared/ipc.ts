@@ -4,7 +4,7 @@ import type { Edge } from './resize';
 import type { AppState, Layout, SoundMode } from './state';
 import type { UpdateInfo } from './update';
 
-export type TileStatus = 'loading' | 'ready' | 'reconnecting' | 'failed' | 'asking';
+export type TileStatus = 'loading' | 'ready' | 'reconnecting' | 'failed' | 'asking' | 'dangerous';
 
 export interface TileInfo {
   title: string;
@@ -71,6 +71,7 @@ export type Command =
     }
   /** With the address that the user was shown. */
   | { type: 'followBlocked'; id: string; url: string }
+  | { type: 'openAnyway'; id: string }
   | { type: 'panelFollow'; url: string }
   /** While dragging, and at its end. The position is counted from the sender's stage. */
   | { type: 'dragOver' | 'drop'; id: string; x: number; y: number }

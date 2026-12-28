@@ -2,6 +2,21 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), plus a section on what is broken.
 
+## [0.5.0-alpha.8] - 2026-12-28
+
+### Added
+
+- **Known dangerous sites are refused.** The app fetches a free public list of about 260,000 sites reported for malware,
+  fake sign-in pages and scams, once a day. A tile that was going to one says so, and offers **Open anyway**. What you
+  watch is compared on your computer and sent nowhere.
+
+### Broken or limited
+
+- No list knows every dangerous site, and a harmless one can be on it by mistake. **Open anyway** lasts until you close the app.
+- The stats panel refuses such sites too, without a way to open them anyway.
+- On the very first start, nothing is refused until the list has arrived.
+- Everything listed under 0.5.0-alpha.7 still applies.
+
 ## [0.5.0-alpha.7] - 2026-12-28
 
 ### Added

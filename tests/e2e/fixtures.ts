@@ -123,6 +123,9 @@ export interface Site {
   stubborn: string;
   adverts: string;
   adLists: string;
+  dangerList: string;
+  /** On a site from that list. */
+  danger: string;
   updates: Updates & { url: string };
   scores: string;
   /** A sign-in page. Its password field is at the top left, and below it one for a name. */
@@ -184,6 +187,7 @@ async function serve(): Promise<{ server: Server; site: Site }> {
       '/fine.js': '',
       '/video/index.js': '',
       '/list.txt': `/ad.js$script\n${MISREAD}\n`,
+      '/dangerous.txt': '! A list\n||danger.test^\n',
       '/elsewhere': page('Elsewhere'),
       '/scores': page('Live scores'),
       '/lineups': page('Lineups'),
@@ -229,6 +233,8 @@ async function serve(): Promise<{ server: Server; site: Site }> {
       login: `${own}/login`,
       framed: `${own}/framed`,
       adLists: `${own}/list.txt`,
+      dangerList: `${own}/dangerous.txt`,
+      danger: `http://www.danger.test:${port}/scores`,
       updates: { ...updates, url: own },
       hits: (path) => counts.get(path) ?? 0,
     },
@@ -259,6 +265,7 @@ export const test = base.extend<{ site: Site; mv: App }>({
           MV_STALL_MS: '3000',
           MV_STILL_MS: '5000',
           MV_AD_LISTS: site.adLists,
+          MV_DANGER_LIST: site.dangerList,
           MV_UPDATE_URL: site.updates.url,
           MV_UPDATE_KEY: site.updates.key,
         },
