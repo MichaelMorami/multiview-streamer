@@ -14,12 +14,6 @@ body {
   align-items: center;
   height: 30px;
   background: var(--bar);
-  -webkit-app-region: drag;
-}
-button,
-.tab,
-#edge {
-  -webkit-app-region: no-drag;
 }
 button:focus-visible,
 input:focus-visible {

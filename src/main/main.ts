@@ -17,7 +17,7 @@ import {
   type WebContentsView,
   type WebPreferences,
 } from 'electron';
-import { type BarSettings, barWidth } from '../shared/bar';
+import { type BarSettings, barWidth, menuCover } from '../shared/bar';
 import { columnHeightsAt, columnWidthAt, sideAt } from '../shared/drop';
 import type { Command, Goal, Snapshot, TileConfig } from '../shared/ipc';
 import type { Rect } from '../shared/layout';
@@ -71,6 +71,7 @@ declare const UPDATE_URL: string;
 const STALL_MS = Number(process.env.MV_STALL_MS) || 8_000;
 const STILL_MS = Number(process.env.MV_STILL_MS) || 15_000;
 const POINTER_CHECK_MS = 100;
+const DRAG_MS = 10;
 const REPLACE_MS = 2_000;
 /** What a streaming page may use. Everything else (camera, location, notifications…) is refused. */
 const ALLOWED_PERMISSIONS = new Set([
@@ -109,6 +110,7 @@ let pointerTimer: NodeJS.Timeout | undefined;
 /** The width of a toolbar while the user drags its edge. It becomes a setting at the end. */
 let draggedBar: { screen: number; width: number } | undefined;
 let buttonsShown = true;
+let dragTimer: NodeJS.Timeout | undefined;
 let saveTimer: NodeJS.Timeout | undefined;
 let sleepBlocker: number | undefined;
 let updater: Updater | undefined;
@@ -296,6 +298,11 @@ function createPane(window: BrowserWindow, name?: string): Pane {
       changed: () => {
         showWindowButtons();
         publish();
+      },
+      covered: () => {
+        if (process.platform !== 'darwin' || !window.isFullScreen()) return 0;
+        const { bounds, workArea } = screen.getDisplayMatching(window.getBounds());
+        return menuCover(bounds, workArea, window.getContentBounds().y);
       },
     }),
   };
@@ -599,6 +606,30 @@ function setBarWidth(index: number, wanted: number, done: boolean): void {
   arrange();
 }
 
+/**
+ * Moves the window along with the pointer. Electron can do that by itself for parts of a page, but
+ * on a Mac it did not for the toolbar, which is a view above the window's own page.
+ */
+function dragWindow(index: number, on: boolean): void {
+  clearInterval(dragTimer);
+  const window = panes[index]?.window;
+  if (!on || !window || window.isFullScreen()) return;
+  const start = screen.getCursorScreenPoint();
+  const [x = 0, y = 0] = window.getPosition();
+  dragTimer = setInterval(() => {
+    if (window.isDestroyed()) return clearInterval(dragTimer);
+    const now = screen.getCursorScreenPoint();
+    window.setPosition(x + now.x - start.x, y + now.y - start.y);
+  }, DRAG_MS);
+}
+
+function zoomWindow(index: number): void {
+  const window = panes[index]?.window;
+  if (!window || window.isFullScreen()) return;
+  if (window.isMaximized()) window.unmaximize();
+  else window.maximize();
+}
+
 function openAdd(index: number): void {
   const bar = panes[index]?.bar;
   bar?.show(true);
@@ -720,6 +751,12 @@ function run(command: Command, from: number): boolean {
       return true;
     case 'barShow':
       bar?.show(false);
+      return true;
+    case 'windowDrag':
+      dragWindow(from, command.on === true);
+      return true;
+    case 'windowZoom':
+      zoomWindow(from);
       return true;
     case 'barSide':
       dispatch({ type: 'bar', change: { side: command.side }, screen: from });
@@ -1013,6 +1050,7 @@ function createWindow(): void {
     tiles.clear();
     hosts.clear();
     clearInterval(pointerTimer);
+    clearInterval(dragTimer);
     keepAwake(false);
   });
   void win.loadFile(join(__dirname, 'index.html'));

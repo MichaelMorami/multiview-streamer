@@ -90,6 +90,9 @@ export type Command =
   /** The toolbar's page covers the window while it shows a list. */
   | { type: 'barCover'; on: boolean }
   | { type: 'barShow' }
+  /** The user drags the window by the toolbar, until it is off again. */
+  | { type: 'windowDrag'; on: boolean }
+  | { type: 'windowZoom' }
   | { type: 'barSide'; side: BarSettings['side'] }
   | { type: 'barHiding'; on: boolean }
   /** While the user drags the edge of the toolbar, and at the end. */

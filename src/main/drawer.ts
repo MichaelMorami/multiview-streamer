@@ -36,6 +36,8 @@ export interface DrawerHost {
   /** It is all the way in. */
   gone(): void;
   changed(): void;
+  /** The pointer is at the very edge. */
+  touched?(): void;
 }
 
 /**
@@ -124,6 +126,7 @@ export class Drawer {
     if (this.window.isDestroyed() || !this.window.isVisible() || this.host.pinned()) return;
     const from = this.pointer();
     const now = Date.now();
+    if (from >= 0 && from <= 1) this.host.touched?.();
     const near = !this.out && from >= 0 && from < NEAR;
     if (near !== this.near) {
       this.near = near;

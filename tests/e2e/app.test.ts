@@ -158,6 +158,43 @@ for (const side of ['top', 'left'] as const) {
   });
 }
 
+test('moves the window by an empty part of the toolbar, and not by a tab', async ({ mv, site }) => {
+  await mv.add(site.match);
+  /** Where the window went, because a window manager could refuse, and a test machine has none. */
+  const moves = await mv.app.evaluateHandle(({ BrowserWindow }) => {
+    const window = BrowserWindow.getAllWindows()[0] as Electron.BrowserWindow;
+    const moves: number[][] = [];
+    window.getPosition = () => [100, 200];
+    window.setPosition = (x, y) => void moves.push([x, y]);
+    return moves;
+  });
+  const last = () => moves.evaluate((all) => all.at(-1)?.join());
+  const point = (x: number, y: number) =>
+    mv.app.evaluate(
+      ({ screen }, p) => {
+        screen.getCursorScreenPoint = () => p;
+      },
+      { x, y },
+    );
+  await point(500, 300);
+  const press = (selector: string, type: string) =>
+    mv.bar.locator(selector).evaluate((element, type) => {
+      const bar = document.getElementById('toolbar') as HTMLElement;
+      bar.setPointerCapture = () => {};
+      element.dispatchEvent(new PointerEvent(type, { button: 0, pointerId: 1, bubbles: true }));
+    }, type);
+  await press('.tab .name', 'pointerdown');
+  await mv.ui.waitForTimeout(200);
+  expect(await last()).toBeUndefined();
+  await press('#tools', 'pointerdown');
+  await point(540, 290);
+  await expect.poll(last).toBe('140,190');
+  await press('#toolbar', 'lostpointercapture');
+  await point(900, 900);
+  await mv.ui.waitForTimeout(200);
+  expect(await last()).toBe('140,190');
+});
+
 test('keeps tabs at the side at the width that the user drags', async ({ mv, site }) => {
   await mv.add(site.match);
   await mv.menu('View', 'Tabs at the Top / at the Side');

@@ -413,6 +413,21 @@ resetButton.title = 'Let the app choose the sizes again';
 resetButton.addEventListener('click', send({ type: 'resetSizes' }));
 byId('done').addEventListener('click', send({ type: 'arranging', on: false }));
 
+/** The window moves with any part of the toolbar that is not for something else. */
+const bar = byId('toolbar');
+const isEmpty = ({ target }: Event) => !(target as Element).closest('button, .tab, #edge');
+bar.addEventListener('pointerdown', (event) => {
+  if (event.button !== 0 || !isEmpty(event)) return;
+  bar.setPointerCapture(event.pointerId);
+  void api.send({ type: 'windowDrag', on: true });
+});
+bar.addEventListener('lostpointercapture', (event) => {
+  if (event.target === bar) void api.send({ type: 'windowDrag', on: false });
+});
+bar.addEventListener('dblclick', (event) => {
+  if (isEmpty(event)) void api.send({ type: 'windowZoom' });
+});
+
 edge.addEventListener('pointerdown', (event) => {
   if (event.button !== 0 || !latest) return;
   edge.setPointerCapture(event.pointerId);

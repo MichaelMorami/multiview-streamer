@@ -49,6 +49,20 @@ export function besideBar(area: Rect, settings: BarSettings): Rect {
     : { ...area, x: area.x + width, width: area.width - width };
 }
 
+/** Of the title bar that macOS shows under its menu bar when a window is in full screen. */
+const TITLE_BAR = 32;
+/** For when the system does not say. It differs between versions and screens. */
+const LEAST_MENU_BAR = 30;
+
+/**
+ * How much of the top of a window the menu bar of macOS covers in full screen, when the pointer
+ * touches the top of the screen. A window can start lower, below a camera in the screen.
+ */
+export function menuCover(bounds: Rect, workArea: Rect, top: number): number {
+  const menuBar = Math.max(LEAST_MENU_BAR, workArea.y - bounds.y);
+  return Math.max(0, bounds.y + menuBar - top) + TITLE_BAR;
+}
+
 export function parseBar(raw: unknown): BarSettings {
   const { side, width, hiding } = (raw ?? {}) as Record<string, unknown>;
   return {

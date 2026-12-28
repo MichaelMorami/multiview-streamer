@@ -4,6 +4,7 @@ import {
   besideBar,
   DEFAULT_BAR,
   DEFAULT_BUTTONS,
+  menuCover,
   NARROW,
   parseBar,
   parseButtons,
@@ -31,6 +32,16 @@ describe('the toolbar', () => {
     expect(parseButtons(['sound', 'nonsense', 'sound', 4, 'layout'])).toEqual(['sound', 'layout']);
     expect(parseButtons([])).toEqual([]);
     expect(parseButtons('sound')).toEqual(DEFAULT_BUTTONS);
+  });
+
+  it('comes out below the menu bar of macOS in full screen', () => {
+    const screen = { x: 0, y: 0, width: 1920, height: 1080 };
+    expect(menuCover(screen, { ...screen, y: 34 }, 0)).toBe(34 + 32);
+    // Without a word from the system, and on a screen below another one.
+    expect(menuCover(screen, screen, 0)).toBe(30 + 32);
+    expect(menuCover({ ...screen, y: 900 }, { ...screen, y: 930 }, 900)).toBe(62);
+    // The window starts below the camera, where the menu bar is too.
+    expect(menuCover(screen, { ...screen, y: 38 }, 38)).toBe(32);
   });
 
   it('is kept for each screen, and starts out like that of the app window', () => {

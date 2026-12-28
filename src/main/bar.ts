@@ -10,6 +10,8 @@ const HINT = { length: 68, depth: 14 };
 
 export interface BarHost extends PageHost {
   changed(): void;
+  /** How much of the window's top the system covers while the pointer touches that. */
+  covered(): number;
 }
 
 /**
@@ -25,6 +27,8 @@ export class Toolbar {
   private area: Rect = { x: 0, y: 0, width: 0, height: 0 };
   /** It has a list open, for which its page covers the whole window. A click beside it closes that. */
   private covering = false;
+  /** How far below the top it comes out, so that the menu bar of macOS does not cover it. */
+  private lowered = 0;
   /** A menu of the system is open, or the user is dragging the edge. */
   private held = false;
 
@@ -40,7 +44,11 @@ export class Toolbar {
       place: () => {
         const { side } = this.settings;
         const { width, height } = this.rect;
-        return { edge: side, area: this.area, depth: side === 'top' ? height : width };
+        return {
+          edge: side,
+          area: this.area,
+          depth: side === 'top' ? this.lowered + height : width,
+        };
       },
       pinned: () => !this.settings.hiding,
       free: () => true,
@@ -48,7 +56,10 @@ export class Toolbar {
       show: () => this.show(false),
       hide: () => this.hide(),
       draw: () => this.draw(),
-      gone: () => {},
+      gone: () => {
+        this.lowered = 0;
+      },
+      touched: () => this.lower(),
       changed: host.changed,
     });
   }
@@ -70,7 +81,15 @@ export class Toolbar {
   }
 
   private get rect(): Rect {
-    return barRect(this.area, this.settings);
+    const rect = barRect(this.area, this.settings);
+    return { ...rect, y: rect.y + this.lowered };
+  }
+
+  private lower(): void {
+    const lowered = this.settings.side === 'top' ? this.host.covered() : 0;
+    if (lowered === this.lowered) return;
+    this.lowered = lowered;
+    this.draw();
   }
 
   /** Whether it lies over this place in the window. */
@@ -85,6 +104,7 @@ export class Toolbar {
     const hides = settings.hiding && !this.settings.hiding;
     this.area = area;
     this.settings = settings;
+    if (!settings.hiding || settings.side !== 'top') this.lowered = 0;
     if (!settings.hiding && !this.drawer.out) this.drawer.open(false);
     if (hides) this.drawer.release();
     this.draw();
@@ -148,14 +168,15 @@ export class Toolbar {
     );
     this.view.setVisible(slid > 0);
     if (this.covering) {
-      this.view.setBounds(area);
+      const { lowered } = this;
+      this.view.setBounds({ ...area, y: area.y + lowered, height: area.height - lowered });
       return;
     }
     const away = 1 - slid;
     this.view.setBounds({
       ...rect,
       x: rect.x - (top ? 0 : Math.round(rect.width * away)),
-      y: rect.y - (top ? Math.round(rect.height * away) : 0),
+      y: rect.y - (top ? Math.round((this.lowered + rect.height) * away) : 0),
     });
   }
 }

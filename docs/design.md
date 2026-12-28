@@ -88,6 +88,10 @@ view of its own above the streams, because it can lie over them.
 - **Lists and menus.** For its own lists the toolbar's page grows to the whole window, so a click beside a list closes
   it and never reaches a stream. Everything else is a menu of the system.
 
+**Two things about macOS.** Marking parts of the toolbar's page as draggable did not move the window on a Mac, so the
+toolbar says when it is dragged and `main.ts` moves the window. In full screen, the menu bar comes down when the
+pointer touches the top, so a toolbar hidden there comes out below it (`menuCover()`).
+
 `corner.ts` puts mute, reload and the menu on the stream under the pointer, until the pointer has rested for two
 seconds. A stream that shows its whole page gets none, because sites have their own buttons there.
 
