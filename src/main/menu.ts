@@ -17,6 +17,7 @@ export interface MenuActions {
   moveMainToNextScreen(): void;
   cycleSound(): void;
   toggleToolbar(): void;
+  distrustAll(): void;
   /** Left out when this copy cannot update itself. */
   updates?: { check(): void; previews: boolean; setPreviews(on: boolean): void };
 }
@@ -73,6 +74,7 @@ export function buildMenu(actions: MenuActions): Menu {
           accelerator: 'CmdOrCtrl+Shift+A',
           click: actions.toggleAdsMain,
         },
+        { label: 'Ask About Passwords Again', click: actions.distrustAll },
         { type: 'separator' },
         ...Array.from({ length: 9 }, (_, i) => ({
           label: `Watch Stream ${i + 1}`,

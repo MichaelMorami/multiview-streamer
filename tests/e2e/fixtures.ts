@@ -125,6 +125,10 @@ export interface Site {
   adLists: string;
   updates: Updates & { url: string };
   scores: string;
+  /** A sign-in page. Its password field is at the top left, and below it one for a name. */
+  login: string;
+  /** The same, in a frame from another site. */
+  framed: string;
   still: string;
   dark: string;
   refuses: string;
@@ -183,6 +187,12 @@ async function serve(): Promise<{ server: Server; site: Site }> {
       '/elsewhere': page('Elsewhere'),
       '/scores': page('Live scores'),
       '/lineups': page('Lineups'),
+      '/login': `<!doctype html><title>Your Bank</title><body style="margin:0">
+        <input id="p" type="password" autofocus style="display:block;width:300px;height:40px">
+        <input id="user" style="display:block;width:300px;height:40px">
+        <script>window.keys = []; addEventListener('keydown', (e) => keys.push(e.key), true);</script>`,
+      '/framed': `<!doctype html><title>Framed</title><body style="margin:0">
+        <iframe src="${other}/login" style="border:0;width:400px;height:200px"></iframe>`,
       '/': page('<a href="/match" target="_blank" style="position:fixed;inset:0">Tonight</a>'),
       '/flaky': page('Recovered'),
     };
@@ -216,6 +226,8 @@ async function serve(): Promise<{ server: Server; site: Site }> {
       errors: `${own}/errors`,
       adverts: `${own}/adverts`,
       scores: `${own}/scores`,
+      login: `${own}/login`,
+      framed: `${own}/framed`,
       adLists: `${own}/list.txt`,
       updates: { ...updates, url: own },
       hits: (path) => counts.get(path) ?? 0,

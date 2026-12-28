@@ -2,6 +2,7 @@
 // makes it fill the tile, sets its volume, and reports when it freezes.
 import { contextBridge, ipcRenderer, webFrame } from 'electron';
 import type { TileConfig, TileHealth } from '../shared/ipc';
+import { guardPasswords } from './password';
 
 const TICK_MS = 1_000;
 const MIN_AREA = 40_000;
@@ -125,6 +126,8 @@ contextBridge.executeInMainWorld({
     };
   },
 });
+
+guardPasswords();
 
 const claims = new Map<MessageEventSource, number>();
 const undo: (() => void)[] = [];
