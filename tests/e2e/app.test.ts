@@ -918,6 +918,8 @@ test('keeps clicks in a stream from reaching the clipboard, dialogs and other wi
   await mv.add(site.match);
   // Running code here counts as a click, which is all that pages need for these.
   await expect.poll(() => mv.inFrame('/player', '1')).toBe(1);
+  // On a Mac, this is the clipboard of whoever runs the tests, so it is put back at the end.
+  const before = await mv.app.evaluate(({ clipboard }) => clipboard.readText());
   await mv.app.evaluate(({ clipboard }) => clipboard.writeText('mine'));
   for (const where of ['/match', '/player']) {
     const found = await mv.inFrame(
@@ -950,6 +952,7 @@ test('keeps clicks in a stream from reaching the clipboard, dialogs and other wi
   await expect
     .poll(() => mv.app.evaluate(({ clipboard }) => clipboard.readText()))
     .toBe('chosen text');
+  await mv.app.evaluate(({ clipboard }, text) => clipboard.writeText(text), before);
 });
 
 test('gives a stream whose page closes itself a new view', async ({ mv, site }) => {
