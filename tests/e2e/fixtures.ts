@@ -114,6 +114,10 @@ export interface Site {
   /** A page on 127.0.0.1 whose player is in a frame from localhost, which is another site. */
   match: string;
   other: string;
+  /** On the site of `match`, but its server sends the visitor to `other`. */
+  hop: string;
+  /** The same pages at a name that tests can pretend is on the internet. */
+  named: string;
   flaky: string;
   freezes: string;
   stubborn: string;
@@ -182,6 +186,10 @@ async function serve(): Promise<{ server: Server; site: Site }> {
       '/': page('<a href="/match" target="_blank" style="position:fixed;inset:0">Tonight</a>'),
       '/flaky': page('Recovered'),
     };
+    if (path === '/hop') {
+      res.writeHead(302, { location: `${other}/elsewhere` }).end();
+      return;
+    }
     const html = pages[path];
     const status = html === undefined ? 404 : path === '/flaky' && hit === 1 ? 503 : 200;
     res.writeHead(status, { 'content-type': 'text/html' });
@@ -197,6 +205,8 @@ async function serve(): Promise<{ server: Server; site: Site }> {
     site: {
       match: `${own}/match`,
       other: `http://localhost:${port}/elsewhere`,
+      hop: `${own}/hop`,
+      named: `http://stream.test:${port}`,
       flaky: `${own}/flaky`,
       freezes: `${own}/freezes`,
       stubborn: `${own}/stubborn`,
@@ -226,7 +236,12 @@ export const test = base.extend<{ site: Site; mv: App }>({
     const launch = async () => {
       const root = process.getuid?.() === 0 ? ['--no-sandbox'] : [];
       const app = await _electron.launch({
-        args: ['.', `--user-data-dir=${profile}`, ...root],
+        args: [
+          '.',
+          `--user-data-dir=${profile}`,
+          '--host-resolver-rules=MAP *.test 127.0.0.1',
+          ...root,
+        ],
         env: {
           ...(process.env as Record<string, string>),
           MV_STALL_MS: '3000',

@@ -24,6 +24,14 @@ export function isWebUrl(text: string): boolean {
   }
 }
 
+export function hostname(url: string): string | null {
+  try {
+    return new URL(url).hostname || null;
+  } catch {
+    return null;
+  }
+}
+
 /** The registrable domain, or the host itself for addresses that have none. */
 function site(url: string): string {
   return getDomain(url, { allowPrivateDomains: true }) ?? new URL(url).hostname;

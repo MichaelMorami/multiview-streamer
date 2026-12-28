@@ -2,6 +2,26 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), plus a section on what is broken.
 
+## [0.5.0-alpha.6] - 2026-12-28
+
+### Security
+
+Update soon: this version closes gaps in how the app keeps stream pages in their place.
+
+- A tile asks before it goes to another site in more cases than before. When there is no page to show, the question
+  appears in the tile, with the name of the site.
+- Pages can no longer change your clipboard, open the print or file dialogs, or float a video over other apps.
+- Pages from the internet cannot reach your router, other devices at home, or programs on your computer.
+- A page that closes itself gets a new view, and one that keeps changing its address no longer slows the app.
+
+### Broken or limited
+
+- If a site has moved to a new address, the app asks once before it follows.
+- Sites that need a helper program on your computer do not work with it.
+- "Copy link" buttons inside pages do nothing. Copying selected text with Cmd+C works.
+- Tested with pages made for this purpose. There is no list of known dangerous sites, and no warning before you type a password.
+- Everything listed under 0.5.0-alpha.5 still applies.
+
 ## [0.5.0-alpha.5] - 2026-12-27
 
 ### Added

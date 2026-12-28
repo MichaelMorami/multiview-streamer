@@ -6,18 +6,34 @@ The app loads pages nobody has vetted, so it treats every stream page as hostile
 
 The computer and its files, the app's own window and state, and the user's attention.
 
+## Threats
+
+Ranked by how likely they are and how much they would hurt:
+
+1. An advert or a hijacked link leads to a site nobody chose, such as a fake sign-in page.
+2. A page fools the user: prizes, false updates, or "paste this command".
+3. A flaw in the browser engine lets a page out of its sandbox. The defence is updating soon.
+4. A page reaches devices on the home network.
+5. Someone tampers with the app, its libraries or its releases.
+
+The app also has to protect people who take it for a full browser. It is not one: it has no list of
+known dangerous sites.
+
 ## Rules, and where they are enforced
 
-| A stream page cannot                                                     | Because                                                                                                   | Where               |
-| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- | ------------------- |
-| run code on the computer                                                 | sandboxed process, no Node access, isolated helper                                                        | `tile.ts`           |
-| reach the app's interface                                                | separate view and session; commands are accepted only from the app's own pages                            | `main.ts`           |
-| open windows or pop-ups                                                  | every request for a new window is denied; a link within the site may open in the tile until a video plays | `tile.ts`           |
-| send the tile to another site                                            | navigation to a different registrable domain is stopped, and the user is offered it                       | `tile.ts`           |
-| open other apps or use `file:` and similar links                         | only `http` and `https` are accepted                                                                      | `url.ts`, `tile.ts` |
-| use the camera, microphone, location, notifications, clipboard and so on | only fullscreen, protected media and a player's own cookies are permitted                                 | `main.ts`           |
-| download files                                                           | every download is cancelled                                                                               | `main.ts`           |
-| block the app with dialogs                                               | dialogs and "leave this page?" prompts are off                                                            | `tile.ts`           |
+| A stream page cannot                                                     | Because                                                                                                                                                                                                               | Where                      |
+| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| run code on the computer                                                 | sandboxed process, no Node access, isolated helper                                                                                                                                                                    | `tile.ts`                  |
+| reach the app's interface                                                | separate view and session; commands are accepted only from the app's own pages                                                                                                                                        | `main.ts`                  |
+| open windows or pop-ups                                                  | every request for a new window is denied; a link within the site may open in the tile until a video plays                                                                                                             | `tile.ts`                  |
+| send the tile to another site                                            | navigation to a different registrable domain is stopped, also when the site's own server forwards there, and the user is asked about the address by name. Only a link that the user has just typed may forward freely | `tile.ts`                  |
+| open other apps or use `file:` and similar links                         | only `http` and `https` are accepted                                                                                                                                                                                  | `url.ts`, `tile.ts`        |
+| use the camera, microphone, location, notifications, clipboard and so on | only fullscreen, protected media and a player's own cookies are permitted                                                                                                                                             | `main.ts`                  |
+| change the clipboard, print or float a video over other apps             | the page's own functions for these are replaced                                                                                                                                                                       | `preload.ts` in `src/tile` |
+| reach this computer's servers or the home network                        | requests to local addresses are cancelled, unless the page itself comes from there                                                                                                                                    | `home.ts`                  |
+| download files or open a file dialog                                     | every download is cancelled, and pages have no access to file dialogs for saving or whole folders                                                                                                                     | `main.ts`, `tile.ts`       |
+| block the app with dialogs                                               | dialogs and "leave this page?" prompts are off                                                                                                                                                                        | `tile.ts`                  |
+| close its tile, or slow the app by changing its address                  | a closed page gets a new view, very long addresses are not saved, and saving waits for a pause                                                                                                                        | `main.ts`, `tile.ts`       |
 
 The interface page has a strict content security policy, loads nothing from the network, and shows
 page titles as text, never as HTML. The packaged app cannot be started as plain Node, and it only
@@ -67,6 +83,9 @@ of releases at the start and every six hours.
 
 ## Accepted risks
 
+- The replaced page functions and the rule for the home network stop ordinary hostile pages. A page written
+  against this app in particular may get around them, but not out of its sandbox.
+- A public page that works with a helper program on this computer cannot reach that program.
 - The signature on an update shows who published it, not that its code is good. Bad code that gets
   into `main` or into a dependency would be signed with the next release. The release script therefore
   lists the changes and asks before it starts, and new versions of dependencies other than Electron wait a week.

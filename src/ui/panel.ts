@@ -77,6 +77,8 @@ function render(): void {
     message.textContent = 'Paste the link of the page you want here, such as live scores.';
   } else if (page.status === 'failed') {
     message.textContent = `${hostOf(page.url)} did not load.`;
+  } else if (page.status === 'asking' && page.blockedUrl) {
+    message.textContent = `${hostOf(page.url)} wants to send you to ${hostOf(page.blockedUrl)}, which is another site. The arrow above takes you there.`;
   } else {
     message.textContent = `Loading ${hostOf(page.url)}…`;
   }
@@ -97,10 +99,13 @@ for (const [element, command] of [
   [home, { type: 'panelHome' }],
   [reload, { type: 'panelReload' }],
   [again, { type: 'panelReload' }],
-  [follow, { type: 'panelFollow' }],
 ] satisfies [HTMLElement, Command][]) {
   element.addEventListener('click', () => void api.send(command));
 }
+follow.addEventListener('click', () => {
+  const url = panel?.page?.blockedUrl;
+  if (url) void api.send({ type: 'panelFollow', url });
+});
 pin.addEventListener('click', () => {
   if (panel) void api.send({ type: 'panelPin', on: !panel.pinned });
 });

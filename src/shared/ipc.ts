@@ -4,7 +4,7 @@ import type { Edge } from './resize';
 import type { AppState, Layout, SoundMode } from './state';
 import type { UpdateInfo } from './update';
 
-export type TileStatus = 'loading' | 'ready' | 'reconnecting' | 'failed';
+export type TileStatus = 'loading' | 'ready' | 'reconnecting' | 'failed' | 'asking';
 
 export interface TileInfo {
   title: string;
@@ -66,16 +66,12 @@ export interface Goal {
 export type Command =
   | { type: 'add'; input: string }
   | {
-      type:
-        | 'remove'
-        | 'promote'
-        | 'reload'
-        | 'toggleFill'
-        | 'toggleMute'
-        | 'toggleAds'
-        | 'followBlocked';
+      type: 'remove' | 'promote' | 'reload' | 'toggleFill' | 'toggleMute' | 'toggleAds';
       id: string;
     }
+  /** With the address that the user was shown. */
+  | { type: 'followBlocked'; id: string; url: string }
+  | { type: 'panelFollow'; url: string }
   /** While dragging, and at its end. The position is counted from the sender's stage. */
   | { type: 'dragOver' | 'drop'; id: string; x: number; y: number }
   | { type: 'dragEnd' }
@@ -94,7 +90,7 @@ export type Command =
   | { type: 'panelPage'; input: string }
   /** While the user drags the edge of the panel, and at the end. */
   | { type: 'panelWidth'; width: number; done: boolean }
-  | { type: 'panelShow' | 'panelHome' | 'panelBack' | 'panelReload' | 'panelFollow' }
+  | { type: 'panelShow' | 'panelHome' | 'panelBack' | 'panelReload' }
   | { type: 'layout'; layout: Layout }
   | { type: 'sound'; sound: SoundMode }
   | { type: 'toolbar'; visible: boolean };

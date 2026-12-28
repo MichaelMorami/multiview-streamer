@@ -173,19 +173,26 @@ export class StatsPanel {
     this.dragged = width;
   }
 
-  open(url: string): void {
+  /** `typed` when the user has just entered the link. */
+  open(url: string, typed = false): void {
     this.url = url;
     if (this.tile) {
-      this.tile.open(url);
+      this.tile.open(url, typed);
       return;
     }
-    this.tile = new Tile(url, this.host.session, SILENT, {
+    const events = {
       changed: this.host.changed,
-      navigated: (next) => {
+      navigated: (next: string) => {
         this.url = next;
         this.host.changed();
       },
-    });
+      gone: () => {
+        if (this.tile) this.view.removeChildView(this.tile.view);
+        this.tile = undefined;
+        this.host.changed();
+      },
+    };
+    this.tile = new Tile(url, this.host.session, SILENT, events, typed);
     this.view.addChildView(this.tile.view);
     this.draw();
     this.host.changed();
@@ -199,8 +206,8 @@ export class StatsPanel {
     this.tile?.reload();
   }
 
-  followBlocked(): void {
-    this.tile?.followBlocked();
+  followBlocked(url: string): void {
+    this.tile?.followBlocked(url);
   }
 
   close(): void {

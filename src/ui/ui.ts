@@ -135,7 +135,9 @@ function chip(
   element.append(name);
   if (info?.blockedUrl) {
     const label = `This page tried to go to ${hostOf(info.blockedUrl)}. Click to allow it.`;
-    element.append(button(label, icon('leave'), { type: 'followBlocked', id }, 'off'));
+    element.append(
+      button(label, icon('leave'), { type: 'followBlocked', id, url: info.blockedUrl }, 'off'),
+    );
   }
   if (!stream.blockAds) {
     const label = 'Adverts are allowed here. Click to block them.';
@@ -193,7 +195,12 @@ function placeholder(stream: Stream, info: TileInfo) {
   element.style.height = `${rect.height}px`;
   const text = document.createElement('span');
   const host = hostOf(stream.url);
-  if (info.status === 'failed') {
+  if (info.status === 'asking' && info.blockedUrl) {
+    const next = hostOf(info.blockedUrl);
+    text.textContent = `${host} wants to send you to ${next}, which is another site.`;
+    const go = { type: 'followBlocked', id: stream.id, url: info.blockedUrl } as const;
+    element.append(text, button(`Go to ${next}`, `Go to ${next}`, go));
+  } else if (info.status === 'failed') {
     text.textContent = `${host} keeps failing to load.`;
     element.append(text, button('Try again', 'Try again', { type: 'reload', id: stream.id }));
   } else {
