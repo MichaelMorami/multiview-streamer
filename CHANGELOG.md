@@ -2,6 +2,22 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), plus a section on what is broken.
 
+## [0.5.0-alpha.7] - 2026-12-28
+
+### Added
+
+- **A check before you type a password or card details into a page.** The field takes nothing until you have looked
+  at the site's address in a window of the app and said that you trust it. Choose **Allow This Time**, which lasts
+  until you close the app or the stream, or **Never Ask Again** for that site.
+- **Streams → Ask About Passwords Again** forgets all of those choices. Pages that are open notice when they reload.
+
+### Broken or limited
+
+- A page can still draw something that looks like a password field in ways that the app does not recognise. When the
+  app does not ask, that says nothing about the site.
+- Checked with imitation pages.
+- Everything listed under 0.5.0-alpha.6 still applies, except that there was no warning before you type a password.
+
 ## [0.5.0-alpha.6] - 2026-12-28
 
 ### Security

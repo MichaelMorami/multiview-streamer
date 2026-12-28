@@ -44,6 +44,7 @@ import { AdBlocker } from './adblock';
 import { HomeGuard } from './home';
 import { buildMenu } from './menu';
 import { StatsPanel } from './panel';
+import { PasswordGuard } from './password';
 import {
   centredOn,
   coverScreen,
@@ -106,6 +107,7 @@ let saveTimer: NodeJS.Timeout | undefined;
 let sleepBlocker: number | undefined;
 let updater: Updater | undefined;
 let restarting = false;
+let distrustAll = () => {};
 const tiles = new Map<string, Tile>();
 /** The window that each tile is in now. */
 const hosts = new Map<string, BrowserWindow>();
@@ -769,6 +771,20 @@ function registerIpc(): void {
   });
   // Stream pages can only ask for their own tile's settings and say how their video is doing.
   ipcMain.handle('tile:hello', (event) => tileOf(event.sender.id)?.getConfig() ?? null);
+  const passwords = new PasswordGuard({
+    always: (site) => state.trusted.includes(site),
+    trust: (site) => dispatch({ type: 'trust', site }),
+    windowOf: (contents) => {
+      const id = [...tiles].find(([, tile]) => tile.view.webContents === contents)?.[0];
+      return id ? hosts.get(id) : panes.find(({ panel }) => panel.holds(contents))?.window;
+    },
+  });
+  distrustAll = () => {
+    passwords.forget();
+    dispatch({ type: 'distrustAll' });
+  };
+  ipcMain.handle('tile:trusted', (event) => passwords.knows(event));
+  ipcMain.handle('tile:ask-password', (event) => passwords.ask(event));
   ipcMain.on('tile:health', (event, health: unknown) => {
     if (health === 'playing' || health === 'stalled' || health === 'still')
       tileOf(event.sender.id)?.onHealth(health);
@@ -923,6 +939,7 @@ function installMenu(): void {
       chooseScreens: () => openScreensMenu(focusedScreen()),
       moveMainToNextScreen: withMain((s) => moveToNextScreen(s.id)),
       cycleSound: () => dispatch({ type: 'sound', sound: next(SOUND_MODES, state.sound) }),
+      distrustAll: () => distrustAll(),
       toggleToolbar: () => {
         const index = focusedScreen();
         setToolbar(index, !panes[index]?.toolbar);

@@ -75,6 +75,8 @@ export interface AppState extends ScreenLayout {
   closed: ClosedStream[];
   /** Whether to offer alphas and betas. Null until the user or a preview version decided. */
   previews: boolean | null;
+  /** Sites where the user may type a password without being asked. */
+  trusted: string[];
   /** The name of the screen that the app's window was last on. */
   home: string;
   /** The names of the other screens that the user chose, whether or not they are connected. */
@@ -111,6 +113,8 @@ export type Action =
   | { type: 'panel'; change: Partial<PanelSettings>; screen: number }
   | { type: 'layout'; layout: Layout; screen?: number }
   | { type: 'previews'; on: boolean }
+  | { type: 'trust'; site: string }
+  | { type: 'distrustAll' }
   | { type: 'home'; name: string }
   | { type: 'choose'; names: string[] }
   | { type: 'openScreens'; others: string[] }
@@ -127,6 +131,7 @@ export const EMPTY_STATE: AppState = {
   favourites: [],
   closed: [],
   previews: null,
+  trusted: [],
   home: '',
   chosen: [],
   openScreens: [HOME],
@@ -431,6 +436,12 @@ function change(state: AppState, action: Action): AppState {
     }
     case 'layout':
       return setLayout(state, action.screen ?? 0, { layout: action.layout });
+    case 'trust':
+      return state.trusted.includes(action.site)
+        ? state
+        : { ...state, trusted: [...state.trusted, action.site] };
+    case 'distrustAll':
+      return state.trusted.length > 0 ? { ...state, trusted: [] } : state;
     case 'previews':
       return state.previews === action.on ? state : { ...state, previews: action.on };
     case 'home': {
@@ -635,6 +646,11 @@ function parseNames(raw: unknown): string[] {
   return [...new Set(names)].slice(0, MAX_SCREENS - 1);
 }
 
+function parseTrusted(raw: unknown): string[] {
+  const sites = (Array.isArray(raw) ? raw : []).filter((s) => typeof s === 'string' && s !== '');
+  return [...new Set<string>(sites)];
+}
+
 function parseScreens(raw: unknown): AppState['screens'] {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return {};
   const named = Object.entries(raw).filter(([name]) => isScreenName(name));
@@ -667,6 +683,7 @@ export function parseState(raw: unknown): AppState {
     ...parseLayout(data, EMPTY_STATE.layout),
     favourites: parseFavourites(data.favourites),
     closed: parseClosed(data.closed),
+    trusted: parseTrusted(data.trusted),
     previews: typeof data.previews === 'boolean' ? data.previews : null,
     sound: oneOf(SOUND_MODES, data.sound, EMPTY_STATE.sound),
     home: isScreenName(data.home) ? data.home : EMPTY_STATE.home,

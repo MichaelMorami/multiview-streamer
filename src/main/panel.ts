@@ -90,6 +90,11 @@ export class StatsPanel {
     return [this.hint, this.header].flatMap((view) => view?.webContents ?? []);
   }
 
+  /** Whether this is the site in the panel. */
+  holds(contents: WebContents): boolean {
+    return this.tile?.view.webContents === contents;
+  }
+
   get info(): PanelInfo {
     const { tile, settings } = this;
     return {

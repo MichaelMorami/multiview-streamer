@@ -33,12 +33,12 @@ export function hostname(url: string): string | null {
 }
 
 /** The registrable domain, or the host itself for addresses that have none. */
-function site(url: string): string {
+export function siteName(url: string): string {
   return getDomain(url, { allowPrivateDomains: true }) ?? new URL(url).hostname;
 }
 
 export function isSameSite(a: string, b: string): boolean {
-  return isWebUrl(a) && isWebUrl(b) && site(a) === site(b);
+  return isWebUrl(a) && isWebUrl(b) && siteName(a) === siteName(b);
 }
 
 export function hostOf(url: string): string {

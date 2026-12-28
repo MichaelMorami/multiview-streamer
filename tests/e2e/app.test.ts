@@ -1004,3 +1004,104 @@ test('keeps pages from the internet away from servers at home', async ({ mv, sit
   expect(await reach(site.match)).toBe('refused');
   expect(site.hits('/elsewhere') + site.hits('/match')).toBe(0);
 });
+
+/** Answers the question about passwords with the button at `answer`, and keeps what was asked. */
+async function answerWith(mv: App, answer: number): Promise<() => Promise<string[]>> {
+  await mv.app.evaluate(({ dialog }, answer) => {
+    const asked: string[] = [];
+    Object.assign(globalThis, { asked });
+    dialog.showMessageBox = (async (_window: unknown, options: Electron.MessageBoxOptions) => {
+      asked.push(`${options.message} ${options.detail}`);
+      await new Promise((done) => setTimeout(done, 200));
+      return { response: answer, checkboxChecked: false };
+    }) as typeof dialog.showMessageBox;
+  }, answer);
+  return () => mv.app.evaluate(() => (globalThis as unknown as { asked: string[] }).asked);
+}
+
+/** Real input, which a page cannot tell from the user's. Goes to frames from other sites as well. */
+async function input(mv: App, where: string, text: string, click?: { y: number }): Promise<void> {
+  const page = mv.app.windows().find((w) => w.url().includes(where));
+  if (!page) throw new Error(`No page with ${where}`);
+  if (click) {
+    await page.mouse.click(50, click.y);
+    await mv.ui.waitForTimeout(400);
+  }
+  await page.keyboard.type(text);
+  await mv.ui.waitForTimeout(400);
+}
+
+test('takes no password until the user trusts the site', async ({ mv, site }) => {
+  const read = (code: string) => mv.inFrame('/login', code);
+  await mv.add(site.login);
+  await expect.poll(() => read('1')).toBe(1);
+  let asked = await answerWith(mv, 0);
+
+  // The page puts the user in the field by itself. That asks nothing, but typing does.
+  await read(`document.querySelector('#p').focus(); 1`);
+  await mv.ui.waitForTimeout(300);
+  expect(await asked()).toEqual([]);
+  await input(mv, '/login', 'abc');
+  expect(await read(`document.querySelector('#p').value + keys.join('')`)).toBe('');
+  expect((await asked())[0]).toMatch(/^Do you trust 127\.0\.0\.1 .*not encrypted/s);
+  await input(mv, '/login', 'abc', { y: 20 });
+  expect((await asked()).length).toBeGreaterThan(1);
+  expect(await read(`document.querySelector('#p').value`)).toBe('');
+
+  // Showing the password makes it an ordinary field, which is no way around the question.
+  await read(`document.querySelector('#p').type = 'text'; 1`);
+  await input(mv, '/login', 'abc', { y: 20 });
+  expect(await read(`document.querySelector('#p').value`)).toBe('');
+
+  // Neither is an ordinary field that only looks like one for passwords.
+  const before = (await asked()).length;
+  await read(`document.querySelector('#user').style.webkitTextSecurity = 'disc'; 1`);
+  await input(mv, '/login', 'me', { y: 60 });
+  expect((await asked()).length).toBeGreaterThan(before);
+  await mv.ui.getByRole('button', { name: 'Reload' }).click();
+  await mv.ui.waitForTimeout(1_000);
+
+  // A name is no secret.
+  await input(mv, '/login', 'me', { y: 60 });
+  expect(await read(`document.querySelector('#user').value`)).toBe('me');
+
+  asked = await answerWith(mv, 1);
+  await input(mv, '/login', 'abc', { y: 20 });
+  expect(await asked()).toHaveLength(1);
+  expect(await read(`document.querySelector('#p').value`)).toBe('abc');
+
+  // Allowed this time covers a second try on the same site, and not the next start.
+  await mv.ui.getByRole('button', { name: 'Reload' }).click();
+  await mv.ui.waitForTimeout(1_000);
+  await input(mv, '/login', 'abc', { y: 20 });
+  expect(await asked()).toHaveLength(1);
+  await mv.restart();
+  await expect.poll(() => read('1')).toBe(1);
+  asked = await answerWith(mv, 2);
+  await input(mv, '/login', 'abc', { y: 20 });
+  expect(await asked()).toHaveLength(1);
+
+  await mv.restart();
+  await expect.poll(() => read('1')).toBe(1);
+  asked = await answerWith(mv, 0);
+  await input(mv, '/login', 'abc', { y: 20 });
+  expect(await asked()).toHaveLength(0);
+  expect(await read(`document.querySelector('#p').value`)).toBe('abc');
+
+  await mv.menu('Streams', 'Ask About Passwords Again');
+  await mv.ui.getByRole('button', { name: 'Reload' }).click();
+  await mv.ui.waitForTimeout(1_000);
+  await input(mv, '/login', 'abc', { y: 20 });
+  expect(await asked()).toHaveLength(1);
+});
+
+test('names the site of a sign-in form in a frame, not only the page around it', async ({
+  mv,
+  site,
+}) => {
+  await mv.add(site.framed);
+  await expect.poll(() => mv.inFrame('/login', '1')).toBe(1);
+  const asked = await answerWith(mv, 0);
+  await input(mv, '/framed', '', { y: 20 });
+  expect((await asked())[0]).toMatch(/trust localhost .*inside a page of 127\.0\.0\.1/s);
+});
