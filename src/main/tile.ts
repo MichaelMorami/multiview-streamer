@@ -9,6 +9,8 @@ import { hostOf, isSameSite, isWebUrl } from '../shared/url';
 const HEALTHY_MS = 60_000;
 /** Chromium's code for a load that was replaced or cancelled, which is not a failure. */
 const ERR_ABORTED = -3;
+/** The app itself refused the page. It does that only for sites on the list of dangerous ones. */
+const ERR_BLOCKED_BY_CLIENT = -20;
 /** Longer addresses are not remembered. A page can change its own as often as it likes. */
 const MAX_URL = 8_192;
 
@@ -36,6 +38,8 @@ export class Tile {
   private stillReloads = 0;
   private stillReloadAt = 0;
   private loadFailed = false;
+  /** The address on a dangerous site that the app did not open. */
+  refused = '';
   /** The address that the app itself is loading. Until it arrives, the old page is still there. */
   private wanted = '';
   private closed = false;
@@ -117,6 +121,11 @@ export class Tile {
     this.blockedPopups = 0;
     this.blockedUrl = null;
     this.load();
+  }
+
+  /** The user wants a refused page after all. */
+  openAnyway(): void {
+    if (this.status === 'dangerous') this.open(this.refused, false);
   }
 
   /** `seen` is the address that the user agreed to. The page may have asked for another since. */
@@ -273,9 +282,13 @@ export class Tile {
     wc.on('did-navigate-in-page', (_event, url, isMainFrame) => {
       if (isMainFrame) this.remember(url);
     });
-    wc.on('did-fail-load', (_event, code, _text, _url, isMainFrame) => {
+    wc.on('did-fail-load', (_event, code, _text, url, isMainFrame) => {
       if (!isMainFrame || code === ERR_ABORTED) return;
       this.loadFailed = true;
+      if (code === ERR_BLOCKED_BY_CLIENT) {
+        this.refuse(url);
+        return;
+      }
       this.scheduleRetry();
       this.applyVisibility();
     });
@@ -286,6 +299,15 @@ export class Tile {
       this.applyVisibility();
     });
     wc.on('unresponsive', () => this.scheduleRetry());
+  }
+
+  private refuse(url: string): void {
+    clearTimeout(this.retryTimer);
+    this.retryTimer = undefined;
+    this.status = 'dangerous';
+    this.refused = url;
+    this.applyVisibility();
+    this.events.changed();
   }
 
   /** A dead page is hidden so that the placeholder behind it can say what is going on. */

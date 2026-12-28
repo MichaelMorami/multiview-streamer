@@ -41,6 +41,7 @@ import {
 import { parseStreamUrl } from '../shared/url';
 import { isPreview } from '../shared/version';
 import { AdBlocker } from './adblock';
+import { DangerList } from './danger';
 import { HomeGuard } from './home';
 import { buildMenu } from './menu';
 import { StatsPanel } from './panel';
@@ -108,6 +109,7 @@ let sleepBlocker: number | undefined;
 let updater: Updater | undefined;
 let restarting = false;
 let distrustAll = () => {};
+let dangers: DangerList;
 const tiles = new Map<string, Tile>();
 /** The window that each tile is in now. */
 const hosts = new Map<string, BrowserWindow>();
@@ -656,6 +658,13 @@ function run(command: Command, from: number): boolean {
     case 'reload':
       tiles.get(command.id)?.reload();
       return true;
+    case 'openAnyway': {
+      const tile = tiles.get(command.id);
+      if (tile?.status !== 'dangerous') return false;
+      dangers.excuse(tile.refused);
+      tile.openAnyway();
+      return true;
+    }
     case 'followBlocked':
       tiles.get(command.id)?.followBlocked(String(command.url));
       return true;
@@ -819,8 +828,17 @@ function createStreamSession(): Session {
     process.env.MV_AD_LISTS?.split(' '),
   );
   void adBlocker.start();
+  dangers = new DangerList(
+    join(app.getPath('userData'), 'dangerous-sites.txt'),
+    process.env.MV_DANGER_LIST,
+  );
+  void dangers.start();
   const home = new HomeGuard(s);
   s.webRequest.onBeforeRequest((details, done) => {
+    if (dangers.blocks(details.url)) {
+      done({ cancel: true });
+      return;
+    }
     const allowed = state.streams.some(
       ({ id, blockAds }) => !blockAds && tiles.get(id)?.contents.id === details.webContentsId,
     );

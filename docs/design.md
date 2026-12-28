@@ -14,6 +14,7 @@ main process (src/main)         owns the state, the windows and the streams
  ├─ main.ts    commands, menu actions, permissions, where each tile goes
  ├─ screens.ts windows that fill the other screens
  ├─ adblock.ts which requests are for adverts
+ ├─ danger.ts  which sites are known to be dangerous
  ├─ home.ts    keeps pages from the internet out of the home network
  ├─ password.ts asks before a password goes into a page
  ├─ panel.ts   the stats panel of a screen, which holds one more tile

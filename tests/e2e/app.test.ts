@@ -1105,3 +1105,26 @@ test('names the site of a sign-in form in a frame, not only the page around it',
   await input(mv, '/framed', '', { y: 20 });
   expect((await asked())[0]).toMatch(/trust localhost .*inside a page of 127\.0\.0\.1/s);
 });
+
+test('refuses sites that are known to be dangerous, unless the user insists', async ({
+  mv,
+  site,
+}) => {
+  await expect.poll(() => site.hits('/dangerous.txt')).toBe(1);
+  await mv.add(site.match);
+  await expect.poll(() => mv.inFrame('/match', '1')).toBe(1);
+  // Pieces of such a site inside a page are refused as well.
+  const reached = `fetch('${site.danger}', { mode: 'no-cors' }).then(() => 'yes', () => 'no')`;
+  expect(await mv.inFrame('/match', reached)).toBe('no');
+
+  await mv.add(site.danger);
+  const anyway = mv.ui.getByRole('button', { name: 'Open anyway' });
+  await expect(anyway).toBeVisible();
+  // It is not a failure that goes away by trying again.
+  await mv.ui.waitForTimeout(3_000);
+  await expect(anyway).toBeVisible();
+  expect(site.hits('/scores')).toBe(0);
+  await anyway.click();
+  await expect.poll(() => mv.inFrame('danger.test', 'location.pathname')).toBe('/scores');
+  await expect(anyway).toBeHidden();
+});

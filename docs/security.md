@@ -16,8 +16,7 @@ Ranked by how likely they are and how much they would hurt:
 4. A page reaches devices on the home network.
 5. Someone tampers with the app, its libraries or its releases.
 
-The app also has to protect people who take it for a full browser. It is not one: it has no list of
-known dangerous sites.
+The app also has to protect people who take it for a full browser, which it is not.
 
 ## Rules, and where they are enforced
 
@@ -74,6 +73,14 @@ If the key is lost, installed apps refuse everything after it, and users have to
 once. If it is stolen, whoever has it still needs a way to publish a release, and the same step
 replaces it. Keeping users from hearing of an update is possible for whoever controls GitHub or the network.
 
+## Dangerous sites
+
+`danger.ts` refuses every request to a site on
+[HaGeZi's Threat Intelligence Feeds](https://github.com/hagezi/dns-blocklists), a free public list of about
+260,000 sites reported for malware, phishing and scams. It is fetched once a day, and addresses are compared on this
+computer, so nobody learns what is watched. If a tile was going there, it says so, and the user can open the site
+anyway until the app closes. New dangerous sites are missing from any such list, and a few harmless ones are on it.
+
 ## Passwords
 
 The question names the site of the frame that holds the field, and the page around it if that is another site. Only the
@@ -86,7 +93,7 @@ A page made to look different from any sign-in form can avoid the question, so i
 `streams.json` holds the links, the stats page, favourite sites, sites trusted with passwords and the last 20 removed links, readable only by the user's account. A link can contain a personal
 token, so do not post that file in an issue. Cookies stay in the app's own profile, shared between
 stream tiles but not with your normal browser. The app sends nothing about you
-anywhere. Its only requests of its own go to GitHub: for the advert lists once a day, and for the list
+anywhere. Its only requests of its own go to GitHub: for the lists of adverts and dangerous sites once a day, and for the list
 of releases at the start and every six hours.
 
 ## Accepted risks
@@ -97,7 +104,8 @@ of releases at the start and every six hours.
 - The signature on an update shows who published it, not that its code is good. Bad code that gets
   into `main` or into a dependency would be signed with the next release. The release script therefore
   lists the changes and asks before it starts, and new versions of dependencies other than Electron wait a week.
-- The advert lists come from others. A bad one could stop a stream from loading, but not run code.
+- The lists of adverts and dangerous sites come from others. A bad one could stop a stream from loading, but not run code.
+  Before the first download of the lists, nothing is blocked.
 - Pages can still show misleading content inside their tile, and can track visits across tiles.
 - `nodeIntegrationInSubFrames` is on. In a sandboxed page it only loads the helper in frames; it
   does not give them Node.
