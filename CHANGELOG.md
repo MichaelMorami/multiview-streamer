@@ -28,7 +28,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com), plus a sectio
 
 - No buttons appear on a stream that shows its whole page, because sites have their own there. Use its tab.
 - In full screen on macOS, touching the top edge also brings down the system's menu bar. A toolbar hidden there comes out
-  below it.
+  below it, and moves up when the menu bar leaves.
 - Dragging the window by the toolbar does not snap it to the sides of the screen, as dragging its title bar can.
 - Everything listed under 0.5.0-alpha.8 still applies.
 

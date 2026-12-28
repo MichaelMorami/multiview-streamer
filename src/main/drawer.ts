@@ -9,9 +9,9 @@ const REST_MS = 160;
 /** It goes in when the pointer has been this far from it for this long. */
 const MARGIN = 16;
 const AWAY_MS = 120;
-const SLIDE_MS = 160;
+export const SLIDE_MS = 160;
 const SLIDE_IN_MS = 110;
-const FRAME_MS = 16;
+export const FRAME_MS = 16;
 /** The mark at the edge stands out more when the pointer is this near. */
 const NEAR = 60;
 
@@ -39,8 +39,8 @@ export interface DrawerHost {
   /** It is all the way in. */
   gone(): void;
   changed(): void;
-  /** The pointer is at the very edge. */
-  touched?(): void;
+  /** Several times a second, with how far the pointer is from the edge, or -1. */
+  pointerAt?(from: number): void;
 }
 
 /**
@@ -127,7 +127,7 @@ export class Drawer {
     if (this.window.isDestroyed() || !this.window.isVisible() || this.host.pinned()) return;
     const from = this.pointer();
     const now = Date.now();
-    if (from >= 0 && from <= 1) this.host.touched?.();
+    this.host.pointerAt?.(from);
     const near = !this.out && from >= 0 && from < NEAR;
     if (near !== this.near) {
       this.near = near;

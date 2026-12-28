@@ -1,8 +1,13 @@
-import type { BrowserWindow, WebContents, WebContentsView } from 'electron';
+import {
+  type BrowserWindow,
+  systemPreferences,
+  type WebContents,
+  type WebContentsView,
+} from 'electron';
 import { type BarSettings, barRect, besideBar, DEFAULT_BAR } from '../shared/bar';
 import type { BarInfo } from '../shared/ipc';
 import type { Rect } from '../shared/layout';
-import { Drawer } from './drawer';
+import { Drawer, FRAME_MS, SLIDE_MS } from './drawer';
 import { appPage, type PageHost } from './page';
 
 /** The mark that shows where the hidden toolbar is, along the edge and away from it. */
@@ -32,6 +37,11 @@ export class Toolbar {
   private covering = false;
   /** How far below the top it comes out, so that the menu bar of macOS does not cover it. */
   private lowered = 0;
+  /** Where that is on its way to. */
+  private goal = 0;
+  /** After it moves up, the pointer can still be where it was, and it must not go in for that. */
+  private reach = 0;
+  private mover: NodeJS.Timeout | undefined;
   /** A menu of the system is open, or the user is dragging the edge. */
   private held = false;
 
@@ -50,7 +60,7 @@ export class Toolbar {
         return {
           edge: side,
           area: this.area,
-          depth: side === 'top' ? this.lowered + height : width,
+          depth: side === 'top' ? this.reach + height : width,
           beyond: side === 'top' ? this.host.top().above : 0,
         };
       },
@@ -59,15 +69,15 @@ export class Toolbar {
       held: () => this.held || this.covering,
       show: () => {
         // The pointer rests at the edge, so the menu bar comes too.
-        this.lower();
+        if (this.settings.side === 'top') this.lower(this.host.top().covered);
         this.show(false);
       },
       hide: () => this.hide(),
       draw: () => this.draw(),
       gone: () => {
-        this.lowered = 0;
+        this.resetTop();
       },
-      touched: () => this.lower(),
+      pointerAt: (from) => this.followMenuBar(from),
       changed: host.changed,
     });
   }
@@ -93,11 +103,36 @@ export class Toolbar {
     return { ...rect, y: rect.y + this.lowered };
   }
 
-  private lower(): void {
-    const lowered = this.settings.side === 'top' ? this.host.top().covered : 0;
-    if (lowered === this.lowered) return;
-    this.lowered = lowered;
-    this.draw();
+  /** Moves along with the menu bar, which comes when the pointer touches the top and then goes again. */
+  private followMenuBar(from: number): void {
+    if (this.settings.side !== 'top' || this.held || this.covering) return;
+    const { covered } = this.host.top();
+    if (from >= 0 && from <= 1) this.lower(covered);
+    else if (from >= covered) this.lower(0);
+    else if (from > 1 && this.lowered === 0) this.reach = 0;
+  }
+
+  private lower(to: number): void {
+    if (to === this.goal) return;
+    this.goal = to;
+    this.reach = Math.max(this.reach, to);
+    clearInterval(this.mover);
+    const from = this.lowered;
+    const start = Date.now();
+    const still = !this.drawer.out || systemPreferences.getAnimationSettings().prefersReducedMotion;
+    const step = () => {
+      const time = still ? 1 : Math.min(1, (Date.now() - start) / SLIDE_MS);
+      this.lowered = Math.round(from + (to - from) * time);
+      if (time === 1) clearInterval(this.mover);
+      this.draw();
+    };
+    if (!still) this.mover = setInterval(step, FRAME_MS);
+    step();
+  }
+
+  private resetTop(): void {
+    clearInterval(this.mover);
+    this.lowered = this.goal = this.reach = 0;
   }
 
   /** Whether it lies over this place in the window. */
@@ -112,7 +147,7 @@ export class Toolbar {
     const hides = settings.hiding && !this.settings.hiding;
     this.area = area;
     this.settings = settings;
-    if (!settings.hiding || settings.side !== 'top') this.lowered = 0;
+    if (!settings.hiding || settings.side !== 'top') this.resetTop();
     if (!settings.hiding && !this.drawer.out) this.drawer.open(false);
     if (hides) this.drawer.release();
     this.draw();
@@ -160,6 +195,7 @@ export class Toolbar {
 
   close(): void {
     this.drawer.close();
+    clearInterval(this.mover);
     for (const page of this.pages) page.close();
   }
 

@@ -194,12 +194,20 @@ test('brings the hidden toolbar out below the menu bar in full screen on a Mac',
   await expect.poll(top).toBe(null);
   await point(0);
   await expect.poll(top).toBe(32);
-  // Still there while the pointer is on the menu bar, and on the toolbar.
-  for (const y of [15, 33 + 32 + 15]) {
-    await point(y);
-    await mv.ui.waitForTimeout(400);
-    expect(await top()).toBe(32);
-  }
+  // Still there while the pointer is on the menu bar.
+  await point(15);
+  await mv.ui.waitForTimeout(400);
+  expect(await top()).toBe(32);
+  // When the pointer goes on, the menu bar leaves. The toolbar moves up with it, and stays out.
+  await point(33 + 32 + 15);
+  await expect.poll(top).toBe(0);
+  await mv.ui.waitForTimeout(400);
+  expect(await top()).toBe(0);
+  await point(33 + 15);
+  await mv.ui.waitForTimeout(400);
+  expect(await top()).toBe(0);
+  await point(0);
+  await expect.poll(top).toBe(32);
   await point(500);
   await expect.poll(top).toBe(null);
 });

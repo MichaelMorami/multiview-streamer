@@ -90,7 +90,8 @@ view of its own above the streams, because it can lie over them.
 
 **Two things about macOS.** Marking parts of the toolbar's page as draggable did not move the window on a Mac, so the
 toolbar says when it is dragged and `main.ts` moves the window. In full screen, the menu bar comes down when the
-pointer touches the top, so a toolbar hidden there comes out below it (`menuCover()`).
+pointer touches the top, so a toolbar hidden there comes out below it (`menuCover()`) and
+moves up when the menu bar leaves.
 
 `corner.ts` puts mute, reload and the menu on the stream under the pointer, until the pointer has rested for two
 seconds. A stream that shows its whole page gets none, because sites have their own buttons there.
