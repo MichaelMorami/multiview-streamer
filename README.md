@@ -91,3 +91,13 @@ npm run release    # does that, then publishes the version (maintainer)
 
 [Principles](docs/principles.md) · [Design](docs/design.md) · [Security](docs/security.md) ·
 [Contributing and releases](CONTRIBUTING.md) · [Work log](docs/worklog.md) · [Changelog](CHANGELOG.md)
+
+## License
+
+Copyright (C) 2026 MichaelMorami. MultiView Streamer is free software under the
+[GNU General Public License, version 3](LICENSE) only: you may use, study, change and share it, and what
+you pass on must stay under the same license, with its source. It comes without any warranty.
+
+Versions up to 0.5.0-alpha.8 were published under the MIT License and stay available under it.
+The copyright holder may offer later versions under other terms, including paid ones.
+[Contributing](CONTRIBUTING.md#license-of-contributions) says what that means for code you send.
