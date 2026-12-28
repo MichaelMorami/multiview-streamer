@@ -1,4 +1,5 @@
 import { type BrowserWindow, screen, systemPreferences } from 'electron';
+import { type EdgeSide, fromEdge } from '../shared/edge';
 import type { Rect } from '../shared/layout';
 
 const WATCH_MS = 40;
@@ -15,11 +16,13 @@ const FRAME_MS = 16;
 const NEAR = 60;
 
 export interface DrawerPlace {
-  edge: 'top' | 'left' | 'right';
+  edge: EdgeSide;
   /** The part of the window along whose edge it slides. */
   area: Rect;
   /** How far it reaches into the window when it is out. */
   depth: number;
+  /** How far outside the window the pointer still counts as being at the edge. */
+  beyond?: number;
 }
 
 export interface DrawerHost {
@@ -115,10 +118,8 @@ export class Drawer {
   private pointer(): number {
     const { x, y } = screen.getCursorScreenPoint();
     const bounds = this.window.getContentBounds();
-    const { edge, area } = this.host.place();
-    const [right, down] = [x - bounds.x - area.x, y - bounds.y - area.y];
-    if (right < 0 || right >= area.width || down < 0 || down >= area.height) return -1;
-    return { top: down, left: right, right: area.width - 1 - right }[edge];
+    const { edge, area, beyond } = this.host.place();
+    return fromEdge(edge, area, x - bounds.x, y - bounds.y, beyond);
   }
 
   /** The streams keep pointer events to themselves, so look where the pointer is. */

@@ -158,6 +158,52 @@ for (const side of ['top', 'left'] as const) {
   });
 }
 
+test('brings the hidden toolbar out below the menu bar in full screen on a Mac', async ({
+  mv,
+  site,
+}) => {
+  await mv.add(site.match);
+  // A MacBook with a camera in its screen: the window starts at 33, and the menu bar is above that.
+  const point = (y: number) =>
+    mv.app.evaluate(({ screen }, y) => {
+      screen.getCursorScreenPoint = () => ({ x: 400, y });
+    }, y);
+  await point(500);
+  await mv.app.evaluate(({ BrowserWindow, screen }) => {
+    const window = BrowserWindow.getAllWindows()[0] as Electron.BrowserWindow;
+    const [width = 0, height = 0] = window.getContentSize();
+    Object.defineProperty(process, 'platform', { value: 'darwin' });
+    window.setWindowButtonVisibility = () => {};
+    window.isFullScreen = () => true;
+    window.getContentBounds = () => ({ x: 0, y: 33, width, height });
+    const real = screen.getPrimaryDisplay();
+    const bounds = { x: 0, y: 0, width, height: height + 33 };
+    const workArea = { ...bounds, y: 32, height: height + 1 };
+    screen.getDisplayMatching = () => ({ ...real, bounds, workArea });
+  });
+  /** Where the toolbar is in the window. */
+  const top = () =>
+    mv.app.evaluate(({ BrowserWindow }) => {
+      const views = BrowserWindow.getAllWindows()[0]?.contentView.children ?? [];
+      const bar = views.find((v) =>
+        (v as Electron.WebContentsView).webContents?.getURL().endsWith('/toolbar.html'),
+      );
+      return bar?.getVisible() ? bar.getBounds().y : null;
+    });
+  await mv.menu('View', 'Keep Toolbar in View or Hide It');
+  await expect.poll(top).toBe(null);
+  await point(0);
+  await expect.poll(top).toBe(32);
+  // Still there while the pointer is on the menu bar, and on the toolbar.
+  for (const y of [15, 33 + 32 + 15]) {
+    await point(y);
+    await mv.ui.waitForTimeout(400);
+    expect(await top()).toBe(32);
+  }
+  await point(500);
+  await expect.poll(top).toBe(null);
+});
+
 test('moves the window by an empty part of the toolbar, and not by a tab', async ({ mv, site }) => {
   await mv.add(site.match);
   /** Where the window went, because a window manager could refuse, and a test machine has none. */

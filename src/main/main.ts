@@ -299,10 +299,12 @@ function createPane(window: BrowserWindow, name?: string): Pane {
         showWindowButtons();
         publish();
       },
-      covered: () => {
-        if (process.platform !== 'darwin' || !window.isFullScreen()) return 0;
+      top: () => {
+        if (process.platform !== 'darwin' || !window.isFullScreen())
+          return { covered: 0, above: 0 };
         const { bounds, workArea } = screen.getDisplayMatching(window.getBounds());
-        return menuCover(bounds, workArea, window.getContentBounds().y);
+        const { y } = window.getContentBounds();
+        return { covered: menuCover(bounds, workArea, y), above: Math.max(0, y - bounds.y) };
       },
     }),
   };

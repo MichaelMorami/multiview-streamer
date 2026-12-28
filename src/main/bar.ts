@@ -10,8 +10,11 @@ const HINT = { length: 68, depth: 14 };
 
 export interface BarHost extends PageHost {
   changed(): void;
-  /** How much of the window's top the system covers while the pointer touches that. */
-  covered(): number;
+  /**
+   * In full screen on macOS: how much of the window's top the system covers while the pointer is at
+   * the top of the screen, and how far above the window that is.
+   */
+  top(): { covered: number; above: number };
 }
 
 /**
@@ -48,12 +51,17 @@ export class Toolbar {
           edge: side,
           area: this.area,
           depth: side === 'top' ? this.lowered + height : width,
+          beyond: side === 'top' ? this.host.top().above : 0,
         };
       },
       pinned: () => !this.settings.hiding,
       free: () => true,
       held: () => this.held || this.covering,
-      show: () => this.show(false),
+      show: () => {
+        // The pointer rests at the edge, so the menu bar comes too.
+        this.lower();
+        this.show(false);
+      },
       hide: () => this.hide(),
       draw: () => this.draw(),
       gone: () => {
@@ -86,7 +94,7 @@ export class Toolbar {
   }
 
   private lower(): void {
-    const lowered = this.settings.side === 'top' ? this.host.covered() : 0;
+    const lowered = this.settings.side === 'top' ? this.host.top().covered : 0;
     if (lowered === this.lowered) return;
     this.lowered = lowered;
     this.draw();
