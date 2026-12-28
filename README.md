@@ -32,35 +32,40 @@ Anyway**, which can ask for an admin password.
 
 ## Use
 
-| To do this                                                  | Click            | Or press                        |
-| ----------------------------------------------------------- | ---------------- | ------------------------------- |
-| Add a stream                                                | Add stream       | Cmd+N                           |
-| Keep a site as a favourite, to open from Add stream         | its star         |                                 |
-| Bring back the last stream you removed                      |                  | Cmd+Shift+T                     |
-| Make a stream the main one                                  | its name         | Cmd+1 to Cmd+9                  |
-| Switch between one large and equal tiles                    | Layout           | Cmd+L                           |
-| Drag streams to other places, or drag their edges to resize | Arrange          | Cmd+D                           |
-| Choose which connected screens the app uses                 | Screens          | Cmd+Shift+F                     |
-| Move a stream to the next screen                            | its screens icon | Cmd+Shift+D (main)              |
-| Give a page the full height at the side, or put it back     | its column icon  |                                 |
-| Show a stats page, such as live scores                      | the right edge   | Cmd+I                           |
-| Keep the stats page open beside the streams, or hide it     | its pin          | Cmd+Shift+I                     |
-| Change what you hear                                        | Sound            | Cmd+Shift+S                     |
-| Mute one stream                                             | its speaker icon | Cmd+Shift+M (main)              |
-| Show the whole page, to log in or use the site's controls   | its page icon    | Cmd+E (main)                    |
-| Reload one stream, or all                                   | its reload icon  | Cmd+R (main), Cmd+Shift+R (all) |
-| Allow adverts, if a player needs them, or block them again  |                  | Cmd+Shift+A (main)              |
-| Hide or show the toolbar                                    | Hide             | Cmd+B                           |
+| To do this                                                  | Click                    | Or press                  |
+| ----------------------------------------------------------- | ------------------------ | ------------------------- |
+| Add a stream                                                | **+**                    | Cmd+N                     |
+| Keep a site as a favourite, at the top of that list         | **+**, then its star     |                           |
+| Bring back the last stream you closed                       | ⋯                        | Cmd+Shift+T               |
+| Make a stream the main one                                  | its tab                  | Cmd+1 to Cmd+9            |
+| Mute or reload one stream                                   | the corner of the stream | Cmd+Shift+M, Cmd+R (main) |
+| Show the whole page, to log in or use the site's controls   | the stream's menu        | Cmd+E (main)              |
+| Allow adverts, if a player needs them, or block them again  | the stream's menu        | Cmd+Shift+A (main)        |
+| Switch between one large and equal tiles                    | Layout                   | Cmd+L                     |
+| Drag streams to other places, or drag their edges to resize | Arrange                  | Cmd+D                     |
+| Change what you hear                                        | Sound                    | Cmd+Shift+S               |
+| Choose which connected screens the app uses                 | Screens                  | Cmd+Shift+F               |
+| Move the main stream to the next screen                     | drag it in Arrange       | Cmd+Shift+D               |
+| Reload all streams                                          | ⋯                        | Cmd+Shift+R               |
+| Show a stats page, such as live scores                      | the right edge           | Cmd+I                     |
+| Keep the stats page open beside the streams, or hide it     | its pin                  | Cmd+Shift+I               |
+| Put the tabs at the side or at the top                      | ⋯                        | Cmd+Shift+B               |
+| Hide the toolbar when not in use, or keep it in view        | ⋯                        | Cmd+B                     |
 
-A hidden toolbar shows itself while the pointer is at the top of the window.
+**A stream's menu** opens with a right click on its tab, or with the three dots on the tab or in the corner of the
+stream. The corner has buttons while the pointer moves over a stream that shows only its video. A tab shows a round
+arrow when its stream is dead. Click that to reload it at once.
+
+**The toolbar** has the buttons you want. The three dots at its end list them all: the pin puts one in the toolbar or
+takes it out, and you can drag those in the toolbar to reorder them. Tabs at the side can be made wider or narrower at
+their edge. A hidden toolbar slides out when the pointer rests at its edge, where a faint mark shows.
 
 With several screens, the main stream first stays in the app's window and the others share the rest.
 In **Arrange**, drag a stream to another screen to add it there, or onto the middle of a stream to
 trade places. Each screen has its own toolbar and layout.
 
-A page with scores or line-ups can use the full height of the screen beside the streams. Its column
-icon puts it at the right. In **Arrange**, drag any stream to the left or right side for a column of
-its own, or onto the upper or lower part of one in a column to stack them. Drag the green lines to
+A page with scores or line-ups can use the full height of the screen beside the streams. In
+**Arrange**, drag any stream to the left or right side for a column of its own, or onto the upper or lower part of one in a column to stack them. Drag the green lines to
 change the sizes.
 
 Streams, layout and sound are remembered between runs.

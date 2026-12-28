@@ -17,11 +17,14 @@ main process (src/main)         owns the state, the windows and the streams
  ├─ danger.ts  which sites are known to be dangerous
  ├─ home.ts    keeps pages from the internet out of the home network
  ├─ password.ts asks before a password goes into a page
+ ├─ bar.ts     the toolbar of a screen, at its top or side
  ├─ panel.ts   the stats panel of a screen, which holds one more tile
+ ├─ drawer.ts  how both of those hide behind an edge
+ ├─ corner.ts  the buttons on the stream under the pointer
  ├─ tile.ts    one stream: its view, what its page may do, when to reload it
  ├─ update.ts  finds, checks and installs newer versions of the app
  └─ store.ts   streams.json in the app's data folder
-interface (src/ui)              draws the toolbar, placeholders and drag layer; sends commands, holds no state
+interface (src/ui)              draws the toolbar, buttons, placeholders and drag layer; sends commands, holds no state
 page helper (src/tile)          runs in every frame of a stream page, isolated from its scripts
 shared (src/shared)             plain functions: layout, resizing, state changes, links, retry times
 ```
@@ -67,6 +70,27 @@ layout and number of streams (`columns.ts`).
 Stream pages keep the pointer to themselves, so dragging needs a layer above them. **Arrange** puts
 a see-through page of the app's own (`board.ts`) there, and removes it afterwards.
 
+## Toolbar
+
+Each screen has one (`bar.ts`, `toolbar.html`), with a tab for each stream and buttons that the user chose. It is a
+view of its own above the streams, because it can lie over them.
+
+- **At the top or at the side.** A wide screen loses less to a bar at the top, a MacBook's to one at the side, and it
+  depends on the number of streams. So the side, the width and hiding are kept for each screen. A screen without
+  settings of its own copies the app's window. Below 130 pixels the names would be useless, and only numbers show.
+- **Hiding** works like the stats panel (`drawer.ts` does it for both). While the user arranges the streams the
+  toolbar stays, because "Done" is in it and streams are dragged to the edge that it comes from.
+- **Tabs** show a name, and signs only when something is up: muted, reconnecting or failed (a click reloads), or the
+  page wants to go elsewhere. The rest is in the stream's menu, behind the three dots on the tab under the pointer, a
+  right click, or the corner of the stream. That menu starts with the real address, because pages choose their names.
+- **Buttons.** The list behind the three dots has every control and a pin for each. `buttons` in the state holds the
+  pinned ones in order, for all screens.
+- **Lists and menus.** For its own lists the toolbar's page grows to the whole window, so a click beside a list closes
+  it and never reaches a stream. Everything else is a menu of the system.
+
+`corner.ts` puts mute, reload and the menu on the stream under the pointer, until the pointer has rested for two
+seconds. A stream that shows its whole page gets none, because sites have their own buttons there.
+
 ## Stats panel
 
 Every screen has a panel at its right side for one page of the user's choice (`panel.ts`). The Dock
@@ -78,7 +102,7 @@ is the model:
   until the pointer has been there and left.
 - **Hiding off:** it takes its width from `stage()`, so layouts and Arrange need not know about it.
 
-The streams keep pointer events to themselves, so `panel.ts` looks where the pointer is several times
+The streams keep pointer events to themselves, so `drawer.ts` looks where the pointer is several times
 a second. It has to rest at the edge for a moment, because it also passes there on its way to
 another screen. No site is loaded before the panel first comes out. Going in takes it out of the
 window without closing it, so the site keeps its place.
@@ -96,7 +120,7 @@ nothing, and a video in the page never causes a reload. Around it is a page of t
 ## Several screens
 
 Each screen that the user chose has a window of its own, because macOS shows no window across two
-screens. Every window loads the same page, with a toolbar for the streams on that screen. The others
+screens. Every window loads the same pages, with a toolbar for the streams on that screen. The others
 start in full screen, and the user can make
 them normal windows. Screens that were not chosen are never touched.
 

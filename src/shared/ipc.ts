@@ -1,3 +1,4 @@
+import type { BarButton, BarSettings } from './bar';
 import type { Side } from './columns';
 import type { Rect } from './layout';
 import type { Edge } from './resize';
@@ -32,18 +33,24 @@ export interface PanelInfo {
   } | null;
 }
 
+/** The toolbar of a screen. While the user arranges the streams, it does not hide. */
+export interface BarInfo extends BarSettings {
+  out: boolean;
+  near: boolean;
+}
+
 export interface Snapshot {
   state: AppState;
   tiles: Record<string, TileInfo>;
-  toolbarVisible: boolean;
+  bar: BarInfo;
+  /** The stream whose corner has buttons now. */
+  corner: string | null;
   /** The screen of the page that this is sent to. 0 is the app's window. */
   screen: number;
   /** How many screens are connected. */
   displays: number;
   /** Where a stream dragged in from another screen would land. */
   goal: Goal | null;
-  /** The toolbar is hidden, and shows only while the pointer is at the top of the window. */
-  toolbarPeeking: boolean;
   /** The streams are covered by a layer on which they can be dragged. */
   arranging: boolean;
   panel: PanelInfo;
@@ -76,8 +83,18 @@ export type Command =
   /** While dragging, and at its end. The position is counted from the sender's stage. */
   | { type: 'dragOver' | 'drop'; id: string; x: number; y: number }
   | { type: 'dragEnd' }
-  | { type: 'nextScreen'; id: string }
-  | { type: 'chooseScreens' }
+  /** These open a menu of the system at the pointer. */
+  | { type: 'chooseScreens' | 'chooseSound' }
+  | { type: 'streamMenu'; id: string }
+  | { type: 'openAdd' | 'reloadAll' | 'reopen' }
+  /** The toolbar's page covers the window while it shows a list. */
+  | { type: 'barCover'; on: boolean }
+  | { type: 'barShow' }
+  | { type: 'barSide'; side: BarSettings['side'] }
+  | { type: 'barHiding'; on: boolean }
+  /** While the user drags the edge of the toolbar, and at the end. */
+  | { type: 'barWidth'; width: number; done: boolean }
+  | { type: 'buttons'; buttons: BarButton[] }
   /** Gets the newer version, or restarts into it when it is ready. */
   | { type: 'update' }
   | { type: 'swap'; id: string; with: string }
@@ -93,8 +110,7 @@ export type Command =
   | { type: 'panelWidth'; width: number; done: boolean }
   | { type: 'panelShow' | 'panelHome' | 'panelBack' | 'panelReload' }
   | { type: 'layout'; layout: Layout }
-  | { type: 'sound'; sound: SoundMode }
-  | { type: 'toolbar'; visible: boolean };
+  | { type: 'sound'; sound: SoundMode };
 
 export interface UiApi {
   send(command: Command): Promise<boolean>;

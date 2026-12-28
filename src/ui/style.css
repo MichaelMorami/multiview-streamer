@@ -26,27 +26,6 @@ body {
   color: var(--text);
   user-select: none;
 }
-#toolbar {
-  height: 40px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 8px;
-  background: var(--bar);
-  -webkit-app-region: drag;
-}
-body.no-toolbar #toolbar {
-  display: none;
-}
-/* Room for the macOS window buttons, which sit inside the toolbar. */
-body.mac:not(.fullscreen) #toolbar {
-  padding-left: 82px;
-}
-button,
-input,
-.chip {
-  -webkit-app-region: no-drag;
-}
 button {
   height: 28px;
   padding: 0 10px;
@@ -73,119 +52,48 @@ input:focus-visible {
 .primary:hover {
   background: #6bdd9f;
 }
-#add-form {
-  display: flex;
-  flex: 1;
-  gap: 6px;
+/* Only a sign, which its label explains. */
+.icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 24px;
+  padding: 0;
+  background: none;
+  color: #aab3c0;
 }
-#add-input {
-  flex: 1;
-  min-width: 120px;
-  height: 28px;
-  padding: 0 10px;
-  border: 1px solid var(--hover);
-  border-radius: 6px;
-  background: var(--bg);
-  color: var(--text);
-  font: inherit;
-  user-select: text;
+.icon:hover {
+  background: #343c48;
+  color: #fff;
 }
-#add-input[aria-invalid="true"] {
-  border-color: var(--warn);
-}
-#add-error {
-  align-self: center;
+.icon.off {
   color: var(--warn);
 }
-/* Shares the row with the link field, and scrolls when there are many. */
-.favourites {
+svg {
+  display: block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.dots {
+  stroke-width: 2.4;
+}
+#favourites {
   display: flex;
   gap: 6px;
-  max-width: 55%;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.favourites:empty {
-  display: none;
-}
-#empty .favourites {
   flex-wrap: wrap;
   justify-content: center;
   max-width: 640px;
   margin-top: 20px;
 }
-#chips {
-  display: flex;
-  flex: 1;
-  gap: 6px;
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.chip {
-  display: flex;
-  align-items: center;
-  flex: 0 1 270px;
-  min-width: 242px;
-  height: 28px;
-  border-radius: 6px;
-  background: var(--raised);
-}
-.chip.main {
-  box-shadow: inset 0 -2px 0 var(--accent);
-}
-.chip button {
-  width: 24px;
-  height: 28px;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  flex: none;
-  background: none;
-  color: var(--dim);
-}
-.chip button:hover {
-  background: var(--hover);
-  color: var(--text);
-}
-.chip .name {
-  flex: 1 1 0;
-  width: auto;
-  min-width: 0;
-  padding: 0 4px 0 9px;
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  text-align: left;
-  color: var(--text);
-}
-.chip .off {
-  color: var(--warn);
-}
-.chip svg {
-  width: 15px;
-  height: 15px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-/* Leaves the room to the streams' names. */
-@media (max-width: 1600px) {
-  #modes .what {
-    display: none;
-  }
-}
-#modes {
-  display: flex;
-  flex: none;
-  gap: 6px;
-  margin-left: auto;
-}
 #empty {
   position: absolute;
-  inset: 40px 0 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -212,34 +120,4 @@ input:focus-visible {
   background: #101318;
   color: var(--dim);
   text-align: center;
-}
-.favourite {
-  display: flex;
-  flex: none;
-  border-radius: 6px;
-  background: var(--raised);
-  -webkit-app-region: no-drag;
-}
-.favourite button:not(:hover) {
-  background: none;
-}
-.favourite button:last-child {
-  width: 24px;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  color: var(--dim);
-}
-.favourite svg {
-  width: 12px;
-  height: 12px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-}
-.chip :is(.star, .column).on {
-  color: var(--accent);
-}
-.chip .star.on svg {
-  fill: currentColor;
 }

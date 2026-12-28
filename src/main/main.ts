@@ -8,14 +8,16 @@ import {
   type IpcMainInvokeEvent,
   ipcMain,
   Menu,
+  type MenuItemConstructorOptions,
   powerSaveBlocker,
   type Session,
   screen,
   session,
   type WebContents,
-  WebContentsView,
+  type WebContentsView,
   type WebPreferences,
 } from 'electron';
+import { type BarSettings, barWidth } from '../shared/bar';
 import { columnHeightsAt, columnWidthAt, sideAt } from '../shared/drop';
 import type { Command, Goal, Snapshot, TileConfig } from '../shared/ipc';
 import type { Rect } from '../shared/layout';
@@ -25,6 +27,7 @@ import {
   type Action,
   type AppState,
   arrangement,
+  barOf,
   canArrange,
   LAYOUTS,
   MAX_STREAMS,
@@ -41,9 +44,12 @@ import {
 import { parseStreamUrl } from '../shared/url';
 import { isPreview } from '../shared/version';
 import { AdBlocker } from './adblock';
+import { Toolbar } from './bar';
+import { Corner } from './corner';
 import { DangerList } from './danger';
 import { HomeGuard } from './home';
-import { buildMenu } from './menu';
+import { buildMenu, soundMenu, streamMenu } from './menu';
+import { appPage, type PageHost } from './page';
 import { StatsPanel } from './panel';
 import { PasswordGuard } from './password';
 import {
@@ -52,7 +58,7 @@ import {
   createScreenWindow,
   namedDisplays,
   retire,
-  showScreensMenu,
+  screensMenu,
 } from './screens';
 import { loadState, saveState } from './store';
 import { Tile } from './tile';
@@ -62,12 +68,9 @@ import { Updater } from './update';
 declare const UPDATE_KEY: string;
 declare const UPDATE_URL: string;
 
-const TOOLBAR_HEIGHT = 40;
 const STALL_MS = Number(process.env.MV_STALL_MS) || 8_000;
 const STILL_MS = Number(process.env.MV_STILL_MS) || 15_000;
-/** A hidden toolbar shows itself while the pointer is this close to the top of the window. */
-const PEEK_EDGE = 6;
-const PEEK_CHECK_MS = 150;
+const POINTER_CHECK_MS = 100;
 const REPLACE_MS = 2_000;
 /** What a streaming page may use. Everything else (camera, location, notifications…) is refused. */
 const ALLOWED_PERMISSIONS = new Set([
@@ -86,9 +89,8 @@ interface Pane {
   /** Lies over the streams while the user drags them around. They would keep the pointer otherwise. */
   board?: WebContentsView;
   panel: StatsPanel;
-  toolbar: boolean;
-  /** Its toolbar is hidden, and shows only while the pointer is at the top. */
-  peeking: boolean;
+  bar: Toolbar;
+  corner: Corner;
 }
 
 /** The app's window, then one for each other screen in use. A stream's screen is an index in here. */
@@ -103,7 +105,10 @@ let quitting = false;
 let streamSession: Session;
 let stateFile = '';
 let state: AppState;
-let peekTimer: NodeJS.Timeout | undefined;
+let pointerTimer: NodeJS.Timeout | undefined;
+/** The width of a toolbar while the user drags its edge. It becomes a setting at the end. */
+let draggedBar: { screen: number; width: number } | undefined;
+let buttonsShown = true;
 let saveTimer: NodeJS.Timeout | undefined;
 let sleepBlocker: number | undefined;
 let updater: Updater | undefined;
@@ -228,7 +233,8 @@ function replace(id: string): void {
 }
 
 /** Puts a tile in a window. The page plays on when it comes from another one. */
-function house(id: string, tile: Tile, { window, board, panel }: Pane): void {
+function house(id: string, tile: Tile, pane: Pane): void {
+  const { window, board } = pane;
   const old = hosts.get(id);
   if (old === window) return;
   if (old && !old.isDestroyed()) old.contentView.removeChildView(tile.view);
@@ -236,30 +242,78 @@ function house(id: string, tile: Tile, { window, board, panel }: Pane): void {
   window.contentView.addChildView(tile.view);
   // Back on top of the new stream. Not at other times, because it interrupts a drag.
   if (board) window.contentView.addChildView(board);
+  raise(pane);
+}
+
+/** What lies over the streams, the lowest first. */
+function raise({ corner, panel, bar }: Pane): void {
+  corner.raise();
   panel.raise();
+  bar.raise();
 }
 
 /** The part of a window that belongs to the streams. */
 function stage(index: number): Rect {
   const pane = panes[index];
   if (!pane) return { x: 0, y: 0, width: 0, height: 0 };
-  return pane.panel.room(belowToolbar(pane), panelOf(state, index));
+  return pane.panel.room(besideToolbar(index), panelOf(state, index));
+}
+
+function wholeWindow({ window }: Pane): Rect {
+  const [width = 0, height = 0] = window.getContentSize();
+  return { x: 0, y: 0, width, height };
+}
+
+/** The toolbar's buttons are needed while arranging, and would be in the way if they came and went. */
+function barSettings(index: number): BarSettings {
+  const settings = barOf(state, index);
+  const width = draggedBar?.screen === index ? draggedBar.width : settings.width;
+  return { ...settings, width, hiding: settings.hiding && !arranging };
 }
 
 /** A window without its toolbar: the streams, and the stats panel when that stays open. */
-function belowToolbar({ window, toolbar, peeking }: Pane): Rect {
-  const [width = 0, height = 0] = window.getContentSize();
-  const top = toolbar || peeking ? TOOLBAR_HEIGHT : 0;
-  return { x: 0, y: top, width, height: Math.max(0, height - top) };
+function besideToolbar(index: number): Rect {
+  const pane = panes[index] as Pane;
+  return pane.bar.room(wholeWindow(pane), barSettings(index));
+}
+
+const pageHost = (): PageHost => ({ preferences: uiPreferences(), guard: guardUi });
+
+/** The pages of the app itself in a window, which are the only ones that may give commands. */
+function ownPages({ window, board, panel, bar, corner }: Pane): WebContents[] {
+  const pages = [window.webContents, board?.webContents, corner.page, ...bar.pages, ...panel.pages];
+  return pages.filter((page) => page !== undefined);
+}
+
+function createPane(window: BrowserWindow, name?: string): Pane {
+  return {
+    window,
+    screen: name,
+    corner: new Corner(window, pageHost()),
+    panel: createPanel(window),
+    bar: new Toolbar(window, {
+      ...pageHost(),
+      changed: () => {
+        showWindowButtons();
+        publish();
+      },
+    }),
+  };
+}
+
+function closePane({ board, panel, bar, corner }: Pane): void {
+  board?.webContents.close();
+  corner.page.close();
+  panel.close();
+  bar.close();
 }
 
 function createPanel(window: BrowserWindow): StatsPanel {
   return new StatsPanel(window, {
-    preferences: uiPreferences(),
+    ...pageHost(),
     session: streamSession,
     free: () => !arranging,
     changed: publish,
-    guard: guardUi,
   });
 }
 
@@ -292,7 +346,7 @@ function setPanelWidth(index: number, width: number, done: boolean): void {
   pane.panel.drag(done ? undefined : width);
   if (done) {
     // What it came to be, and not how far beyond the limit the pointer went.
-    const allowed = panelRect(belowToolbar(pane), width).width;
+    const allowed = panelRect(besideToolbar(index), width).width;
     dispatch({ type: 'panel', change: { width: allowed }, screen: index });
   }
   arrange();
@@ -319,14 +373,11 @@ function layBoards(): void {
       pane.window.contentView.removeChildView(pane.board);
       pane.board.webContents.close();
       pane.board = undefined;
-      pane.panel.raise();
+      raise(pane);
     } else {
-      const board = new WebContentsView({ webPreferences: uiPreferences() });
-      pane.board = board;
-      board.setBackgroundColor('#00000000');
-      guardUi(board.webContents);
-      pane.window.contentView.addChildView(board);
-      void board.webContents.loadFile(join(__dirname, 'board.html'));
+      pane.board = appPage(pageHost(), 'board.html');
+      pane.window.contentView.addChildView(pane.board);
+      raise(pane);
     }
   }
 }
@@ -334,11 +385,13 @@ function layBoards(): void {
 function arrange(): void {
   if (!win) return;
   panes.forEach((pane, index) => {
-    const { board, panel } = pane;
-    const area = panel.place(belowToolbar(pane), panelOf(state, index));
+    const { board, panel, bar } = pane;
+    const beside = bar.place(wholeWindow(pane), barSettings(index));
+    const area = panel.place(beside, panelOf(state, index));
     board?.setBounds(area);
     for (const [id, rect] of placeStreams(viewOf(state, index), area)) tiles.get(id)?.setRect(rect);
   });
+  showWindowButtons();
   publish();
 }
 
@@ -366,19 +419,20 @@ function publish(): void {
     update: updater?.info ?? null,
     platform: process.platform,
   };
-  panes.forEach(({ window, board, panel, toolbar, peeking }, index) => {
+  panes.forEach((pane, index) => {
+    const { window, panel, bar, corner } = pane;
     if (window.isDestroyed()) return;
     const snapshot: Snapshot = {
       ...common,
       screen: index,
       stage: stage(index),
       panel: panel.info,
-      toolbarVisible: toolbar,
-      toolbarPeeking: peeking,
+      bar: bar.info,
+      corner: corner.stream,
       fullScreen: window.isFullScreen(),
     };
-    for (const page of [window.webContents, board?.webContents, ...panel.pages]) {
-      if (page && !page.isDestroyed()) page.send('ui:snapshot', snapshot);
+    for (const page of ownPages(pane)) {
+      if (!page.isDestroyed()) page.send('ui:snapshot', snapshot);
     }
   });
 }
@@ -432,9 +486,32 @@ function moveToNextScreen(id: string): void {
   dispatch({ type: 'move', id, screen: (screenOf(state, stream) + 1) % state.openScreens.length });
 }
 
+/** A menu of the system, at the pointer. The streams would cover one in a page. */
+function popUp(from: number, items: MenuItemConstructorOptions[]): void {
+  const pane = panes[from];
+  if (!pane) return;
+  pane.bar.hold(true);
+  Menu.buildFromTemplate(items).popup({
+    window: pane.window,
+    callback: () => pane.bar.hold(false),
+  });
+}
+
 function openScreensMenu(from: number): void {
-  const window = panes[from]?.window;
-  if (window) showScreensMenu(window, state.home, state.chosen, choose);
+  popUp(from, screensMenu(state.home, state.chosen, choose));
+}
+
+function openStreamMenu(from: number, id: string): void {
+  const stream = state.streams.find((s) => s.id === id);
+  if (!stream) return;
+  const actions = {
+    toggleMute: () => toggleMute(id),
+    reload: () => tiles.get(id)?.reload(),
+    toggleFill: () => dispatch({ type: 'toggleFill', id }),
+    toggleAds: () => toggleAds(id),
+    remove: () => dispatch({ type: 'remove', id }),
+  };
+  popUp(from, streamMenu(stream, tiles.get(id)?.title ?? '', actions));
 }
 
 /** The screen that the user is working on, for the menu and its shortcuts. */
@@ -471,9 +548,7 @@ function updateScreens(): void {
   sync();
   for (const pane of old) {
     if (panes.includes(pane)) continue;
-    pane.board?.webContents.close();
-    pane.board = undefined;
-    pane.panel.close();
+    closePane(pane);
     retire(pane.window);
   }
 }
@@ -495,7 +570,7 @@ function openPane(name: string, display: Display): Pane {
   });
   void window.loadFile(join(__dirname, 'index.html'), { query: { screen: 'other' } });
   coverScreen(window);
-  return { window, screen: name, panel: createPanel(window), toolbar: true, peeking: false };
+  return createPane(window, name);
 }
 
 function keepAwake(on: boolean): void {
@@ -507,40 +582,47 @@ function keepAwake(on: boolean): void {
   }
 }
 
-function setToolbar(index: number, visible: boolean): void {
-  const pane = panes[index];
-  if (!pane) return;
-  pane.toolbar = visible;
-  pane.peeking = false;
-  clearInterval(peekTimer);
-  // The streams cover the window and keep pointer events to themselves, so look where it is.
-  if (panes.some((p) => !p.toolbar)) peekTimer = setInterval(updatePeek, PEEK_CHECK_MS);
-  showWindowButtons();
-  arrange();
-}
-
 /** On macOS, the buttons of the app's own window sit inside its toolbar. */
 function showWindowButtons(): void {
   const [own] = panes;
-  if (process.platform !== 'darwin' || !own) return;
-  own.window.setWindowButtonVisibility(own.toolbar || own.peeking);
+  if (process.platform !== 'darwin' || !own || own.bar.isOut === buttonsShown) return;
+  buttonsShown = own.bar.isOut;
+  own.window.setWindowButtonVisibility(buttonsShown);
 }
 
-function updatePeek(): void {
+function setBarWidth(index: number, wanted: number, done: boolean): void {
+  if (!Number.isFinite(wanted)) return;
+  const width = barWidth(wanted);
+  panes[index]?.bar.hold(!done);
+  draggedBar = done ? undefined : { screen: index, width };
+  if (done) dispatch({ type: 'bar', change: { width }, screen: index });
+  arrange();
+}
+
+function openAdd(index: number): void {
+  const bar = panes[index]?.bar;
+  bar?.show(true);
+  bar?.page.send('ui:open-add');
+}
+
+/** The streams keep pointer events to themselves, so look which one the pointer is on. */
+function followPointer(): void {
   const pointer = screen.getCursorScreenPoint();
   let changed = false;
-  for (const pane of panes) {
-    const { x, y, width } = pane.window.getContentBounds();
-    const depth = pointer.y - y;
-    const inside = pointer.x >= x && pointer.x < x + width && depth >= 0;
-    const peek = !pane.toolbar && inside && depth < (pane.peeking ? TOOLBAR_HEIGHT : PEEK_EDGE);
-    if (peek === pane.peeking) continue;
-    pane.peeking = peek;
-    changed = true;
+  for (const { window, panel, bar, corner } of panes) {
+    const bounds = window.getContentBounds();
+    const [x, y] = [pointer.x - bounds.x, pointer.y - bounds.y];
+    // Whoever asked for the whole page wants to use it, and its own buttons are often in that corner.
+    const stream = state.streams.find(({ id, fill }) => {
+      const { rect } = tiles.get(id) ?? {};
+      if (!fill || !rect || hosts.get(id) !== window) return false;
+      return x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height;
+    });
+    const free = !arranging && !panel.covers(x, y) && !bar.covers(x, y);
+    const rect = stream && tiles.get(stream.id)?.rect;
+    if (corner.follow({ x, y }, free && rect ? { id: stream.id, rect } : null)) changed = true;
   }
-  if (!changed) return;
-  showWindowButtons();
-  arrange();
+  if (changed) publish();
 }
 
 function promote(id: string): void {
@@ -551,6 +633,10 @@ function promote(id: string): void {
 function toggleMute(id: string): void {
   dispatch({ type: 'toggleMute', id });
   if (state.streams.find((s) => s.id === id)?.muted === false) tiles.get(id)?.unmute();
+}
+
+function reloadAll(): void {
+  for (const tile of tiles.values()) tile.reload();
 }
 
 function toggleAds(id: string): void {
@@ -564,7 +650,7 @@ function next<T>(options: readonly T[], current: T): T {
 
 /** Carries out what a page of the app asks for. `from` is the screen that page is on. */
 function run(command: Command, from: number): boolean {
-  const panel = panes[from]?.panel;
+  const { panel, bar } = panes[from] ?? {};
   switch (command.type) {
     case 'add': {
       const url = parseStreamUrl(String(command.input));
@@ -608,11 +694,44 @@ function run(command: Command, from: number): boolean {
     case 'update':
       update();
       return true;
-    case 'nextScreen':
-      moveToNextScreen(command.id);
-      return true;
     case 'chooseScreens':
       openScreensMenu(from);
+      return true;
+    case 'chooseSound':
+      popUp(
+        from,
+        soundMenu(state.sound, (sound) => dispatch({ type: 'sound', sound })),
+      );
+      return true;
+    case 'streamMenu':
+      openStreamMenu(from, command.id);
+      return true;
+    case 'openAdd':
+      openAdd(from);
+      return true;
+    case 'reloadAll':
+      reloadAll();
+      return true;
+    case 'reopen':
+      dispatch({ type: 'reopen', id: randomUUID() });
+      return true;
+    case 'barCover':
+      bar?.cover(command.on === true);
+      return true;
+    case 'barShow':
+      bar?.show(false);
+      return true;
+    case 'barSide':
+      dispatch({ type: 'bar', change: { side: command.side }, screen: from });
+      return true;
+    case 'barHiding':
+      dispatch({ type: 'bar', change: { hiding: command.on === true }, screen: from });
+      return true;
+    case 'barWidth':
+      setBarWidth(from, Number(command.width), command.done === true);
+      return true;
+    case 'buttons':
+      dispatch({ type: 'buttons', buttons: command.buttons });
       return true;
     case 'toggleFavourite':
       dispatch({ type: 'toggleFavourite', url: String(command.url) });
@@ -675,9 +794,6 @@ function run(command: Command, from: number): boolean {
       return true;
     case 'sound':
       if (SOUND_MODES.includes(command.sound)) dispatch(command);
-      return true;
-    case 'toolbar':
-      setToolbar(from, command.visible === true);
       return true;
     default:
       return false;
@@ -765,10 +881,8 @@ function tileOf(contentsId: number): Tile | undefined {
 function registerIpc(): void {
   /** The screen of the app's own page that is asking, or -1 for any other page. */
   const senderScreen = (event: IpcMainInvokeEvent) =>
-    panes.findIndex(({ window, board, panel }) =>
-      [window.webContents, board?.webContents, ...panel.pages].some(
-        (ui) => ui && event.sender === ui && event.senderFrame === ui.mainFrame,
-      ),
+    panes.findIndex((pane) =>
+      ownPages(pane).some((ui) => event.sender === ui && event.senderFrame === ui.mainFrame),
     );
 
   ipcMain.handle('ui:command', (event, command: Command) => {
@@ -876,10 +990,12 @@ function createWindow(): void {
     title: 'MultiView Streamer',
     backgroundColor: '#0b0d10',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
-    trafficLightPosition: { x: 14, y: 13 },
+    trafficLightPosition: { x: 12, y: 8 },
     webPreferences: uiPreferences(),
   });
-  panes = [{ window: win, panel: createPanel(win), toolbar: true, peeking: false }];
+  buttonsShown = true;
+  panes = [createPane(win)];
+  pointerTimer = setInterval(followPointer, POINTER_CHECK_MS);
   guardUi(win.webContents);
   win.on('resize', arrange);
   win.on('enter-full-screen', arrange);
@@ -891,15 +1007,12 @@ function createWindow(): void {
     panes = [];
     save();
     clearTimeout(screensTimer);
-    for (const { board, panel } of [own, ...others].filter((p) => p !== undefined)) {
-      board?.webContents.close();
-      panel.close();
-    }
+    for (const pane of [own, ...others]) if (pane) closePane(pane);
     for (const { window } of others) if (!window.isDestroyed()) window.destroy();
     for (const tile of tiles.values()) tile.close();
     tiles.clear();
     hosts.clear();
-    clearInterval(peekTimer);
+    clearInterval(pointerTimer);
     keepAwake(false);
   });
   void win.loadFile(join(__dirname, 'index.html'));
@@ -923,22 +1036,14 @@ function installMenu(): void {
   Menu.setApplicationMenu(
     buildMenu({
       updates,
-      openAdd: () => {
-        const index = focusedScreen();
-        const pane = panes[index];
-        if (!pane?.toolbar) setToolbar(index, true);
-        pane?.window.webContents.focus();
-        pane?.window.webContents.send('ui:open-add');
-      },
+      openAdd: () => openAdd(focusedScreen()),
       reopen: () => dispatch({ type: 'reopen', id: randomUUID() }),
       promoteAt: (index) => {
         const stream = state.streams[index];
         if (stream) promote(stream.id);
       },
       reloadMain: withMain((s) => tiles.get(s.id)?.reload()),
-      reloadAll: () => {
-        for (const tile of tiles.values()) tile.reload();
-      },
+      reloadAll,
       toggleFillMain: withMain((s) => dispatch({ type: 'toggleFill', id: s.id })),
       toggleMuteMain: withMain((s) => toggleMute(s.id)),
       toggleAdsMain: withMain((s) => toggleAds(s.id)),
@@ -958,9 +1063,15 @@ function installMenu(): void {
       moveMainToNextScreen: withMain((s) => moveToNextScreen(s.id)),
       cycleSound: () => dispatch({ type: 'sound', sound: next(SOUND_MODES, state.sound) }),
       distrustAll: () => distrustAll(),
-      toggleToolbar: () => {
+      toggleBarHiding: () => {
         const index = focusedScreen();
-        setToolbar(index, !panes[index]?.toolbar);
+        const { hiding } = barOf(state, index);
+        dispatch({ type: 'bar', change: { hiding: !hiding }, screen: index });
+      },
+      toggleBarSide: () => {
+        const index = focusedScreen();
+        const side = barOf(state, index).side === 'top' ? 'left' : 'top';
+        dispatch({ type: 'bar', change: { side }, screen: index });
       },
     }),
   );
