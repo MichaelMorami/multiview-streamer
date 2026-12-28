@@ -42,3 +42,4 @@ if [ -f src/main/update.ts ]; then
   node "$scripts/test-update.mjs" "$PWD" || fail 'the app did not update itself properly.'
 fi
 echo 'Finished. The apps are in release/mac-arm64 and release/mac (Intel).'
+echo 'They cannot update themselves. For everyday use, open the installed app, not these.'

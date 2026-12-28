@@ -153,4 +153,9 @@ try {
   run('node', ['scripts/build.mjs']);
   await new Promise((done) => setTimeout(done, 2000));
   rmSync(folder, { recursive: true, force: true });
+  // Left there, these are easily opened instead of the installed app, and they cannot update themselves.
+  if (byHand) {
+    for (const build of ['mac', 'mac-arm64'])
+      rmSync(join('release', build), { recursive: true, force: true });
+  }
 }
