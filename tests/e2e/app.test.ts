@@ -184,9 +184,10 @@ test('keeps tabs at the side at the width that the user drags', async ({ mv, sit
 
 test('lets the user choose and order the buttons of the toolbar', async ({ mv, site }) => {
   for (const url of [site.match, site.other]) await mv.add(url);
+  // The one for screens shows only on a computer that has several.
   const ids = () =>
     mv.bar
-      .locator('#buttons button')
+      .locator('#buttons button:not([data-id="screens"])')
       .evaluateAll((all) => all.map((b) => (b as HTMLElement).dataset.id).join());
   await expect.poll(ids).toBe('layout,sound,arrange');
   await mv.bar.locator('#more').click();
