@@ -70,7 +70,7 @@ test('shows a new user around, and ends with their own stream', async ({ mv, sit
   const example = board.locator('.tile.subject');
   await expect(example).toHaveText('Drag me onto another match');
   const middle = async (what: string): Promise<[number, number]> => {
-    const box = await board.locator(what).first().boundingBox();
+    const box = await board.locator(what).first().boundingBox({ timeout: 3_000 });
     if (!box) throw new Error(`No ${what}`);
     return [box.x + box.width / 2, box.y + box.height / 2];
   };
@@ -79,10 +79,11 @@ test('shows a new user around, and ends with their own stream', async ({ mv, sit
       await drag(board, await middle('.tile.subject'), await middle('.tile:not(.subject)'));
     await expect(title(tour)).toHaveText('Now drag the green edge', { timeout: 3_000 });
   });
-  // The others are beside the main match or below it, as fits the window.
-  const beside = (await board.locator('.subject-right').count()) > 0;
   await untilDone(async () => {
     if ((await title(tour).textContent()) === 'Now drag the green edge') {
+      // The others are beside the main match or below it, as fits the window. While the matches are still
+      // trading places, this can be the wrong one, and the next attempt looks again.
+      const beside = (await board.locator('.subject-right').count()) > 0;
       const [x, y] = await middle(
         beside ? '.subject-right .grip.right' : '.subject-bottom .grip.bottom',
       );
