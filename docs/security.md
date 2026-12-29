@@ -10,13 +10,16 @@ The computer and its files, the app's own window and state, and the user's atten
 
 Ranked by how likely they are and how much they would hurt:
 
-1. An advert or a hijacked link leads to a site nobody chose, such as a fake sign-in page.
-2. A page fools the user: prizes, false updates, or "paste this command".
-3. A flaw in the browser engine lets a page out of its sandbox. The defence is updating soon.
-4. A page reaches devices on the home network.
-5. Someone tampers with the app, its libraries or its releases.
+| Threat                                                                                    | What the app does about it                                                                                          |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| 1. An advert or a hijacked link leads to a site nobody chose, such as a fake sign-in page | asks before a tile goes to another site, refuses pop-ups, adverts and [known dangerous sites](#dangerous-sites)     |
+| 2. A page fools the user: prizes, false updates, or "paste this command"                  | asks before [passwords](#passwords), keeps pages off the clipboard, speaks of updates only outside of streams       |
+| 3. A flaw in the browser engine lets a page out of its sandbox                            | every page is in the sandbox, without Node, and fixes reach users soon through [updates](#updates)                  |
+| 4. A page reaches devices on the home network                                             | cancels requests from internet pages to local addresses                                                             |
+| 5. Someone tampers with the app, its libraries or its releases                            | signs updates with a key that is not on GitHub, lets new libraries wait a week, runs only code from its own archive |
 
-The app also has to protect people who take it for a full browser, which it is not.
+What remains is under [accepted risks](#accepted-risks). The app also has to protect people who take it for a full
+browser, which it is not.
 
 ## Rules, and where they are enforced
 
@@ -41,10 +44,16 @@ runs code from its own integrity-checked archive.
 
 ## The page helper
 
-It runs in an isolated world in every frame, gives the page nothing but the size of its tile, and can send exactly two
-things: a request for its own tile's settings, and "playing" or "stalled". Frames tell their parent
-that they hold a video with `postMessage`. A page can fake that message or the health report. The
-worst result is a wrong element enlarged in its own tile, or its own tile reloading.
+It runs in an isolated world in every frame, and gives the page nothing but the size of its tile. It can send the app only
+this:
+
+- a request for its own tile's settings;
+- how its video is doing: "playing", "stalled" or "still";
+- whether the user already trusts this site with passwords, and a request to ask them. The app takes the site's address
+  from the browser engine, not from the message.
+
+Frames tell their parent that they hold a video with `postMessage`. A page can fake that message or the health report.
+The worst result is a wrong element enlarged in its own tile, or its own tile reloading.
 
 ## The stats panel
 
@@ -90,7 +99,9 @@ A page made to look different from any sign-in form can avoid the question, so i
 
 ## Data
 
-`streams.json` holds the links, the stats page, favourite sites, sites trusted with passwords and the last 20 removed links, readable only by the user's account. A link can contain a personal
+`streams.json`, in the app's data folder, holds the links, the stats page, favourite and recent sites, sites trusted with
+passwords, the last 20 removed links, the names of the screens, and the settings. On macOS and Linux only the user's
+account can read it, and on Windows it is in the user's own profile. A link can contain a personal
 token, so do not post that file in an issue. Cookies stay in the app's own profile, shared between
 stream tiles but not with your normal browser. The app sends nothing about you
 anywhere. Its only requests of its own go to GitHub: for the lists of adverts and dangerous sites once a day, and for the list
@@ -116,7 +127,15 @@ of releases at the start and every six hours.
 - Browser engine fixes arrive only through new releases, so Electron has to be kept up to date. See
   "Dependencies" in [CONTRIBUTING.md](../CONTRIBUTING.md).
 
+## How it is checked
+
+- The end-to-end tests attack the app with hostile pages: pop-ups, hijacks, forwarding servers, password forms, requests
+  to servers at home, pages that close themselves, and updates with a wrong signature.
+- Fuzz tests feed it damaged files, lists and update descriptions, and pages that fight the page helper.
+- CodeQL scans every pull request. See "Tests" in [design.md](design.md).
+
+No outside expert has reviewed the app.
+
 ## Reporting a problem
 
-Use **Security → Report a vulnerability** on GitHub if it is available, otherwise open an issue
-without the details and ask for a private contact.
+Privately, as [SECURITY.md](../.github/SECURITY.md) says.

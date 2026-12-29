@@ -1,8 +1,9 @@
 # How we work
 
-1. **Issue.** Features and bugs start as an issue that says what the user gets.
+1. **Issue.** Features and bugs start as an issue that says what the user gets. Proposals live there too, not in `docs/`.
 2. **Branch and pull request.** One topic each. Nothing goes straight to `main`.
 3. **Checks.** CI must pass before merging. It also fails for code, files and dependencies that nothing uses. A fixed bug gets a test that failed before the fix.
+   A change that users or developers notice also updates the [README](README.md) and [docs](docs), pictures included.
 4. **Merge commit**, so that each commit keeps its [work log](docs/worklog.md) lines.
 
 Commit subjects follow [Conventional Commits](https://www.conventionalcommits.org): `feat:`,
@@ -43,27 +44,34 @@ Versions follow [Semantic Versioning](https://semver.org):
   from `main` only, so a patch is possible only before that.
 - A published version is never renamed, moved or reused. A mistake gets a new number.
 
+### Publishing a version
+
 1. In a pull request, set the version with `npm version <x.y.z> --no-git-tag-version` and move the
    notes in [CHANGELOG.md](CHANGELOG.md) under it. Every release has a **Broken or limited**
    section, even if it says "nothing known".
-2. Merge it, then on a Mac with Apple silicon run `git checkout main && git pull && npm run release`.
-   For each version on `main` that is newer than the last one published, oldest first, it lists the changes. Read
-   them: installed apps trust what you publish. After your yes it repeats all checks, packages the
-   app for both kinds of Mac, Windows and Linux, and only then tags the commit and publishes it with those notes and
-   the work log. Then it installs the published version in a temporary folder and checks that it
-   opens; your own copy can stay open. GitHub does the same with the Windows and Linux installers, which takes a few
-   minutes. If only that fails, the version is already out: do not
-   install it, and publish the fix under a new number. `npm run test:install` repeats just this
-   check, for the newest version or the one you name. `npm run release 0.3.0` publishes just that
-   one, also if it was skipped before. It needs the [GitHub CLI](https://cli.github.com), signed in. If it stops, the details are in
-   `release.log`.
+2. Merge it.
+3. On a Mac with Apple silicon, run `git checkout main && git pull && npm run release`. It needs the
+   [GitHub CLI](https://cli.github.com), signed in.
+4. Read the changes that it lists, and say yes. Installed apps trust what you publish.
+
+For each version on `main` that is newer than the last one published, oldest first, the script then:
+
+1. repeats all checks and packages the app for both kinds of Mac, Windows and Linux;
+2. tags the commit and publishes it with its notes and the work log;
+3. installs the published Mac version in a temporary folder and checks that it opens. Your own copy can stay open;
+4. waits a few minutes for GitHub to do the same with the Windows and Linux installers;
+5. offers the version to installed apps.
+
+- **If it stops**, the details are in `release.log`. If only step 3 or 4 fails, the version is already out: do not
+  install it, and publish the fix under a new number.
+- `npm run release 0.3.0` publishes just that version, also if it was skipped before.
+- `npm run test:install` repeats step 3, for the newest version or the one you name.
 
 GitHub shows alphas and betas as pre-releases.
 
 The first release makes the key that updates are signed with, in
 `~/.config/multiview-streamer/update-key.pem`. Keep a copy somewhere safe and offline, and never in this repository.
-[security.md](docs/security.md) says what happens without it. Installed apps are offered a version
-only after the check that it installs and opens has passed.
+[security.md](docs/security.md#updates) says what happens without it.
 
 ## Dependencies
 

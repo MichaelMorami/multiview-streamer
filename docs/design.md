@@ -1,5 +1,13 @@
 # Design
 
+How the app is built and why it is that way. The aims behind it are in [principles.md](principles.md), and what stream
+pages may do is in [security.md](security.md). Ideas that nobody has decided on are
+[issues](https://github.com/MichaelMorami/multiview-streamer/issues), not documents.
+
+![One large stream with five small ones around it](pictures/one-large.png)
+
+The pictures show the real app on Linux with drawn matches. Take new ones when its look changes.
+
 ## Why a desktop app
 
 A web page can only show another site inside an iframe, and many sites refuse that. A desktop app
@@ -11,7 +19,8 @@ install. Electron was picked because its engine is Chrome's, which is what playe
 
 ```
 main process (src/main)         owns the state, the windows and the streams
- ├─ main.ts    commands, menu actions, permissions, where each tile goes
+ ├─ main.ts    commands, permissions, where each tile goes
+ ├─ menu.ts    the menu bar and its shortcuts, and the menus of streams and sound
  ├─ screens.ts windows that fill the other screens
  ├─ adblock.ts which requests are for adverts
  ├─ danger.ts  which sites are known to be dangerous
@@ -19,6 +28,7 @@ main process (src/main)         owns the state, the windows and the streams
  ├─ worker.ts  makes those lists ready for use, in a thread of its own (started by compile.ts)
  ├─ home.ts    keeps pages from the internet out of the home network
  ├─ password.ts asks before a password goes into a page
+ ├─ page.ts    a view with one of the app's own pages
  ├─ bar.ts     the toolbar of a screen, at its top or side
  ├─ panel.ts   the stats panel of a screen, which holds one more tile
  ├─ drawer.ts  how both of those hide behind an edge
@@ -65,12 +75,16 @@ layout and number of streams (`columns.ts`).
 - Sizes set by hand for the other streams are shares of the room between the columns. Setting them
   also fixes the columns' widths, because the room would otherwise move during the drag.
 - The main stream is never in a column while there are streams outside.
+- A column and a stats panel that stays open look alike. Making them one feature that can hide is an idea in
+  [#46](https://github.com/MichaelMorami/multiview-streamer/issues/46).
 - `drop.ts` says what letting go of a stream does. The drag layer uses it to show the result first.
 
 ## Arranging
 
 Stream pages keep the pointer to themselves, so dragging needs a layer above them. **Arrange** puts
 a see-through page of the app's own (`board.ts`) there, and removes it afterwards.
+
+![Arranging: the streams are dimmed and show their names, and the toolbar has a Done button](pictures/arrange.png)
 
 ## Toolbar
 
@@ -80,6 +94,13 @@ view of its own above the streams, because it can lie over them.
 - **At the top or at the side.** A wide screen loses less to a bar at the top, a MacBook's to one at the side, and it
   depends on the number of streams. So the side, the width and hiding are kept for each screen. A screen without
   settings of its own copies the app's window. Below 130 pixels the names would be useless, and only numbers show.
+
+  | Share of the screen that is video | At the top | At the side | Hidden |
+  | --------------------------------- | ---------- | ----------- | ------ |
+  | 1920 × 1080                       | 84%        | 80%         | 89%    |
+  | MacBook, 1728 × 1080              | 80%        | 88%         | 89%    |
+
+  Five streams with one large, in full screen, calculated from the layout.
 - **Hiding** works like the stats panel (`drawer.ts` does it for both). While the user arranges the streams the
   toolbar stays, because "Done" is in it and streams are dragged to the edge that it comes from.
 - **Tabs** show a name, and signs only when something is up: muted, reconnecting or failed (a click reloads), or the
@@ -87,6 +108,9 @@ view of its own above the streams, because it can lie over them.
   right click, or the corner of the stream. That menu starts with the real address, because pages choose their names.
 - **Buttons.** The list behind the three dots has every control and a pin for each. `buttons` in the state holds the
   pinned ones in order, for all screens.
+
+  ![The list behind the three dots, with a shortcut and a pin for each control](pictures/controls.png)
+
 - **Lists and menus.** For its own lists the toolbar's page grows to the whole window, so a click beside a list closes
   it and never reaches a stream. Everything else is a menu of the system.
 
@@ -111,6 +135,8 @@ is the model:
   otherwise every video would change size twice for each look. Opened with the keyboard, it stays
   until the pointer has been there and left.
 - **Hiding off:** it takes its width from `stage()`, so layouts and Arrange need not know about it.
+
+![Tabs at the side, five streams, and a page with live scores that stays open at the right](pictures/side-tabs-stats.png)
 
 The streams keep pointer events to themselves, so `drawer.ts` looks where the pointer is several times
 a second. It has to rest at the edge for a moment, because it also passes there on its way to
@@ -254,30 +280,31 @@ install one that updates itself. Builds without a key, such as `npm start`, do n
 
 ## Tests
 
-- `tests/unit`: the shared functions. Layout is checked for 1 to 16 streams in five window shapes.
-- `tests/fuzz`: random sessions of up to 60 steps, damaged files, odd links, lists and answers from the server. After
-  every step, no stream may be lost, hidden or under another one, and a restart has to bring back the same.
-- `tests/e2e/fuzz.test.ts`: the built app under random commands, menu items, crashes and window sizes, and pages that
-  tear their own document apart while the helper looks for the video.
-- `tests/e2e`: the built app, driven against local pages that imitate stream sites: a player in a
-  cross-site frame, an overlay advert, pop-ups, hijacks, a failing server, a crash and a freeze.
-  A second screen is imitated, so only a Mac with two shows how macOS treats full screen there.
-  The shortcuts are pressed on Linux and Windows only. macOS is expected to keep simulated keys from the menu, which is untested.
-- Every test in `tests/e2e` also fails for an error that nothing caught, in the app, its pages or the page helper.
-- Fuzz tests try the same cases for every pull request, so that they never fail for something it did not change. Each
-  night, `fuzz.yml` tries many new ones on `main`. `FUZZ_SEED=<number>` repeats a night that failed.
-- Not covered: the headers that make the app look like Chrome, which need a server with a certificate, giving up after
-  eight tries, which takes minutes, a page that hangs, the messages about updates, and real streaming sites (#2).
-- On Linux, six end-to-end tests run at a time. They mostly wait, and more than six gained nothing on four processors.
-- CI runs the unit tests on Linux, and `tests/e2e` on Linux and Windows, for every pull request.
-- CI also makes the Windows and Linux installers and tries them as a user would (`test-installer.mjs`): install, open,
-  stay open, remove, on Windows also let an older copy update itself, and on Linux check that pages are in the sandbox.
-  After a release, `published.yml` repeats it with the published files, and the release script waits for that.
-- `codeql.yml` runs CodeQL, a free static analyser that looks for security mistakes, for every pull request, on `main`
-  and once a week. What it finds is under the repository's Security tab.
-- `npm run test:mac` covers what only a Mac can show: the same tests there, the packaged app's
-  signature, whether it starts, and whether an older copy updates itself to it (`test-update.mjs`). That app was never downloaded, so this cannot show how macOS
-  treats a browser download, which it has frozen at the start (see the README). The Intel app is started through Rosetta where possible, which
-  only warns when it fails. It runs on the maintainer's Mac, because GitHub's free Macs were often
-  unavailable for hours. `npm run release` always runs it first, and refuses to publish unless there
-  are files for both Apple silicon and Intel. CI does not use that Mac: this repository is public, and a stranger's pull request must never run code on it.
+| What                     | How                                                                                                       | When                                      |
+| ------------------------ | --------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| `tests/unit`             | the shared functions; layout for 1 to 16 streams in five window shapes                                    | every pull request, on Linux              |
+| `tests/fuzz`             | random sessions of up to 60 steps, damaged files, odd links, lists and server answers                     | the same, and new cases every night       |
+| `tests/e2e`              | the built app against local pages that imitate stream sites                                               | every pull request, on Linux and Windows  |
+| `tests/e2e/fuzz.test.ts` | the built app under random commands, crashes and window sizes, and pages that tear themselves apart       | the same, and new cases every night       |
+| `test-installer.mjs`     | installs, opens and removes the app as a user would; on Windows an older copy also updates itself         | every pull request, on Linux and Windows  |
+| `published.yml`          | the same installation with the published files                                                            | after each release, which waits for it    |
+| `codeql.yml`             | CodeQL, a free analyser that looks for security mistakes. Results are under the repository's Security tab | every pull request, on `main`, and weekly |
+| `npm run test:mac`       | the tests on a Mac, the packaged app's signature, whether it starts and updates itself                    | by hand, and in every release             |
+
+- **Unit and fuzz tests.** After every random step, no stream may be lost, hidden or under another one, and a restart has
+  to bring back the same. Pull requests always try the same cases, so that they never fail for something they did not
+  change. `FUZZ_SEED=<number>` repeats a night of `fuzz.yml` that failed.
+- **End-to-end tests** also fail for any error that nothing caught, in the app, its pages or the page helper. On Linux six
+  run at a time. They mostly wait, and more than six gained nothing on four processors.
+- **On Linux**, the installer's test also checks that pages are in the sandbox.
+- **On a Mac**, the tests run on the maintainer's own, because GitHub's free ones were often unavailable for hours. CI
+  never uses that Mac: this repository is public, and a stranger's pull request must not run code on it. The Intel app
+  is started through Apple's Rosetta where possible, and a failure there is only a warning.
+
+**Not covered**
+
+- Real streaming sites ([#2](https://github.com/MichaelMorami/multiview-streamer/issues/2)).
+- How macOS treats a copy that a browser downloaded, and full screen with two screens. The tests only imitate a second screen.
+- Keyboard shortcuts on macOS, which is expected to keep simulated keys from the menu.
+- The headers that make the app look like Chrome, which need a server with a certificate.
+- Giving up after eight tries, a page that hangs, and the messages about updates.
