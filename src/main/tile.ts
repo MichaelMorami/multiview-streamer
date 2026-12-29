@@ -3,7 +3,8 @@ import { type Session, type WebContents, WebContentsView, type WebFrameMain } fr
 import type { TileConfig, TileHealth, TileStatus } from '../shared/ipc';
 import type { Rect } from '../shared/layout';
 import { retryDelay, stillWait } from '../shared/retry';
-import { hostOf, isSameSite, isWebUrl } from '../shared/url';
+import { isSameSite } from '../shared/site';
+import { hostOf, isWebUrl } from '../shared/url';
 
 /** A stream that has played this long is healthy, so its retry count starts over. */
 const HEALTHY_MS = 60_000;

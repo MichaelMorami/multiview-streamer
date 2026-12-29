@@ -2,21 +2,15 @@ import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { isLocalAddress, literalAddress } from '../../src/shared/address';
 import { barRect, besideBar, parseBar } from '../../src/shared/bar';
-import { listedSite, parseSites } from '../../src/shared/danger';
+import { listedSite, packSites } from '../../src/shared/danger';
 import { fromEdge } from '../../src/shared/edge';
 import { focusLayout, gridLayout, type Rect } from '../../src/shared/layout';
 import { panelRect } from '../../src/shared/panel';
 import { usableRules } from '../../src/shared/rules';
+import { isSameSite } from '../../src/shared/site';
 import { MAX_STREAMS } from '../../src/shared/state';
 import { newestRelease, parseManifest } from '../../src/shared/update';
-import {
-  hostname,
-  hostOf,
-  isSameSite,
-  isWebUrl,
-  parseStreamUrl,
-  siteOf,
-} from '../../src/shared/url';
+import { hostname, hostOf, isWebUrl, parseStreamUrl, siteOf } from '../../src/shared/url';
 import { compareVersions, isAtLeast, isVersion } from '../../src/shared/version';
 import { expectApart } from '../unit/tidy';
 
@@ -111,7 +105,7 @@ describe('lists', () => {
 
   it('of dangerous sites cover everything under a site, and nothing beside it', () =>
     always(fc.tuple(name, fc.stringMatching(/^[a-z]{1,8}$/), text), ([site, word, noise]) => {
-      const sites = parseSites(`${noise.replaceAll('|', '')}\n||${site}^\n`);
+      const sites = packSites(`${noise.replaceAll('|', '')}\n||${site}^\n`);
       expect(listedSite(sites, site)).toBe(site);
       expect(listedSite(sites, `${word}.${site}`)).toBe(site);
       expect(listedSite(sites, `${word}${site}`)).toBeNull();
