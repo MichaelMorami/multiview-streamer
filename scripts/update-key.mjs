@@ -35,9 +35,14 @@ if (command === 'public') {
     const data = readFileSync(join(folder, name));
     return { name, size: data.length, sha256: createHash('sha256').update(data).digest('hex') };
   };
-  const files = Object.fromEntries(
-    ['arm64', 'x64'].map((arch) => [arch, describe(`MultiView-Streamer-${version}-${arch}.zip`)]),
-  );
+  const forMac = (type) =>
+    Object.fromEntries(
+      ['arm64', 'x64'].map((arch) => [
+        arch,
+        describe(`MultiView-Streamer-${version}-${arch}.${type}`),
+      ]),
+    );
+  const files = forMac('zip');
   // Versions up to 0.5.0 had only Mac files, and release.sh checks that the others are there now.
   const others = {
     win32: ['10.0', 'MultiView-Streamer-Setup.exe'],
@@ -51,6 +56,8 @@ if (command === 'public') {
         { system: oldest, files: { x64: describe(name) } },
       ]),
   );
+  if (existsSync(join(folder, `MultiView-Streamer-${version}-arm64.tar.xz`)))
+    systems.darwin = { system, files: forMac('tar.xz') };
   // Signed as text, so that the app checks exactly these bytes.
   const signed = JSON.stringify({ version, system, files, systems });
   const signature = sign(null, Buffer.from(signed), createPrivateKey(readFileSync(file)));
