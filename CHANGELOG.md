@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com), plus a sectio
 
 ### Fixed
 
+- The stats panel or a hidden toolbar could stay in when the pointer came back to the edge right after it went in.
 - Streams that you had all moved back to the main window were spread over the other screens again at the next start.
 - After the page of a stream crashed, changing the sound or the main stream before it was back could fail with an error.
 - An error window could appear when the page of a dead stream closed itself.
