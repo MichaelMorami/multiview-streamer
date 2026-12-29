@@ -617,11 +617,12 @@ function dragWindow(index: number, on: boolean): void {
   const window = panes[index]?.window;
   if (!on || !window || window.isFullScreen()) return;
   const start = screen.getCursorScreenPoint();
-  const [x = 0, y = 0] = window.getPosition();
+  // The size too: on Windows, a screen with enlarged text makes a window grow each time it only moves.
+  const { x, y, width, height } = window.getBounds();
   dragTimer = setInterval(() => {
     if (window.isDestroyed()) return clearInterval(dragTimer);
     const now = screen.getCursorScreenPoint();
-    window.setPosition(x + now.x - start.x, y + now.y - start.y);
+    window.setBounds({ x: x + now.x - start.x, y: y + now.y - start.y, width, height });
   }, DRAG_MS);
 }
 
@@ -955,6 +956,8 @@ function registerIpc(): void {
 
 function createStreamSession(): Session {
   const s = session.fromPartition('persist:streams');
+  // Except on macOS, the engine otherwise fetches a dictionary from Google, even with the checker off.
+  for (const own of [s, session.defaultSession]) own.setSpellCheckerLanguages([]);
   // Some sites turn away anything that is not plain Chrome, which the engine otherwise is.
   s.setUserAgent(
     s
@@ -1030,6 +1033,8 @@ function createWindow(): void {
     backgroundColor: '#0b0d10',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     trafficLightPosition: { x: 12, y: 8 },
+    // Alt shows it on Windows and Linux. Everything in it is also in the toolbar or has a shortcut.
+    autoHideMenuBar: true,
     webPreferences: uiPreferences(),
   });
   buttonsShown = true;
@@ -1116,6 +1121,10 @@ function installMenu(): void {
     }),
   );
 }
+
+// The taskbar of Windows knows the installed app by this name. It is the appId in electron-builder.yml.
+if (process.platform === 'win32')
+  app.setAppUserModelId('io.github.michaelmorami.multiview-streamer');
 
 if (app.requestSingleInstanceLock()) {
   app.on('second-instance', () => {

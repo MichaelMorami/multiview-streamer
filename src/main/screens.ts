@@ -54,6 +54,7 @@ export function createScreenWindow(
     show: false,
     title: 'MultiView Streamer',
     backgroundColor: '#0b0d10',
+    autoHideMenuBar: true,
     webPreferences,
   });
 }

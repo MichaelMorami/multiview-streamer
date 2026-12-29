@@ -218,8 +218,9 @@ test('moves the window by an empty part of the toolbar, and not by a tab', async
   const moves = await mv.app.evaluateHandle(({ BrowserWindow }) => {
     const window = BrowserWindow.getAllWindows()[0] as Electron.BrowserWindow;
     const moves: number[][] = [];
-    window.getPosition = () => [100, 200];
-    window.setPosition = (x, y) => void moves.push([x, y]);
+    window.getBounds = () => ({ x: 100, y: 200, width: 1440, height: 850 });
+    window.setBounds = ({ x = 0, y = 0, width = 0, height = 0 }) =>
+      void moves.push([x, y, width, height]);
     return moves;
   });
   const last = () => moves.evaluate((all) => all.at(-1)?.join());
@@ -242,11 +243,11 @@ test('moves the window by an empty part of the toolbar, and not by a tab', async
   expect(await last()).toBeUndefined();
   await press('#tools', 'pointerdown');
   await point(540, 290);
-  await expect.poll(last).toBe('140,190');
+  await expect.poll(last).toBe('140,190,1440,850');
   await press('#toolbar', 'lostpointercapture');
   await point(900, 900);
   await mv.ui.waitForTimeout(200);
-  expect(await last()).toBe('140,190');
+  expect(await last()).toBe('140,190,1440,850');
 });
 
 test('keeps tabs at the side at the width that the user drags', async ({ mv, site }) => {
@@ -275,6 +276,8 @@ test('keeps tabs at the side at the width that the user drags', async ({ mv, sit
 
 test('lets the user choose and order the buttons of the toolbar', async ({ mv, site }) => {
   for (const url of [site.match, site.other]) await mv.add(url);
+  // The page can arrive later than the clicks below, and its visits are counted there.
+  await expect.poll(() => site.hits('/match')).toBe(1);
   // The one for screens shows only on a computer that has several.
   const ids = () =>
     mv.bar
@@ -808,7 +811,7 @@ test('slides the stats out at the edge, like the Dock, and keeps their place', a
   await expect.poll(isOut).toBe(true);
   expect(await mv.inFrame('/lineups', 'scrollY')).toBe(700);
   expect(site.hits('/lineups')).toBe(1);
-  if (process.platform === 'linux') await mv.press('/lineups', 'i');
+  if (process.platform !== 'darwin') await mv.press('/lineups', 'i');
   else await mv.menu('View', 'Show or Hide Stats');
   await expect.poll(isOut).toBe(false);
   // Not again before the pointer has left the edge.
@@ -1347,4 +1350,14 @@ test('refuses sites that are known to be dangerous, unless the user insists', as
   await anyway.click();
   await expect.poll(() => mv.inFrame('danger.test', 'location.pathname')).toBe('/scores');
   await expect(anyway).toBeHidden();
+});
+
+test('fetches no spelling dictionaries', async ({ mv }) => {
+  test.skip(process.platform === 'darwin', 'macOS has its own checker, which fetches nothing.');
+  const languages = await mv.app.evaluate(({ session }) =>
+    [session.defaultSession, session.fromPartition('persist:streams')].flatMap((s) =>
+      s.getSpellCheckerLanguages(),
+    ),
+  );
+  expect(languages).toEqual([]);
 });

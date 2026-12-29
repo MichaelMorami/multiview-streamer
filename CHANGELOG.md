@@ -2,6 +2,20 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), plus a section on what is broken.
 
+## [Unreleased]
+
+### Changed
+
+- On Windows and Linux, the menu bar is out of the way until you press Alt. It now has **Help**, with the version.
+
+### Fixed
+
+- On Windows with enlarged text, dragging the window by the toolbar could make it grow.
+
+### Security
+
+- On Windows and Linux, the engine no longer fetches a spelling dictionary from Google.
+
 ## [0.5.0] - 2026-12-29
 
 Everything from the 0.5.0 alphas, now stable. The app is the same as 0.5.0-alpha.9. Compared with 0.4.0:

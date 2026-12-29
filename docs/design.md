@@ -93,6 +93,9 @@ toolbar says when it is dragged and `main.ts` moves the window. In full screen, 
 pointer touches the top, so a toolbar hidden there comes out below it (`menuCover()`) and
 moves up when the menu bar leaves.
 
+**On Windows and Linux** the window keeps the system's title bar, and Alt shows the menu bar, which costs no room
+otherwise.
+
 `corner.ts` puts mute, reload and the menu on the stream under the pointer, until the pointer has rested for two
 seconds. A stream that shows its whole page gets none, because sites have their own buttons there.
 
@@ -234,8 +237,8 @@ install one that updates itself. Builds without a key, such as `npm start`, do n
 - `tests/e2e`: the built app, driven against local pages that imitate stream sites: a player in a
   cross-site frame, an overlay advert, pop-ups, hijacks, a failing server, a crash and a freeze.
   A second screen is imitated, so only a Mac with two shows how macOS treats full screen there.
-  The shortcuts are pressed on Linux only. macOS is expected to keep simulated keys from the menu, which is untested.
-- CI runs both on Linux for every pull request, in under a minute.
+  The shortcuts are pressed on Linux and Windows only. macOS is expected to keep simulated keys from the menu, which is untested.
+- CI runs the unit tests on Linux, and `tests/e2e` on Linux and Windows, for every pull request.
 - `npm run test:mac` covers what only a Mac can show: the same tests there, the packaged app's
   signature, whether it starts, and whether an older copy updates itself to it (`test-update.mjs`). That app was never downloaded, so this cannot show how macOS
   treats a browser download, which it has frozen at the start (see the README). The Intel app is started through Rosetta where possible, which
