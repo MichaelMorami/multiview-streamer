@@ -55,13 +55,13 @@ const system = windows
     };
 
 /** Opens the app with a profile of its own, and gives its browser once the toolbar is there. */
-async function open() {
+async function open(env = {}) {
   // As the entry in the menu of Linux does.
   const args = windows ? [] : ['--ozone-platform=x11'];
   const app = spawn(
     system.exe,
     [...args, `--user-data-dir=${join(folder, 'profile')}`, `--remote-debugging-port=${PORT}`],
-    { stdio: 'inherit' },
+    { stdio: 'inherit', env: { ...process.env, ...env } },
   );
   const browser = await until('the app opens', 60, () => {
     if (app.exitCode !== null) throw new Error(`The app quit by itself, with ${app.exitCode}`);
@@ -92,12 +92,24 @@ async function installAndOpen() {
   system.install(installer);
   if (system.version() !== version)
     throw new Error(`${system.version()} is installed, not ${version}`);
-  const { app, browser } = await open();
+  writeFileSync(join(folder, 'adverts.txt'), '/ad.js$script\n');
+  writeFileSync(join(folder, 'dangers.txt'), '||danger.test^\n');
+  const { server, url } = await publish(folder, version);
+  const { app, browser } = await open({
+    MV_AD_LISTS: `${url}/adverts.txt`,
+    MV_DANGER_LIST: `${url}/dangers.txt`,
+  });
   await checkSandbox();
+  // They are read in a thread whose code has to be found inside the packaged app.
+  const saved = ['advert-rules.bin', 'dangerous-sites.bin'].map((f) => join(folder, 'profile', f));
+  await until('the lists of adverts and dangerous sites', 30, () =>
+    saved.every((f) => existsSync(f)),
+  );
   await new Promise((done) => setTimeout(done, 5000));
   if (app.exitCode !== null) throw new Error('The app opened, but did not stay open');
   await browser.close().catch(() => {});
   app.kill();
+  server.close();
   console.log(`${version} installs and opens.`);
 }
 

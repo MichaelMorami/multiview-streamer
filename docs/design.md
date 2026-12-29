@@ -16,6 +16,7 @@ main process (src/main)         owns the state, the windows and the streams
  ├─ adblock.ts which requests are for adverts
  ├─ danger.ts  which sites are known to be dangerous
  ├─ list.ts    fetches the lists that both of those use, once a day
+ ├─ worker.ts  makes those lists ready for use, in a thread of its own (started by compile.ts)
  ├─ home.ts    keeps pages from the internet out of the home network
  ├─ password.ts asks before a password goes into a page
  ├─ bar.ts     the toolbar of a screen, at its top or side
@@ -172,8 +173,12 @@ they go stale within days and have licences of their own. Only their address rul
 that hide elements are not needed here, and rules that run scripts would let a list act in a page.
 
 The engine does not know every kind of rule and can misread one so badly that it blocks half the web.
-Such rules are left out (`rules.ts`), and new lists are only used if they let ordinary player
+Such rules are left out (`rules.ts`), and lists are only used if they let ordinary player
 requests through.
+
+Reading the lists of adverts and dangerous sites takes most of a second. The main process answers every click and every
+request of the streams, so a thread of its own does it (`worker.ts`), and the result is saved in a form that the next
+start can use at once. For the dangerous sites that is a sorted row of numbers, one for each name.
 
 ## Sound
 
@@ -262,10 +267,13 @@ install one that updates itself. Builds without a key, such as `npm start`, do n
   night, `fuzz.yml` tries many new ones on `main`. `FUZZ_SEED=<number>` repeats a night that failed.
 - Not covered: the headers that make the app look like Chrome, which need a server with a certificate, giving up after
   eight tries, which takes minutes, a page that hangs, the messages about updates, and real streaming sites (#2).
+- On Linux, six end-to-end tests run at a time. They mostly wait, and more than six gained nothing on four processors.
 - CI runs the unit tests on Linux, and `tests/e2e` on Linux and Windows, for every pull request.
 - CI also makes the Windows and Linux installers and tries them as a user would (`test-installer.mjs`): install, open,
   stay open, remove, on Windows also let an older copy update itself, and on Linux check that pages are in the sandbox.
   After a release, `published.yml` repeats it with the published files, and the release script waits for that.
+- `codeql.yml` runs CodeQL, a free static analyser that looks for security mistakes, for every pull request, on `main`
+  and once a week. What it finds is under the repository's Security tab.
 - `npm run test:mac` covers what only a Mac can show: the same tests there, the packaged app's
   signature, whether it starts, and whether an older copy updates itself to it (`test-update.mjs`). That app was never downloaded, so this cannot show how macOS
   treats a browser download, which it has frozen at the start (see the README). The Intel app is started through Rosetta where possible, which

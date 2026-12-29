@@ -2,21 +2,15 @@ import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { isLocalAddress, literalAddress } from '../../src/shared/address';
 import { barRect, besideBar, parseBar } from '../../src/shared/bar';
-import { listedSite, parseSites } from '../../src/shared/danger';
+import { listedSite, packSites } from '../../src/shared/danger';
 import { fromEdge } from '../../src/shared/edge';
 import { focusLayout, gridLayout, type Rect } from '../../src/shared/layout';
 import { panelRect } from '../../src/shared/panel';
 import { usableRules } from '../../src/shared/rules';
+import { isSameSite } from '../../src/shared/site';
 import { MAX_STREAMS } from '../../src/shared/state';
 import { newestRelease, parseManifest } from '../../src/shared/update';
-import {
-  hostname,
-  hostOf,
-  isSameSite,
-  isWebUrl,
-  parseStreamUrl,
-  siteOf,
-} from '../../src/shared/url';
+import { hostname, hostOf, isWebUrl, parseStreamUrl, siteOf } from '../../src/shared/url';
 import { compareVersions, isAtLeast, isVersion } from '../../src/shared/version';
 import { expectApart } from '../unit/tidy';
 
@@ -111,7 +105,7 @@ describe('lists', () => {
 
   it('of dangerous sites cover everything under a site, and nothing beside it', () =>
     always(fc.tuple(name, fc.stringMatching(/^[a-z]{1,8}$/), text), ([site, word, noise]) => {
-      const sites = parseSites(`${noise.replaceAll('|', '')}\n||${site}^\n`);
+      const sites = packSites(`${noise.replaceAll('|', '')}\n||${site}^\n`);
       expect(listedSite(sites, site)).toBe(site);
       expect(listedSite(sites, `${word}.${site}`)).toBe(site);
       expect(listedSite(sites, `${word}${site}`)).toBeNull();
@@ -172,16 +166,18 @@ describe('updates', () => {
       fc.oneof({ weight: 6, arbitrary: right as fc.Arbitrary<unknown> }, fc.jsonValue());
     const file = fc.record(
       {
-        name: odd(fc.constantFrom('a.zip', '../a.zip', 'a/b.zip', 'a.zip\n', '..zip')),
+        name: odd(fc.constantFrom('a.zip', '../a.zip', 'a/b.zip', 'a.zip\n', '..zip', ['a.zip'])),
         size: odd(fc.integer()),
-        sha256: odd(fc.constantFrom('a'.repeat(64), 'A'.repeat(64), `${'a'.repeat(64)}\n`)),
+        sha256: odd(
+          fc.constantFrom('a'.repeat(64), 'A'.repeat(64), `${'a'.repeat(64)}\n`, ['a'.repeat(64)]),
+        ),
       },
       { requiredKeys: [] },
     );
     const manifest = fc.record(
       {
         version: odd(version),
-        system: odd(fc.constantFrom('13.0', '13', 'x')),
+        system: odd(fc.constantFrom('13.0', '13', 'x', 13, ['13'])),
         files: odd(fc.dictionary(fc.constantFrom('arm64', 'x64'), odd(file))),
       },
       { requiredKeys: [] },
@@ -196,8 +192,10 @@ describe('updates', () => {
       expect(isVersion(read.version)).toBe(true);
       expect(typeof isAtLeast('13.6.1', read.system)).toBe('boolean');
       for (const { name, size, sha256 } of Object.values(read.files)) {
+        expect(typeof name).toBe('string');
         expect(name).not.toMatch(/[/\\\s]/);
         expect(size).toBeGreaterThan(0);
+        expect(typeof sha256).toBe('string');
         expect(sha256).toHaveLength(64);
       }
     });

@@ -9,10 +9,10 @@ export interface ListSource {
   name: string;
   file: string;
   urls: readonly string[];
-  /** Starts using what the file holds. Throws if that is no good. */
-  load(saved: Buffer): void;
-  /** Starts using what was fetched, and returns what the file should hold. Throws if it is no good. */
-  use(texts: string[]): string | Uint8Array;
+  /** Turns what was fetched into what the file should hold. */
+  compile(texts: string[]): Promise<Uint8Array>;
+  /** Starts using that. Throws if it is no good. */
+  load(compiled: Uint8Array): void;
 }
 
 async function fetchText(url: string): Promise<string> {
@@ -27,9 +27,10 @@ export async function keepFresh(source: ListSource): Promise<void> {
   let loaded = false;
   const update = async () => {
     try {
-      const saved = source.use(await Promise.all(urls.map(fetchText)));
+      const compiled = await source.compile(await Promise.all(urls.map(fetchText)));
+      source.load(compiled);
       loaded = true;
-      await writeFile(file, saved);
+      await writeFile(file, compiled);
     } catch (error) {
       console.error(`Could not update the ${name}:`, error);
     }

@@ -1,6 +1,7 @@
-import { listedSite, parseSites } from '../shared/danger';
+import { listedSite } from '../shared/danger';
 import { ORDINARY } from '../shared/rules';
 import { hostname } from '../shared/url';
+import { compile } from './compile';
 import { keepFresh } from './list';
 
 /** HaGeZi's Threat Intelligence Feeds, medium: malware, phishing and scams. Fetched, not bundled. */
@@ -10,7 +11,7 @@ const FEWEST = 50_000;
 
 /** Knows sites that are reported as dangerous. Until it has its list, it lets everything through. */
 export class DangerList {
-  private sites: ReadonlySet<string> = new Set();
+  private sites = new Float64Array();
   /** Listed sites that the user opened anyway, until the app closes. */
   private readonly excused = new Set<string>();
 
@@ -25,12 +26,14 @@ export class DangerList {
       name: 'list of dangerous sites',
       file: this.file,
       urls: [this.list],
-      load: (saved) => {
-        this.sites = this.read(saved.toString());
-      },
-      use: ([text = '']) => {
-        this.sites = this.read(text);
-        return text;
+      compile: (texts) => compile('dangers', texts),
+      load: (compiled) => {
+        // A copy, because numbers have to begin at a multiple of their size in memory.
+        const sites = new Float64Array(Uint8Array.from(compiled).buffer);
+        if (sites.length < this.fewest) throw new Error(`Only ${sites.length} sites are listed`);
+        const wrong = ORDINARY.find(({ url }) => listedSite(sites, new URL(url).hostname));
+        if (wrong) throw new Error(`The list would block ${wrong.url}`);
+        this.sites = sites;
       },
     });
   }
@@ -48,13 +51,5 @@ export class DangerList {
   private siteOf(url: string): string | null {
     const host = hostname(url);
     return host ? listedSite(this.sites, host) : null;
-  }
-
-  private read(text: string): Set<string> {
-    const sites = parseSites(text);
-    if (sites.size < this.fewest) throw new Error(`Only ${sites.size} sites are listed`);
-    const wrong = ORDINARY.find(({ url }) => listedSite(sites, new URL(url).hostname));
-    if (wrong) throw new Error(`The list would block ${wrong.url}`);
-    return sites;
   }
 }

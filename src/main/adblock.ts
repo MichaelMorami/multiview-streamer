@@ -1,6 +1,7 @@
 import { FiltersEngine, Request } from '@ghostery/adblocker';
 import type { OnBeforeRequestListenerDetails } from 'electron';
-import { ORDINARY, usableRules } from '../shared/rules';
+import { ORDINARY } from '../shared/rules';
+import { compile } from './compile';
 import { keepFresh } from './list';
 
 /** Public lists of advert addresses. They are fetched rather than bundled, to stay current. */
@@ -34,17 +35,12 @@ export class AdBlocker {
       name: 'advert lists',
       file: this.file,
       urls: this.lists,
-      load: (saved) => {
-        this.engine = FiltersEngine.deserialize(saved);
-      },
-      use: (texts) => {
-        // Only addresses are used. Rules that restyle pages or run scripts in them are left out.
-        const rules = usableRules(texts.join('\n'));
-        const engine = FiltersEngine.parse(rules, { loadCosmeticFilters: false });
+      compile: (texts) => compile('adverts', texts),
+      load: (compiled) => {
+        const engine = FiltersEngine.deserialize(compiled);
         const wrong = ORDINARY.find(({ url, type }) => isAdvert(engine, url, type, PAGE));
         if (wrong) throw new Error(`The rules would block ${wrong.url}`);
         this.engine = engine;
-        return engine.serialize();
       },
     });
   }

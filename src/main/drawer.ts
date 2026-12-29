@@ -155,6 +155,9 @@ export class Drawer {
       return;
     }
     this.awaySince ||= now;
-    if (now - this.awaySince >= AWAY_MS) this.host.hide();
+    if (now - this.awaySince < AWAY_MS) return;
+    this.host.hide();
+    // The pointer has left already, and may be back at the edge before the next look.
+    this.armed = true;
   }
 }

@@ -13,11 +13,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com), plus a sectio
 ### Changed
 
 - On Windows and Linux, the menu bar is out of the way until you press Alt. It now has **Help**, with the version.
+- The app no longer stops for a moment, up to a second in all, while it reads the lists of adverts and dangerous sites.
+  That happened shortly after the start and once a day.
 
 ### Fixed
 
 - On Windows with enlarged text, dragging the window by the toolbar could make it grow.
 - The app no longer stops with an error when another program, such as a virus scanner, holds on to its settings file.
+- The stats panel or a hidden toolbar could stay in when the pointer came back to the edge right after it went in.
 - Streams that you had all moved back to the main window were spread over the other screens again at the next start.
 - After the page of a stream crashed, changing the sound or the main stream before it was back could fail with an error.
 - An error window could appear when the page of a dead stream closed itself.

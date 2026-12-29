@@ -17,6 +17,7 @@ await Promise.all([
     outExtension: { '.js': '.cjs' },
     entryPoints: {
       main: 'src/main/main.ts',
+      worker: 'src/main/worker.ts',
       'ui-preload': 'src/ui/preload.ts',
       'tile-preload': 'src/tile/preload.ts',
     },

@@ -51,12 +51,19 @@ export function newestRelease(list: unknown, current: string, previews: boolean)
   return versions.sort(compareVersions).at(-1) ?? null;
 }
 
+/** A pattern alone would also let through a number or a list that reads like the right text. */
+const matches = (pattern: RegExp, value: unknown) =>
+  typeof value === 'string' && pattern.test(value);
+
 function isBuild({ system, files }: Build, names: RegExp): boolean {
   return (
-    /^\d+(\.\d+)*$/.test(system) &&
+    matches(/^\d+(\.\d+)*$/, system) &&
     Object.values(files).every(
       ({ name, size, sha256 }) =>
-        names.test(name) && Number.isSafeInteger(size) && size > 0 && /^[0-9a-f]{64}$/.test(sha256),
+        matches(names, name) &&
+        Number.isSafeInteger(size) &&
+        size > 0 &&
+        matches(/^[0-9a-f]{64}$/, sha256),
     )
   );
 }
