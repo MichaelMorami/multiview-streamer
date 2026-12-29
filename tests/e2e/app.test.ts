@@ -870,10 +870,12 @@ test('forgets the planned reload of a page that closes itself', async ({ mv, sit
   await mv.add(site.gone);
   await expect.poll(() => site.hits('/gone')).toBeGreaterThan(1);
   await mv.app.evaluate(({ webContents }) =>
-    webContents
-      .getAllWebContents()
-      .find((w) => w.getURL().includes('/gone'))
-      ?.close(),
+    betweenSteps(() =>
+      webContents
+        .getAllWebContents()
+        .find((w) => w.getURL().includes('/gone'))
+        ?.close(),
+    ),
   );
   // Longer than the wait for the next reload. Errors in that time fail the test.
   await mv.ui.waitForTimeout(3_000);
@@ -1125,10 +1127,12 @@ test('fills a second screen, trades streams with it, and copes without it', asyn
   await pick('Second');
   await expect.poll(where).toBe(settled);
   await mv.app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()
-      .sort((a, b) => a.id - b.id)
-      .at(-1)
-      ?.close(),
+    betweenSteps(() =>
+      BrowserWindow.getAllWindows()
+        .sort((a, b) => a.id - b.id)
+        .at(-1)
+        ?.close(),
+    ),
   );
   await expect.poll(windows).toBe(1);
   await expect.poll(where).toBe('000');
@@ -1271,10 +1275,12 @@ test('gives a stream whose page closes itself a new view', async ({ mv, site }) 
   await mv.add(site.match);
   await expect.poll(() => mv.inFrame('/match', '1')).toBe(1);
   await mv.app.evaluate(({ webContents }) =>
-    webContents
-      .getAllWebContents()
-      .find((w) => w.getURL().includes('/match'))
-      ?.close(),
+    betweenSteps(() =>
+      webContents
+        .getAllWebContents()
+        .find((w) => w.getURL().includes('/match'))
+        ?.close(),
+    ),
   );
   await expect.poll(() => site.hits('/match'), { timeout: 10_000 }).toBe(2);
   await expect.poll(() => mv.inFrame('/match', '1')).toBe(1);

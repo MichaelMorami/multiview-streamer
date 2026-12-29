@@ -195,7 +195,7 @@ describe('getting an update', () => {
       await updater.start();
       await updater.download();
       expect(updater.info?.status).toBe('ready');
-      expect(readFileSync(join(work(), 'setup-0.6.0.exe'), 'utf8')).toBe('a setup');
+      expect(readFileSync(join(work(), 'setup.exe'), 'utf8')).toBe('a setup');
 
       served[`/download/v0.6.0/${setup}`] = 'b setup';
       const other = new Updater(options);
@@ -216,13 +216,13 @@ describe('getting an update', () => {
       publishSetup('0.6.0');
       const statusWith = async (left: string) => {
         mkdirSync(work(), { recursive: true });
-        writeFileSync(join(work(), left), '');
+        writeFileSync(join(work(), 'version'), left);
         const updater = new Updater(options);
         await updater.start();
         return updater.info?.status;
       };
-      expect(await statusWith('setup-0.6.0.exe')).toBe('failed');
-      expect(await statusWith('setup-0.5.0.exe')).toBe('available');
+      expect(await statusWith('0.6.0')).toBe('failed');
+      expect(await statusWith('0.5.0')).toBe('available');
     });
   });
 

@@ -1,7 +1,7 @@
 import { execFile, spawn } from 'node:child_process';
 import { createHash, createPublicKey, verify } from 'node:crypto';
 import { constants, createWriteStream, existsSync } from 'node:fs';
-import { access, mkdir, readdir, rm } from 'node:fs/promises';
+import { access, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -20,6 +20,7 @@ import { isAtLeast } from '../shared/version';
 
 const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
 const APP_NAME = 'MultiView Streamer.app';
+const INSTALLER = 'setup.exe';
 const run = promisify(execFile);
 
 /**
@@ -79,8 +80,8 @@ export class Updater {
   private manifest: Manifest | undefined;
   private build: Build | null = null;
   private failedBefore = false;
-  /** The Windows installers that are left from before. One for a version still on offer has failed. */
-  private leftovers: string[] = [];
+  /** The version whose Windows installer is left from before. If it is still on offer, that has failed. */
+  private leftover = '';
   private readonly work: string;
 
   constructor(private readonly options: UpdaterOptions) {
@@ -91,7 +92,7 @@ export class Updater {
   async start(): Promise<void> {
     setInterval(() => void this.check(), CHECK_EVERY_MS).unref();
     this.failedBefore = existsSync(join(this.work, 'failed'));
-    this.leftovers = await readdir(this.work).catch(() => []);
+    this.leftover = await readFile(join(this.work, 'version'), 'utf8').catch(() => '');
     await rm(this.work, { recursive: true, force: true }).catch(() => {});
     await this.check();
   }
@@ -109,7 +110,7 @@ export class Updater {
         this.manifest = undefined;
       }
       if (this.manifest) {
-        const failed = this.failedBefore || this.leftovers.includes(this.installer);
+        const failed = this.failedBefore || this.leftover === this.manifest.version;
         this.set(!(await this.isFree()) ? 'blocked' : failed ? 'failed' : 'available');
       } else {
         this.info = null;
@@ -132,7 +133,8 @@ export class Updater {
       await mkdir(this.work, { mode: 0o700 });
       const url = `${this.options.files}/v${this.manifest.version}/${file.name}`;
       if (this.options.platform === 'win32') {
-        await this.fetchFile(url, file, join(this.work, this.installer));
+        await this.fetchFile(url, file, join(this.work, INSTALLER));
+        await writeFile(join(this.work, 'version'), this.manifest.version);
       } else {
         const zip = join(this.work, 'app.zip');
         await this.fetchFile(url, file, zip);
@@ -154,7 +156,7 @@ export class Updater {
       // The installer waits for the app to quit, and shows nothing.
       const flags = ['--updated', '/S', ...(reopen ? ['--force-run'] : [])];
       const options = { detached: true, stdio: 'ignore', cwd: dirname(this.work) } as const;
-      spawn(join(this.work, this.installer), flags, options).unref();
+      spawn(join(this.work, INSTALLER), flags, options).unref();
       return;
     }
     const again = reopen ? 'yes' : 'no';
@@ -163,10 +165,6 @@ export class Updater {
       ['-c', SWAP, 'update', `${process.pid}`, this.work, this.options.bundle, again, ...args],
       { detached: true, stdio: 'ignore', cwd: '/' },
     ).unref();
-  }
-
-  private get installer(): string {
-    return `setup-${this.manifest?.version}.exe`;
   }
 
   /** Whether this copy can be replaced. On Linux that takes an administrator, so the app leaves it to the system. */

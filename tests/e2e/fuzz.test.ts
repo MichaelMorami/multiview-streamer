@@ -62,13 +62,15 @@ for (const seed of SEEDS) {
       else
         await mv.app.evaluate(
           ({ BrowserWindow, webContents }, { what, n }) => {
-            const [window] = BrowserWindow.getAllWindows();
-            window?.setContentSize(640 + (n % 1_500), 400 + (n % 900));
-            // Now and then a page crashes or closes itself.
-            const pages = webContents.getAllWebContents().filter((w) => /^http/.test(w.getURL()));
-            const page = pages[n % pages.length];
-            if (what === 9 && n % 3 === 0) page?.forcefullyCrashRenderer();
-            else if (what === 9 && n % 3 === 1) page?.close();
+            return betweenSteps(() => {
+              const [window] = BrowserWindow.getAllWindows();
+              window?.setContentSize(640 + (n % 1_500), 400 + (n % 900));
+              // Now and then a page crashes or closes itself.
+              const pages = webContents.getAllWebContents().filter((w) => /^http/.test(w.getURL()));
+              const page = pages[n % pages.length];
+              if (what === 9 && n % 3 === 0) page?.forcefullyCrashRenderer();
+              else if (what === 9 && n % 3 === 1) page?.close();
+            });
           },
           { what, n: random(100_000) },
         );
