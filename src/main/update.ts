@@ -1,12 +1,14 @@
 import { execFile, spawn } from 'node:child_process';
 import { createHash, createPublicKey, verify } from 'node:crypto';
 import { constants, createWriteStream, existsSync } from 'node:fs';
-import { access, mkdir, rm } from 'node:fs/promises';
+import { access, mkdir, readdir, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { promisify } from 'node:util';
 import {
+  type Build,
+  buildFor,
   type Download,
   MANIFEST,
   type Manifest,
@@ -54,10 +56,11 @@ export interface UpdaterOptions {
   list: string;
   files: string;
   version: string;
+  platform: string;
   arch: string;
-  /** The version of macOS. */
+  /** The version of the system. */
   system: string;
-  /** The app on disk. */
+  /** The app on disk: on macOS the app itself, on Windows its folder. */
   bundle: string;
   previews: () => boolean;
   changed: () => void;
@@ -74,7 +77,10 @@ async function unpackApp(zip: string, folder: string): Promise<void> {
 export class Updater {
   info: UpdateInfo | null = null;
   private manifest: Manifest | undefined;
+  private build: Build | null = null;
   private failedBefore = false;
+  /** The Windows installers that are left from before. One for a version still on offer has failed. */
+  private leftovers: string[] = [];
   private readonly work: string;
 
   constructor(private readonly options: UpdaterOptions) {
@@ -85,6 +91,7 @@ export class Updater {
   async start(): Promise<void> {
     setInterval(() => void this.check(), CHECK_EVERY_MS).unref();
     this.failedBefore = existsSync(join(this.work, 'failed'));
+    this.leftovers = await readdir(this.work).catch(() => []);
     await rm(this.work, { recursive: true, force: true }).catch(() => {});
     await this.check();
   }
@@ -96,19 +103,14 @@ export class Updater {
       const { list, version, previews } = this.options;
       const newest = newestRelease(JSON.parse(await this.text(list)), version, previews());
       this.manifest = newest ? await this.readManifest(newest) : undefined;
-      // An update that needs a newer macOS would leave the user with an app that does not open.
-      if (this.manifest && !isAtLeast(this.options.system, this.manifest.system)) {
+      this.build = this.manifest ? buildFor(this.manifest, this.options.platform) : null;
+      // An update that needs a newer system would leave the user with an app that does not open.
+      if (!this.build || !isAtLeast(this.options.system, this.build.system)) {
         this.manifest = undefined;
       }
       if (this.manifest) {
-        const { bundle } = this.options;
-        const free = await Promise.all(
-          [dirname(bundle), bundle].map((path) => access(path, constants.W_OK)),
-        ).then(
-          () => true,
-          () => false,
-        );
-        this.set(!free ? 'blocked' : this.failedBefore ? 'failed' : 'available');
+        const failed = this.failedBefore || this.leftovers.includes(this.installer);
+        this.set(!(await this.isFree()) ? 'blocked' : failed ? 'failed' : 'available');
       } else {
         this.info = null;
         this.options.changed();
@@ -121,21 +123,22 @@ export class Updater {
   }
 
   async download(): Promise<void> {
-    const file = this.manifest?.files[this.options.arch];
+    const file = this.build?.files[this.options.arch];
     if (!this.info || !this.manifest || !['available', 'failed'].includes(this.info.status)) return;
     this.set('downloading');
     try {
       if (!file) throw new Error(`There is no file for ${this.options.arch}`);
       await rm(this.work, { recursive: true, force: true });
       await mkdir(this.work, { mode: 0o700 });
-      const zip = join(this.work, 'app.zip');
-      await this.fetchFile(
-        `${this.options.files}/v${this.manifest.version}/${file.name}`,
-        file,
-        zip,
-      );
-      await (this.options.unpack ?? unpackApp)(zip, join(this.work, 'new'));
-      await rm(zip);
+      const url = `${this.options.files}/v${this.manifest.version}/${file.name}`;
+      if (this.options.platform === 'win32') {
+        await this.fetchFile(url, file, join(this.work, this.installer));
+      } else {
+        const zip = join(this.work, 'app.zip');
+        await this.fetchFile(url, file, zip);
+        await (this.options.unpack ?? unpackApp)(zip, join(this.work, 'new'));
+        await rm(zip);
+      }
       this.set('ready');
     } catch (error) {
       console.error('Could not get the update:', error);
@@ -147,12 +150,35 @@ export class Updater {
   /** Called while the app quits. The new version takes its place as soon as it is gone. */
   install(reopen: boolean, args: string[]): void {
     if (this.info?.status !== 'ready') return;
+    if (this.options.platform === 'win32') {
+      // The installer waits for the app to quit, and shows nothing.
+      const flags = ['--updated', '/S', ...(reopen ? ['--force-run'] : [])];
+      const options = { detached: true, stdio: 'ignore', cwd: dirname(this.work) } as const;
+      spawn(join(this.work, this.installer), flags, options).unref();
+      return;
+    }
     const again = reopen ? 'yes' : 'no';
     spawn(
       '/bin/bash',
       ['-c', SWAP, 'update', `${process.pid}`, this.work, this.options.bundle, again, ...args],
       { detached: true, stdio: 'ignore', cwd: '/' },
     ).unref();
+  }
+
+  private get installer(): string {
+    return `setup-${this.manifest?.version}.exe`;
+  }
+
+  /** Whether this copy can be replaced. On Linux that takes an administrator, so the app leaves it to the system. */
+  private async isFree(): Promise<boolean> {
+    const { platform, bundle } = this.options;
+    if (platform === 'linux') return false;
+    try {
+      for (const path of [dirname(bundle), bundle]) await access(path, constants.W_OK);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   private set(status: UpdateInfo['status'], percent = 0): void {

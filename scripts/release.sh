@@ -47,8 +47,21 @@ work=$(mktemp -d)
 cleanup() { cd "$here"; git worktree remove --force "$work/source" 2>/dev/null || true; rm -rf "$work"; }
 trap cleanup EXIT
 
+# Waits for .github/workflows/published.yml, which publishing has started.
+others_work() {
+  local run='' try
+  echo 'GitHub is checking the installers for Windows and Linux. That takes a few minutes…'
+  for try in {1..12}; do
+    run=$(gh run list --workflow published.yml --limit 20 --json databaseId,displayTitle \
+      --jq "[.[] | select(.displayTitle == \"Installers of $1\")][0].databaseId // empty") || true
+    [ -z "$run" ] || break
+    sleep 10
+  done
+  [ -n "$run" ] && gh run watch "$run" --exit-status --interval 15 >/dev/null
+}
+
 release() {
-  local version=$1 commit=$2 tag="v$1" files=() file arch kind flags=()
+  local version=$1 commit=$2 tag="v$1" files=() file arch kind flags=() others=''
   echo "=== $tag"
   git worktree add --quiet --detach "$work/source" "$commit"
   cd "$work/source"
@@ -68,6 +81,16 @@ release() {
       files+=("$file")
     done
   done
+
+  # From the version that has them on. What Windows and Linux get is tested once it is published.
+  if grep -q '^win:' electron-builder.yml; then
+    others=yes
+    npm run dist:others
+    for file in release/MultiView-Streamer-Setup.exe release/MultiView-Streamer.deb; do
+      [ -s "$file" ] || fail "$file is missing."
+      files+=("$file")
+    done
+  fi
 
   # Signs what was tested here, not what GitHub hands out later.
   node "$here/scripts/update-key.mjs" sign "$version" "$(plutil -extract LSMinimumSystemVersion raw \
@@ -97,6 +120,14 @@ release() {
 The details are in release.log. To check again: npm run test:install $version
 Installed apps are not offered it. If the check passes after all, offer it to them with:
 gh release upload $tag 'release/$tag/update.json'"
+
+  # The same for Windows and Linux, on GitHub's computers.
+  if [ -n "$others" ]; then
+    others_work "$tag" || fail "$tag is published, but its Windows or Linux installer failed its check on GitHub:
+https://github.com/MichaelMorami/multiview-streamer/actions/workflows/published.yml
+Installed apps are not offered $tag. If the check passes after all, offer it to them with:
+gh release upload $tag 'release/$tag/update.json'"
+  fi
 
   # Only now do installed apps see it.
   gh release upload "$tag" "$here/release/$tag/update.json" ||

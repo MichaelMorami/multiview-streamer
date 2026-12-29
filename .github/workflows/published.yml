@@ -1,0 +1,39 @@
+name: Published installers
+# Downloads what people get for Windows and Linux, installs it and opens it. scripts/release.sh, which
+# publishes from a Mac, waits for this before installed apps are offered the version.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag: { description: 'A published version, such as v0.6.0', required: true }
+run-name: Installers of ${{ github.event.release.tag_name || inputs.tag }}
+permissions:
+  contents: read
+
+jobs:
+  install:
+    name: Install (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux, os: ubuntu-latest, file: MultiView-Streamer.deb }
+          - { name: Windows, os: windows-latest, file: MultiView-Streamer-Setup.exe }
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: gh release download "$TAG" --pattern '${{ matrix.file }}' --dir published
+      - if: runner.os == 'Linux'
+        run: xvfb-run -a node scripts/test-installer.mjs published/${{ matrix.file }} "$TAG"
+      - if: runner.os == 'Windows'
+        run: node scripts/test-installer.mjs published/${{ matrix.file }} "$TAG"

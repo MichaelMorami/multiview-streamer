@@ -28,3 +28,31 @@ mac:
       arch: [arm64, x64]
     - target: zip
       arch: [arm64, x64]
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+nsis:
+  # One click, for the user's own account only, so no administrator is needed.
+  oneClick: true
+  perMachine: false
+  # Without the version, so that a link to the newest one never changes.
+  artifactName: MultiView-Streamer-Setup.${ext}
+  # Differences between versions are for electron-builder's own updater, which the app does not use.
+  differentialPackage: false
+linux:
+  category: AudioVideo
+  maintainer: MichaelMorami <91594326+MichaelMorami@users.noreply.github.com>
+  synopsis: Watch several streams side by side
+  # Under Wayland an app cannot know where the pointer or its windows are. The toolbar, the stats panel and
+  # several screens need that, and get it through the X11 support that desktops have. The app itself is
+  # too late to choose this.
+  executableArgs: [--ozone-platform=x11]
+  icon: build/icons
+  # No AppImage: where the system does not allow the browser engine's sandbox, as on Ubuntu, those start
+  # without it and do not say so. The package brings the permission along.
+  target:
+    - target: deb
+      arch: [x64]
+deb:
+  artifactName: MultiView-Streamer.${ext}

@@ -2,31 +2,22 @@
 // the version in release/, clicks the button, and looks at what runs afterwards.
 // With --by-hand it opens the older copy for you, and you click. Everything happens in a temporary
 // folder, with a key and a profile of its own.
-import { execFileSync, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
-import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
-import { basename, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
-import { chromium } from '@playwright/test';
+import { connect, OLD, PORT, publish, run as start, toolbarOf, until } from './trial.mjs';
 
 const byHand = process.argv.includes('--by-hand');
 const source = process.argv.slice(2).find((a) => !a.startsWith('--'));
 process.chdir(resolve(source ?? join(import.meta.dirname, '..')));
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
-/** An alpha, because a stable version would not be offered the alpha that is being tested. */
-const OLD = '0.0.1-alpha.1';
-const PORT = 19222;
 const folder = realpathSync(mkdtempSync(join(tmpdir(), 'mv-update-')));
 const app = join(folder, 'MultiView Streamer.app');
 const updateKey = join(import.meta.dirname, 'update-key.mjs');
-const env = { ...process.env, MV_UPDATE_KEY_FILE: join(folder, 'key.pem') };
 const run = (command, args, more = {}) =>
-  execFileSync(command, args, {
-    encoding: 'utf8',
-    env: { ...env, ...more },
-    stdio: ['ignore', 'pipe', 'inherit'],
-  }).trim();
+  start(command, args, { MV_UPDATE_KEY_FILE: join(folder, 'key.pem'), ...more });
 const installed = () =>
   run('plutil', [
     '-extract',
@@ -45,22 +36,6 @@ function pids() {
     return [];
   }
 }
-
-async function until(what, seconds, check) {
-  for (const end = Date.now() + seconds * 1000; Date.now() < end; ) {
-    const result = await check();
-    if (result) return result;
-    await new Promise((done) => setTimeout(done, 500));
-  }
-  throw new Error(`Waited ${seconds} seconds in vain: ${what}`);
-}
-
-const connect = () => chromium.connectOverCDP(`http://127.0.0.1:${PORT}`).catch(() => null);
-const pageOf = (browser) =>
-  browser
-    .contexts()
-    .flatMap((c) => c.pages())
-    .find((p) => p.url().endsWith('/toolbar.html'));
 
 /** Opens the old copy and leaves the rest to the user. */
 async function tryByHand() {
@@ -93,42 +68,33 @@ async function tryByItself() {
   spawn('open', ['-n', '-g', app, '--args', ...args], { stdio: 'ignore' });
   let browser = await until('the old version opens', 90, connect);
   const old = pids();
-  const button = (await until('its window', 30, () => pageOf(browser))).locator('#update');
+  const button = (await until('its window', 30, () => toolbarOf(browser))).locator('#update');
   await button.filter({ hasText: /^Update$/ }).click({ timeout: 30_000 });
   await button.filter({ hasText: 'Restart to update' }).click({ timeout: 120_000 });
   await browser.close().catch(() => {});
 
   await until('the old version quits', 30, () => !pids().some((pid) => old.includes(pid)));
   browser = await until('the new version opens', 90, connect);
-  await until('its window', 30, () => pageOf(browser));
+  await until('its window', 30, () => toolbarOf(browser));
   await browser.close().catch(() => {});
   if (installed() !== version) throw new Error(`${installed()} is installed, not ${version}`);
   run('codesign', ['--verify', '--deep', '--strict', app]);
   console.log(`The app updated itself from ${OLD} to ${version} and opened again.`);
 }
 
-const server = createServer((req, res) => {
-  if (req.url === '/releases.json') {
-    const release = { tag_name: `v${version}`, assets: [{ name: 'update.json' }] };
-    return res.end(JSON.stringify([release]));
-  }
-  try {
-    res.end(readFileSync(join(folder, 'published', basename(req.url))));
-  } catch {
-    res.writeHead(404).end();
-  }
-});
+let server;
 
 try {
   const zips = ['arm64', 'x64'].map((arch) => `MultiView-Streamer-${version}-${arch}.zip`);
   for (const zip of zips) cpSync(join('release', zip), join(folder, 'published', zip));
   const key = run('node', [updateKey, 'public', '--new']);
   run('node', [updateKey, 'sign', version, '11.0', join(folder, 'published')]);
-  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  const github = await publish(join(folder, 'published'), version);
+  server = github.server;
 
   run('node', ['scripts/build.mjs'], {
     MV_UPDATE_KEY: key,
-    MV_UPDATE_URL: `http://127.0.0.1:${server.address().port}`,
+    MV_UPDATE_URL: github.url,
   });
   run('npx', [
     'electron-builder',
@@ -148,7 +114,7 @@ try {
   await (byHand ? tryByHand() : tryByItself());
 } finally {
   for (const pid of pids()) process.kill(pid);
-  server.close();
+  server?.close();
   // Not left with the key of this test in it.
   run('node', ['scripts/build.mjs']);
   await new Promise((done) => setTimeout(done, 2000));
