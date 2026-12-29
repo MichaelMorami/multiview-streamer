@@ -301,7 +301,7 @@ install one that updates itself. Builds without a key, such as `npm start`, do n
 
 | What                     | How                                                                                                       | When                                      |
 | ------------------------ | --------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| `tests/unit`             | the shared functions; layouts of 1 to 16 streams in five window shapes; publishing, on a made-up repository | every pull request, on Linux              |
+| `tests/unit`             | the shared functions; layouts of 1 to 16 streams in five window shapes; publishing, in a made-up project  | every pull request, on Linux              |
 | `tests/fuzz`             | random sessions of up to 60 steps, damaged files, odd links, lists and server answers                     | the same, and new cases every night       |
 | `tests/e2e`              | the built app against local pages that imitate stream sites                                               | every pull request, on Linux and Windows  |
 | `tests/e2e/fuzz.test.ts` | the built app under random commands, crashes and window sizes, and pages that tear themselves apart       | the same, and new cases every night       |
