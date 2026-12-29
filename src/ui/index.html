@@ -12,9 +12,19 @@
   <body>
     <main id="stage">
       <section id="empty" hidden>
-        <h1>Nothing playing yet</h1>
+        <svg id="empty-picture" viewBox="0 0 160 66" aria-hidden="true">
+          <path d="M0 0h118v66H0z" fill="#2f8f5b" />
+          <path d="M59 0v66M59 21a12 12 0 1 0 .1 0M0 16h14v34H0M118 16h-14v34h14" stroke="#d9f2e4" />
+          <path d="M120 0h40v21h-40z" fill="#c9793a" />
+          <path d="M120 22.500h40v21h-40z" fill="#3b6fc4" />
+          <path d="M120 45h40v21h-40z" fill="#b9d4e6" />
+        </svg>
+        <h1 id="empty-title">Nothing playing yet</h1>
         <p id="empty-hint">Add the link of any page that plays video. Add more and they share the window.</p>
-        <button id="empty-add" type="button" class="primary">Add stream</button>
+        <div id="empty-actions">
+          <button id="empty-tour" type="button" class="primary">Show me around</button>
+          <button id="empty-add" type="button">Add stream</button>
+        </div>
         <nav id="favourites" aria-label="Favourite sites"></nav>
       </section>
       <div id="placeholders"></div>

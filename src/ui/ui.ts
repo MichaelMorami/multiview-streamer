@@ -8,7 +8,10 @@ const api = window.multiview;
 
 const placeholders = byId('placeholders');
 const empty = byId('empty');
+const emptyTitle = byId('empty-title');
 const emptyHint = byId('empty-hint');
+const emptyAdd = byId('empty-add');
+const forNew = [byId('empty-picture'), byId('empty-tour')];
 const favourites = byId('favourites');
 
 function button(label: string, command: Command) {
@@ -51,13 +54,21 @@ function placeholder(stream: Stream, info: TileInfo) {
   return element;
 }
 
-function render({ state, tiles, screen, stage }: Snapshot): void {
+function render({ state, tiles, screen, stage, tour }: Snapshot): void {
   const view = viewOf(state, screen);
-  empty.hidden = view.streams.length > 0;
+  // The end of the tour asks for the first link itself.
+  empty.hidden = view.streams.length > 0 || tour !== null;
+  // Someone new gets to choose between the tour and their own first stream.
+  const isNew = state.welcome && screen === 0;
+  for (const element of forNew) element.hidden = !isNew;
+  emptyTitle.textContent = isNew ? 'Watch every match at once' : 'Nothing playing yet';
+  emptyAdd.textContent = isNew ? 'Add my first stream' : 'Add stream';
+  emptyAdd.classList.toggle('primary', !isNew);
   // Beside a toolbar and a stats panel that stay open.
   setPlace(empty, stage);
-  emptyHint.textContent =
-    state.streams.length > 0
+  emptyHint.textContent = isNew
+    ? 'New here? Take a two-minute tour with four practice matches, or go straight to your own.'
+    : state.streams.length > 0
       ? 'Add a stream to this screen, or choose Arrange on any screen and drag one here.'
       : 'Add the link of any page that plays video. Add more and they share the window.';
   favourites.replaceChildren(...state.favourites.map(favourite));
@@ -69,5 +80,6 @@ function render({ state, tiles, screen, stage }: Snapshot): void {
   );
 }
 
-byId('empty-add').addEventListener('click', () => void api.send({ type: 'openAdd' }));
+byId('empty-tour').addEventListener('click', () => void api.send({ type: 'tour', to: 'start' }));
+emptyAdd.addEventListener('click', () => void api.send({ type: 'openAdd' }));
 api.onSnapshot(render);

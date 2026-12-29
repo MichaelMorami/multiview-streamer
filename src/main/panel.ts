@@ -22,7 +22,7 @@ const SILENT: TileConfig = { fill: false, audible: false, volume: 1, stallMs: 0,
 const HINT = { width: 14, height: 68 };
 
 export interface PanelHost extends PageHost {
-  session: Session;
+  session(): Session;
   /** Whether the panel may come out now. */
   free(): boolean;
   changed(): void;
@@ -183,10 +183,20 @@ export class StatsPanel {
         this.host.changed();
       },
     };
-    this.tile = new Tile(url, this.host.session, SILENT, events, typed);
+    this.tile = new Tile(url, this.host.session(), SILENT, events, typed);
     this.view.addChildView(this.tile.view);
     this.draw();
     this.host.changed();
+  }
+
+  /** Goes in and lets go of its page. The next time, it starts with the one in the settings. */
+  forget(): void {
+    this.hide();
+    this.url = '';
+    if (!this.tile) return;
+    this.view.removeChildView(this.tile.view);
+    this.tile.close();
+    this.tile = undefined;
   }
 
   back(): void {
