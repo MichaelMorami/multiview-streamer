@@ -158,7 +158,7 @@ function dispatch(action: Action): void {
 
 function save(): void {
   clearTimeout(saveTimer);
-  saveState(stateFile, state);
+  if (!saveState(stateFile, state)) saveTimer = setTimeout(save, 500);
 }
 
 function resize(index: number, id: string, edges: { edge: Edge; to: number }[]): void {
@@ -1064,7 +1064,8 @@ function createWindow(): void {
     const [own, ...others] = panes;
     win = undefined;
     panes = [];
-    save();
+    clearTimeout(saveTimer);
+    saveState(stateFile, state, 20);
     clearTimeout(screensTimer);
     for (const pane of [own, ...others]) if (pane) closePane(pane);
     for (const { window } of others) if (!window.isDestroyed()) window.destroy();

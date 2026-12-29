@@ -31,6 +31,7 @@ mac:
     - target: pkg
       arch: [arm64, x64]
 pkg:
+  artifactName: MultiView-Streamer-${arch}.${ext}
   # Into the Applications folder of the user, which needs no administrator, and lets the app update itself.
   # What an installer puts in place has no download mark, which can freeze an app that is not notarized.
   allowAnywhere: false
