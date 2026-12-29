@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { type App, expect, test } from './fixtures';
+import { type App, expect, test, untilDone } from './fixtures';
 
 const isTour = (p: Page) => p.url().endsWith('/tour.html');
 
@@ -74,15 +74,22 @@ test('shows a new user around, and ends with their own stream', async ({ mv, sit
     if (!box) throw new Error(`No ${what}`);
     return [box.x + box.width / 2, box.y + box.height / 2];
   };
-  await drag(board, await middle('.tile.subject'), await middle('.tile:not(.subject)'));
-  await expect(title(tour)).toHaveText('Now drag the green edge');
+  await untilDone(async () => {
+    if ((await title(tour).textContent()) === 'Drag the highlighted match')
+      await drag(board, await middle('.tile.subject'), await middle('.tile:not(.subject)'));
+    await expect(title(tour)).toHaveText('Now drag the green edge', { timeout: 3_000 });
+  });
   // The others are beside the main match or below it, as fits the window.
   const beside = (await board.locator('.subject-right').count()) > 0;
-  const [x, y] = await middle(
-    beside ? '.subject-right .grip.right' : '.subject-bottom .grip.bottom',
-  );
-  await drag(board, [x, y], beside ? [x - 60, y] : [x, y - 60]);
-  await expect(title(tour)).toHaveText('That is your layout');
+  await untilDone(async () => {
+    if ((await title(tour).textContent()) === 'Now drag the green edge') {
+      const [x, y] = await middle(
+        beside ? '.subject-right .grip.right' : '.subject-bottom .grip.bottom',
+      );
+      await drag(board, [x, y], beside ? [x - 60, y] : [x, y - 60]);
+    }
+    await expect(title(tour)).toHaveText('That is your layout', { timeout: 3_000 });
+  });
   await next(tour);
 
   await expect(title(tour)).toHaveText('Scores wait at the right edge');
