@@ -2,7 +2,7 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), plus a section on what is broken.
 
-## [Unreleased]
+## [0.6.0-alpha.1] - 2026-12-29
 
 ### Added
 
