@@ -201,7 +201,8 @@ them normal windows. Screens that were not chosen are never touched.
 Sites put the player in frames inside frames, often from different origins. The helper in each
 frame picks the largest video that is really playing, pins it over the frame, hides the rest, and
 tells the frame above, which does the same to the iframe. It repeats the check every second,
-because players rebuild themselves. A different video has to be 1.5 times larger to take over, so
+because players rebuild themselves. The check covers everything around the video too: YouTube moves its playing
+video to another part of the page when the tile becomes narrow or wide. A different video has to be 1.5 times larger to take over, so
 an advert beside the match does not steal the tile. Turning it off restores the page.
 
 All of this is done with a user style, which outranks anything the page can write. YouTube, for one, writes its own size
