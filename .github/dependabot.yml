@@ -4,11 +4,16 @@ updates:
     directory: /
     # Daily, because the browser engine's security fixes come with Electron.
     schedule: { interval: daily }
-    # Others wait a week, so that a hijacked package has time to be found out.
+    # Others wait a week, so that a hijacked package has time to be found out. Fixes for known weaknesses never wait.
     cooldown: { default-days: 7, exclude: [electron] }
     groups:
       electron: { patterns: [electron] }
       dependencies: { patterns: ["*"], exclude-patterns: [electron] }
+      security: { applies-to: security-updates, patterns: ["*"] }
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+    # One pull request for all of them.
+    groups:
+      actions: { patterns: ["*"] }
