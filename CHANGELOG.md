@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com), plus a sectio
 - On Windows and Linux, the menu bar is out of the way until you press Alt. It now has **Help**, with the version.
 - The app no longer stops for a moment, up to a second in all, while it reads the lists of adverts and dangerous sites.
   That happened shortly after the start and once a day.
+- From this version on, updates on a Mac are a smaller download.
 
 ### Fixed
 

@@ -233,8 +233,9 @@ small script waits until it has quit and then trades the two with renames. That 
 or at the next normal quit, never during a match.
 
 On Windows the download is the installer itself, which waits for the app to quit and shows nothing. On Linux, replacing
-a package takes an administrator, so the app only opens the download page. `update.json` has the files for macOS at its top,
-where versions up to 0.5.0 look, and the others under `systems`.
+a package takes an administrator, so the app only opens the download page. `update.json` has zips for macOS at its top,
+where versions up to 0.5.0 look, and everything else under `systems`. That includes a `.tar.xz` for macOS, which is about a
+quarter smaller than the zip and is what newer versions download.
 
 Stable versions offer only stable ones. An alpha or beta turns on "Include Alpha and Beta Versions"
 in the app menu, which stays on until the user turns it off. A version for a newer macOS than the user has is not

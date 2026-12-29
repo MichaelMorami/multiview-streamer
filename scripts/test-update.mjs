@@ -3,7 +3,7 @@
 // With --by-hand it opens the older copy for you, and you click. Everything happens in a temporary
 // folder, with a key and a profile of its own.
 import { spawn } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
@@ -85,8 +85,14 @@ async function tryByItself() {
 let server;
 
 try {
-  const zips = ['arm64', 'x64'].map((arch) => `MultiView-Streamer-${version}-${arch}.zip`);
-  for (const zip of zips) cpSync(join('release', zip), join(folder, 'published', zip));
+  for (const arch of ['arm64', 'x64']) {
+    for (const type of ['zip', 'tar.xz']) {
+      const name = `MultiView-Streamer-${version}-${arch}.${type}`;
+      // Older versions have only the zip.
+      if (type === 'zip' || existsSync(join('release', name)))
+        cpSync(join('release', name), join(folder, 'published', name));
+    }
+  }
   const key = run('node', [updateKey, 'public', '--new']);
   run('node', [updateKey, 'sign', version, '11.0', join(folder, 'published')]);
   const github = await publish(join(folder, 'published'), version);

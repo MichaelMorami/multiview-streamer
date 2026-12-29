@@ -139,6 +139,18 @@ describe('getting an update', () => {
     expect(readFileSync(join(work(), 'new/content'), 'utf8')).toBe('0.6.0 x64');
   });
 
+  it('prefers the smaller download, and leaves the zip to older versions', async () => {
+    const name = (arch: string) => `MultiView-Streamer-0.6.0-${arch}.tar.xz`;
+    for (const arch of ['arm64', 'x64']) writeFileSync(join(folder, name(arch)), `small ${arch}`);
+    publish('0.6.0');
+    served[`/download/v0.6.0/${name('x64')}`] = 'small x64';
+    const updater = new Updater(options);
+    await updater.check();
+    await updater.download();
+    expect(updater.info?.status).toBe('ready');
+    expect(readFileSync(join(work(), 'new/content'), 'utf8')).toBe('small x64');
+  });
+
   it('refuses a version signed by someone else', async () => {
     const other = join(folder, 'other.pem');
     tool(other, 'public', '--new');
@@ -235,7 +247,8 @@ describe('getting an update', () => {
   });
 
   it('can be read by versions up to 0.5.0, which want nothing but zip files', () => {
-    for (const name of ['MultiView-Streamer-Setup.exe', 'MultiView-Streamer.deb'])
+    const small = ['arm64', 'x64'].map((arch) => `MultiView-Streamer-0.6.0-${arch}.tar.xz`);
+    for (const name of ['MultiView-Streamer-Setup.exe', 'MultiView-Streamer.deb', ...small])
       writeFileSync(join(folder, name), 'x');
     publish('0.6.0');
     const { files } = JSON.parse(

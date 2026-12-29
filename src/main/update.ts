@@ -65,12 +65,14 @@ export interface UpdaterOptions {
   bundle: string;
   previews: () => boolean;
   changed: () => void;
-  unpack?: (zip: string, folder: string) => Promise<void>;
+  unpack?: (archive: string, folder: string) => Promise<void>;
 }
 
-/** Unlike a browser, ditto and this app leave no download mark, which can freeze the app. */
-async function unpackApp(zip: string, folder: string): Promise<void> {
-  await run('/usr/bin/ditto', ['-x', '-k', zip, folder]);
+/** Unlike a browser, these tools and this app leave no download mark, which can freeze the app. */
+async function unpackApp(archive: string, folder: string): Promise<void> {
+  await mkdir(folder);
+  if (archive.endsWith('.zip')) await run('/usr/bin/ditto', ['-x', '-k', archive, folder]);
+  else await run('/usr/bin/tar', ['-xf', archive, '-C', folder]);
   await run('/usr/bin/codesign', ['--verify', '--deep', '--strict', join(folder, APP_NAME)]);
 }
 
@@ -136,10 +138,10 @@ export class Updater {
         await this.fetchFile(url, file, join(this.work, INSTALLER));
         await writeFile(join(this.work, 'version'), this.manifest.version);
       } else {
-        const zip = join(this.work, 'app.zip');
-        await this.fetchFile(url, file, zip);
-        await (this.options.unpack ?? unpackApp)(zip, join(this.work, 'new'));
-        await rm(zip);
+        const archive = join(this.work, file.name);
+        await this.fetchFile(url, file, archive);
+        await (this.options.unpack ?? unpackApp)(archive, join(this.work, 'new'));
+        await rm(archive);
       }
       this.set('ready');
     } catch (error) {

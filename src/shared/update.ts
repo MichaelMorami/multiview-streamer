@@ -26,15 +26,15 @@ export interface Build {
   files: Record<string, Download>;
 }
 
-/** The signed part of the manifest. What is for macOS is at the top, where versions up to 0.5.0 look for it. */
+/** The signed part of the manifest. At the top are zips for macOS, the only thing that versions up to 0.5.0 accept. */
 export interface Manifest extends Build {
   version: string;
-  systems: { win32?: Build; linux?: Build };
+  systems: { darwin?: Build; win32?: Build; linux?: Build };
 }
 
 /** Null if the version is not for this system. */
 export function buildFor(manifest: Manifest, platform: string): Build | null {
-  if (platform === 'darwin') return manifest;
+  if (platform === 'darwin') return manifest.systems.darwin ?? manifest;
   if (platform === 'win32' || platform === 'linux') return manifest.systems[platform] ?? null;
   return null;
 }
@@ -71,12 +71,13 @@ function isBuild({ system, files }: Build, names: RegExp): boolean {
 /** Reads the signed part. Called only after its signature was found to be right. */
 export function parseManifest(text: string): Manifest {
   const { version, system, files, systems = {} } = JSON.parse(text) as Manifest;
-  const { win32, linux } = systems;
+  const { darwin, win32, linux } = systems;
   const fine =
     isVersion(version) &&
     isBuild({ system, files }, /^[\w.-]+\.zip$/) &&
+    (!darwin || isBuild(darwin, /^[\w.-]+\.tar\.xz$/)) &&
     (!win32 || isBuild(win32, /^[\w.-]+\.exe$/)) &&
     (!linux || isBuild(linux, /^[\w.-]+\.deb$/));
   if (!fine) throw new Error('The update description is malformed');
-  return { version, system, files, systems: { win32, linux } };
+  return { version, system, files, systems: { darwin, win32, linux } };
 }

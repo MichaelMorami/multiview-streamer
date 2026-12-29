@@ -82,6 +82,12 @@ release() {
       [ -s "$file" ] || fail "$file is missing."
       files+=("$file")
     done
+    # What updates download, from the version that has it on.
+    if grep -q 'target: tar.xz' electron-builder.yml; then
+      file="release/MultiView-Streamer-$version-$arch.tar.xz"
+      [ -s "$file" ] || fail "$file is missing."
+      files+=("$file")
+    fi
   done
 
   # From the version that has them on. What Windows and Linux get is tested once it is published.
