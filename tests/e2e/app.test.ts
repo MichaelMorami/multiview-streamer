@@ -629,6 +629,24 @@ test('lets go of a stream when the system interrupts the drag', async ({ mv, sit
   await expect(board.locator('#landing')).toBeHidden();
 });
 
+test('moves only the held stream when another one hears of the drag', async ({ mv, site }) => {
+  for (const url of [site.match, site.other]) await mv.add(url);
+  const board = await mv.arrange();
+  // All at once, because the test machine's own pointer can break up a drag.
+  const places = await board.locator('.tile').evaluateAll((tiles) => {
+    const [held, other] = tiles as [HTMLElement, HTMLElement];
+    const send = (to: HTMLElement, type: string, x: number) =>
+      to.dispatchEvent(new PointerEvent(type, { pointerId: 1, clientX: x, clientY: 300 }));
+    held.setPointerCapture = () => {};
+    send(held, 'pointerdown', 300);
+    send(other, 'pointermove', 303);
+    const during = [held.style.translate, other.style.translate];
+    send(other, 'pointerup', 303);
+    return [...during, held.style.translate, other.style.translate];
+  });
+  expect(places).toEqual(['3px', '', '', '']);
+});
+
 test('resizes streams by dragging their edges, remembers it and resets it', async ({
   mv,
   site,

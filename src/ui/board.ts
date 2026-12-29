@@ -164,13 +164,16 @@ function createBox(id: string): HTMLElement {
   });
   box.addEventListener('pointermove', (event) => {
     if (!held) return;
-    box.style.translate = `${event.clientX - held.x}px ${event.clientY - held.y}px`;
+    // Now and then this event reaches another box than the held one. That one must stay where it is.
+    const heldBox = boxes.get(held.id);
+    if (heldBox)
+      heldBox.style.translate = `${event.clientX - held.x}px ${event.clientY - held.y}px`;
     held.moved ||= Math.hypot(event.clientX - held.x, event.clientY - held.y) > DRAG_START;
     markZones(held.moved && !isOutside(event) ? 'both' : undefined);
     preview(actionAt(event));
     if (isOutside(event)) {
       held.away = true;
-      void api.send({ type: 'dragOver', id, x: event.clientX, y: event.clientY });
+      void api.send({ type: 'dragOver', id: held.id, x: event.clientX, y: event.clientY });
     } else if (held.away) {
       held.away = false;
       void api.send({ type: 'dragEnd' });
@@ -179,6 +182,7 @@ function createBox(id: string): HTMLElement {
   box.addEventListener('pointerup', (event) => {
     if (!held) return;
     const action = actionAt(event);
+    const { id } = held;
     letGo();
     if (isOutside(event)) void api.send({ type: 'drop', id, x: event.clientX, y: event.clientY });
     else if (action?.type === 'swap' || action?.type === 'column') void api.send(action);

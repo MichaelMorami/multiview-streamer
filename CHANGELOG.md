@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com), plus a sectio
 
 - On YouTube, the picture could turn black while the sound went on, until the next video started. It happened when a
   tile became narrower or wider, such as after adding or closing a stream.
+- While arranging, a stream other than the dragged one could be moved out of place and stay there, so that later drags failed.
 
 ### Broken or limited
 
