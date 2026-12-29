@@ -121,8 +121,8 @@ of releases at the start and every six hours.
 - `nodeIntegrationInSubFrames` is on. In a sandboxed page it only loads the helper in frames; it
   does not give them Node.
 - The app is not notarized by Apple or signed for Windows, because that needs paid accounts. So
-  both systems warn about it, and Windows shows no publisher. Get it only from this repository's releases. `scripts/install-mac.sh` downloads without a browser, so
-  macOS does not run its check of downloaded apps. The script checks GitHub's checksum instead,
+  both systems warn about it, and Windows shows no publisher. Get it only from this repository's releases.
+  `scripts/install-mac.sh` downloads without a browser, so macOS does not run its check of downloaded apps. The script checks GitHub's checksum instead,
   which shows that the file is the published one, not that Apple has looked at it.
 - Browser engine fixes arrive only through new releases, so Electron has to be kept up to date. See
   "Dependencies" in [CONTRIBUTING.md](../CONTRIBUTING.md).

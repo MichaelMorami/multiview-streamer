@@ -37,8 +37,8 @@ project is not. The warning says that they do not know the app, not that they fo
 the page above.
 
 - **Windows:** open the file. At "Windows protected your PC", click **More info**, then **Run anyway**. The app installs
-  itself and opens, without an administrator. If Windows 11 says that **Smart App Control** blocked it, there is no such choice: the app runs
-  only on computers where that is off.
+  itself and opens, without an administrator. If Windows 11 says that **Smart App Control** blocked it, there is no such
+  choice: the app runs only on computers where that is off.
 - **Mac:** open the file. macOS says that it could not verify it: click **Done**. Then open **System Settings → Privacy &
   Security**, scroll down, and click **Open Anyway**. macOS asks for the password of an administrator of
   the Mac. The installer puts the app in the **Applications** folder inside your home folder.
@@ -56,6 +56,11 @@ watching, and restart when it suits you, or let it happen the next time you quit
 To look for one yourself, choose **Check for Updates…**, in the **MultiView Streamer** menu on a Mac and in **Help** on
 Windows and Linux, where the Alt key shows the menus. The app never speaks of updates inside a stream, so an "update"
 there is a trick.
+
+**Uninstall.** On Windows, use **Settings → Apps**. On a Mac, quit the app and drag it from the **Applications** folder inside
+your home folder to the Bin. On Linux, run `sudo apt remove multiview-streamer`. Your streams and settings stay in the
+folder `MultiView Streamer` in `%APPDATA%` (Windows), `~/Library/Application Support` (Mac) or `~/.config` (Linux).
+Delete that folder too if you do not want to keep them.
 
 ## Use
 
@@ -108,12 +113,18 @@ In **Arrange**, drag a stream to another screen to add it there, or onto the mid
 trade places. Each screen has its own toolbar and layout.
 
 A page with scores or line-ups can use the full height of the screen beside the streams. In
-**Arrange**, drag any stream to the left or right side for a column of its own, or onto the upper or lower part of one in a column to stack them. Drag the green lines to
-change the sizes.
+**Arrange**, drag any stream to the left or right side for a column of its own, or onto the upper or lower part of one
+in a column to stack them. Drag the green lines to change the sizes.
 
 Streams, layout and sound are remembered between runs.
 
-If a page needs a click before it plays, show the whole page, start the video, and switch back.
+**If a stream does not play**, try these in order:
+
+1. Reload it.
+2. Show the whole page. Some players need a click or a login first. Start the video, and switch back.
+3. Allow adverts for that stream. Some players do not start without them.
+4. Open the page in Chrome. If it plays there and not in the app, [report it](https://github.com/MichaelMorami/multiview-streamer/issues)
+   with your system, the app's version and what you see. Leave out private links.
 
 **Passwords.** Before you type a password or card details into a page, the app shows you the site's address and asks
 whether you trust it. **Ask About Passwords Again**, in the **Streams** menu, forgets your answers.
