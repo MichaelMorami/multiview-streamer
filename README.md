@@ -6,10 +6,19 @@ Paste a link and it joins the others. The app arranges them to use the space, en
 and hides the page around it, blocks adverts and pop-ups, and reloads streams that crash or freeze. One stream
 is the main one, large and at full volume, while the rest stay small and quiet until you switch.
 
+![Six matches in one window: one large, five small around it, and a slim bar with a tab for each](docs/pictures/one-large.png)
+
+_The app on Linux, playing drawn matches with invented teams._
+
+- **Any site.** The app needs no support from a site, only a page with a video. Copy-protected services [are the exception](#limits).
+- **Your arrangement.** Drag streams to trade places, resize them, give a page the full height, or use several screens.
+- **Scores at hand.** A page of your choice slides out at the right edge, or stays open beside the streams.
+- **Free and private.** No account, no tracking and no server of ours. [What the app connects to](docs/security.md#data).
+
 ## Install
 
 Open the [releases](https://github.com/MichaelMorami/multiview-streamer/releases), and under **Assets** of the newest
-one take the file for your computer. Nobody needs a terminal.
+one take the file for your computer. You do not need a terminal.
 
 | Your computer                                           | File                           |
 | ------------------------------------------------------- | ------------------------------ |
@@ -20,13 +29,16 @@ one take the file for your computer. Nobody needs a terminal.
 
 For which chip a Mac has, see the Apple menu → **About This Mac**.
 
+These files exist from version 0.6.0-alpha.1 on. Alphas and betas are marked **Pre-release**, and the version marked
+**Latest** can be an older one without them.
+
 **Your computer will warn you.** Apple and Microsoft vouch only for developers who are registered with them, and this
 project is not. The warning says that they do not know the app, not that they found something. Get it only from
 the page above.
 
 - **Windows:** open the file. At "Windows protected your PC", click **More info**, then **Run anyway**. The app installs
-  itself and opens, without an administrator. If Windows 11 says that **Smart App Control** blocked it, there is no such choice: the app runs
-  only on computers where that is off.
+  itself and opens, without an administrator. If Windows 11 says that **Smart App Control** blocked it, there is no such
+  choice: the app runs only on computers where that is off.
 - **Mac:** open the file. macOS says that it could not verify it: click **Done**. Then open **System Settings → Privacy &
   Security**, scroll down, and click **Open Anyway**. macOS asks for the password of an administrator of
   the Mac. The installer puts the app in the **Applications** folder inside your home folder.
@@ -45,29 +57,48 @@ To look for one yourself, choose **Check for Updates…**, in the **MultiView St
 Windows and Linux, where the Alt key shows the menus. The app never speaks of updates inside a stream, so an "update"
 there is a trick.
 
+**Uninstall.** On Windows, use **Settings → Apps**. On a Mac, quit the app and drag it from the **Applications** folder inside
+your home folder to the Bin. On Linux, run `sudo apt remove multiview-streamer`. Your streams and settings stay in the
+folder `MultiView Streamer` in `%APPDATA%` (Windows), `~/Library/Application Support` (Mac) or `~/.config` (Linux).
+Delete that folder too if you do not want to keep them.
+
 ## Use
 
 On Windows and Linux, press Ctrl where this says Cmd.
 
-| To do this                                                  | Click                    | Or press                  |
-| ----------------------------------------------------------- | ------------------------ | ------------------------- |
-| Add a stream                                                | **+**                    | Cmd+N                     |
-| Keep a site as a favourite, at the top of that list         | **+**, then its star     |                           |
-| Bring back the last stream you closed                       | ⋯                        | Cmd+Shift+T               |
-| Make a stream the main one                                  | its tab                  | Cmd+1 to Cmd+9            |
-| Mute or reload one stream                                   | the corner of the stream | Cmd+Shift+M, Cmd+R (main) |
-| Show the whole page, to log in or use the site's controls   | the stream's menu        | Cmd+E (main)              |
-| Allow adverts, if a player needs them, or block them again  | the stream's menu        | Cmd+Shift+A (main)        |
-| Switch between one large and equal tiles                    | Layout                   | Cmd+L                     |
-| Drag streams to other places, or drag their edges to resize | Arrange                  | Cmd+D                     |
-| Change what you hear                                        | Sound                    | Cmd+Shift+S               |
-| Choose which connected screens the app uses                 | Screens                  | Cmd+Shift+F               |
-| Move the main stream to the next screen                     | drag it in Arrange       | Cmd+Shift+D               |
-| Reload all streams                                          | ⋯                        | Cmd+Shift+R               |
-| Show a stats page, such as live scores                      | the right edge           | Cmd+I                     |
-| Keep the stats page open beside the streams, or hide it     | its pin                  | Cmd+Shift+I               |
-| Put the tabs at the side or at the top                      | ⋯                        | Cmd+Shift+B               |
-| Hide the toolbar when not in use, or keep it in view        | ⋯                        | Cmd+B                     |
+**Streams**
+
+| To do this                                                 | Click                    | Or press                  |
+| ---------------------------------------------------------- | ------------------------ | ------------------------- |
+| Add a stream                                               | **+**                    | Cmd+N                     |
+| Keep a site as a favourite, at the top of that list        | **+**, then its star     |                           |
+| Make a stream the main one                                 | its tab                  | Cmd+1 to Cmd+9            |
+| Mute or reload one stream                                  | the corner of the stream | Cmd+Shift+M, Cmd+R (main) |
+| Show the whole page, to log in or use the site's controls  | the stream's menu        | Cmd+E (main)              |
+| Allow adverts, if a player needs them, or block them again | the stream's menu        | Cmd+Shift+A (main)        |
+| Reload all streams                                         | ⋯                        | Cmd+Shift+R               |
+| Bring back the last stream you closed                      | ⋯                        | Cmd+Shift+T               |
+
+**Layout, sound and screens**
+
+| To do this                                                  | Click              | Or press    |
+| ----------------------------------------------------------- | ------------------ | ----------- |
+| Switch between one large and equal tiles                    | Layout             | Cmd+L       |
+| Drag streams to other places, or drag their edges to resize | Arrange            | Cmd+D       |
+| Change what you hear                                        | Sound              | Cmd+Shift+S |
+| Choose which connected screens the app uses                 | Screens            | Cmd+Shift+F |
+| Move the main stream to the next screen                     | drag it in Arrange | Cmd+Shift+D |
+
+**Stats page and toolbar**
+
+| To do this                                              | Click          | Or press    |
+| ------------------------------------------------------- | -------------- | ----------- |
+| Show a stats page, such as live scores                  | the right edge | Cmd+I       |
+| Keep the stats page open beside the streams, or hide it | its pin        | Cmd+Shift+I |
+| Put the tabs at the side or at the top                  | ⋯              | Cmd+Shift+B |
+| Hide the toolbar when not in use, or keep it in view    | ⋯              | Cmd+B       |
+
+![The same window with tabs at the side and a page with live scores kept open at the right](docs/pictures/side-tabs-stats.png)
 
 **A stream's menu** opens with a right click on its tab, or with the three dots on the tab or in the corner of the
 stream. The corner has buttons while the pointer moves over a stream that shows only its video. A tab shows a round
@@ -82,19 +113,34 @@ In **Arrange**, drag a stream to another screen to add it there, or onto the mid
 trade places. Each screen has its own toolbar and layout.
 
 A page with scores or line-ups can use the full height of the screen beside the streams. In
-**Arrange**, drag any stream to the left or right side for a column of its own, or onto the upper or lower part of one in a column to stack them. Drag the green lines to
-change the sizes.
+**Arrange**, drag any stream to the left or right side for a column of its own, or onto the upper or lower part of one
+in a column to stack them. Drag the green lines to change the sizes.
 
 Streams, layout and sound are remembered between runs.
 
-If a page needs a click before it plays, show the whole page, start the video, and switch back.
+**If a stream does not play**, try these in order:
+
+1. Reload it.
+2. Show the whole page. Some players need a click or a login first. Start the video, and switch back.
+3. Allow adverts for that stream. Some players do not start without them.
+4. Open the page in Chrome. If it plays there and not in the app, [report it](https://github.com/MichaelMorami/multiview-streamer/issues)
+   with your system, the app's version and what you see. Leave out private links.
+
+**Passwords.** Before you type a password or card details into a page, the app shows you the site's address and asks
+whether you trust it. **Ask About Passwords Again**, in the **Streams** menu, forgets your answers.
 
 ## Limits
 
 - Services with copy protection (DRM), such as most paid sports and film services, will probably
-  not play yet. See [issue tracker](https://github.com/MichaelMorami/multiview-streamer/issues).
+  not play yet ([#11](https://github.com/MichaelMorami/multiview-streamer/issues/11)).
 - The app plays pages you can already open. It does not find streams or get around paywalls,
   logins or copy protection.
+- It opens at most 16 streams and uses at most eight screens.
+- There is no installer for Linux on ARM processors, or for distributions that cannot use `.deb` files.
+
+What is known to be broken in each version is in the [changelog](CHANGELOG.md). Report anything else in the
+[issue tracker](https://github.com/MichaelMorami/multiview-streamer/issues), without private links, and security
+problems [as described here](.github/SECURITY.md).
 
 ## Develop
 
@@ -102,14 +148,23 @@ Needs Node 22.12 or later.
 
 ```sh
 npm install
-npm start          # build and run
-npm run check      # lint, types, unit tests
-npm run test:e2e   # drives the real app against local test pages
-npm run test:mac   # tests, packages and starts the Mac app (on a Mac)
-npm run test:update # only: does the packaged app update itself (after npm run dist)
-npm run try:update # opens an older trial copy, so that you can click through an update yourself
-npm run dist:others # packages the app for Windows and Linux
-npm run release    # does that, then publishes the version (maintainer)
+npm start            # build and run
+npm run check        # lint, types, unused code, unit and fuzz tests
+npm run test:e2e     # drives the real app against local test pages
+npm run dist:others  # packages the app for Windows and Linux
+```
+
+On Linux, run the end-to-end tests as `xvfb-run -a npm run test:e2e` to keep their windows off your screen.
+
+Only on a Mac:
+
+```sh
+npm run dist         # packages the app for both kinds of Mac
+npm run test:mac     # all tests, then packages and starts the app
+npm run test:update  # whether the packaged app updates itself, after npm run dist
+npm run try:update   # opens an older trial copy, to click through an update yourself
+npm run test:install # installs a published version in a temporary folder and opens it
+npm run release      # tests, packages and publishes the version (maintainer)
 ```
 
 [Principles](docs/principles.md) · [Design](docs/design.md) · [Security](docs/security.md) ·
