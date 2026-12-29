@@ -2,6 +2,62 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), plus a section on what is broken.
 
+## [0.5.0] - 2026-12-29
+
+Everything from the 0.5.0 alphas, now stable. The app is the same as 0.5.0-alpha.9. Compared with 0.4.0:
+
+### Added
+
+- **Several screens.** **Screens** (Cmd+Shift+F) chooses which connected screens the app uses. Each has its own streams,
+  toolbar, layout and sizes, and in **Arrange** you can drag a stream from one to another.
+- **Full-height columns** for pages such as live scores and line-ups: in **Arrange**, drag a stream to the left or right
+  side of a screen.
+- **A stats panel** (Cmd+I) for a page of your choice. It slides out at the right edge of the screen, like the Dock, or stays
+  open beside the streams.
+- **Updates inside the app.** When a newer version is out, the toolbar shows **Update**. Only updates that carry this
+  project's signature are accepted.
+- **A check before you type a password or card details into a page**, so that you look at the site's address first.
+- **Known dangerous sites are refused**, from a free public list that is fetched once a day. What you watch is compared
+  on your computer and sent nowhere.
+
+### Changed
+
+- **A new, slimmer toolbar**, with tabs at the top or at the side, chosen for each screen. The tabs are calm: a name,
+  and signs only when a stream is muted or dead. The rest is in the stream's menu, by right-click or the three dots.
+- **Hiding works like the Dock.** A hidden toolbar takes no room and slides over the streams from its edge.
+- **Mute, reload and the menu appear in the corner of a stream** while the pointer moves over it.
+- **Choose your buttons** with the pins behind the three dots of the toolbar. Dragging reorders them.
+- **+** lists your favourite sites first, and then sites you used lately.
+- On a screen with **one large**, choosing a stream as the main one makes it large there.
+
+### Fixed
+
+- A drag in **Arrange** that the system interrupts no longer leaves the streams stuck out of place.
+
+### Security
+
+- A tile asks before it goes to another site in more cases than before, with the name of the site.
+- Pages can no longer change your clipboard, open the print or file dialogs, or float a video over other apps.
+- Pages from the internet cannot reach your router, other devices at home, or programs on your computer.
+- A page that closes itself gets a new view, and one that keeps changing its address no longer slows the app.
+
+### Broken or limited
+
+- Coming from 0.4.0, install this version with the command in the README. It can update itself to later ones, but not
+  from a folder that your account cannot change.
+- On macOS, **Displays have separate Spaces** (System Settings → Desktop & Dock) has to be on to use several screens, as
+  it is by default. At most eight screens are used.
+- The stats panel is always at the right side, always silent, and begins at the page you chose after a restart.
+- A stream in a column cannot be the main one until it is put back.
+- No list knows every dangerous site, and a harmless one can be on it by mistake. On the very first start, nothing is
+  refused until the list has arrived.
+- A page can draw something that looks like a password field in ways that the app does not recognise. When the app does
+  not ask, that says nothing about the site.
+- "Copy link" buttons inside pages do nothing, and sites that need a helper program on your computer do not work with it.
+- No buttons appear on a stream that shows its whole page. Use its tab.
+- Dragging the window by the toolbar does not snap it to the sides of the screen, as dragging its title bar can.
+- Everything listed under 0.4.0 still applies.
+
 ## [0.5.0-alpha.9] - 2026-12-28
 
 ### Changed
