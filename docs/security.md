@@ -119,10 +119,10 @@ of releases at the start and every six hours.
   against this app in particular may get around them, but not out of its sandbox.
 - A public page that works with a helper program on this computer cannot reach that program.
 - The signature on an update shows who published it, not that its code is good. Bad code that gets
-  into `main` or into a dependency would be signed with the next release. The release script therefore
+  into `main`, a `stable/` branch or a dependency would be signed with the next release. The release script therefore
   lists the changes and asks before it starts, and new versions of dependencies other than Electron wait a week.
   Packages also run no code while they are installed, and [GitHub's settings](../CONTRIBUTING.md#settings-on-github) guard
-  `main` and the tags of versions.
+  those branches and the tags of versions.
 - The lists of adverts and dangerous sites come from others. A bad one could stop a stream from loading, but not run code.
   Before the first download of the lists, nothing is blocked.
 - Pages can still show misleading content inside their tile, and can track visits across tiles.
