@@ -246,6 +246,8 @@ install one that updates itself. Builds without a key, such as `npm start`, do n
 - Not covered: the headers that make the app look like Chrome, which need a server with a certificate, giving up after
   eight tries, which takes minutes, a page that hangs, the messages about updates, and real streaming sites (#2).
 - CI runs all of them on Linux for every pull request, in under a minute.
+- `codeql.yml` runs CodeQL, a free static analyser that looks for security mistakes, for every pull request, on `main`
+  and once a week. What it finds is under the repository's Security tab.
 - `npm run test:mac` covers what only a Mac can show: the same tests there, the packaged app's
   signature, whether it starts, and whether an older copy updates itself to it (`test-update.mjs`). That app was never downloaded, so this cannot show how macOS
   treats a browser download, which it has frozen at the start (see the README). The Intel app is started through Rosetta where possible, which
