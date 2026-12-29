@@ -2,6 +2,17 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), plus a section on what is broken.
 
+## [0.6.0-alpha.3] - 2026-12-29
+
+### Fixed
+
+- On YouTube, the picture could turn black while the sound went on, until the next video started. It happened when a
+  tile became narrower or wider, such as after adding or closing a stream.
+
+### Broken or limited
+
+- When this happens, the picture can still be black for up to a second before it returns.
+
 ## [0.6.0-alpha.2] - 2026-12-29
 
 ### Added

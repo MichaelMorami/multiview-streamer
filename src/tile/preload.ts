@@ -83,6 +83,8 @@ let ready = false;
 let target: Target | null = null;
 let targetArea = 0;
 let filled: Target | null = null;
+/** What was around the video when it was made to fill the tile. */
+let filledPath: Node[] = [];
 let ticks = 0;
 
 // A tile is a window of its own to its page. Otherwise a page finds itself in a corner of a much
@@ -183,23 +185,26 @@ function addSheet(root: ShadowRoot, css: string): void {
   });
 }
 
+/** Everything around an element, from the inside out, across the borders of shadow roots. */
+function around(element: Element): Node[] {
+  const nodes: Node[] = [];
+  let node: Node | null = element.parentNode;
+  while (node && node !== document) {
+    nodes.push(node);
+    node = node instanceof ShadowRoot ? node.host : node.parentNode;
+  }
+  return nodes;
+}
+
 function fill(element: Target): void {
   filled = element;
-  let node: Node | null = element;
-  while (node && node !== document.documentElement) {
-    if (node instanceof ShadowRoot) {
-      addSheet(node, SHADOW_HIDE_CSS);
-      node = node.host;
-      continue;
-    }
-    if (node !== element && node instanceof HTMLElement) {
-      mark(node, 'data-multiview-path');
-    }
-    node = node.parentNode;
+  filledPath = around(element);
+  for (const node of filledPath) {
+    if (node instanceof ShadowRoot) addSheet(node, SHADOW_HIDE_CSS);
+    else if (node instanceof Element) mark(node, 'data-multiview-path');
   }
   const css = webFrame.insertCSS(HIDE_CSS, { cssOrigin: 'user' });
   mark(element, 'data-multiview-target');
-  mark(document.documentElement, 'data-multiview-path');
   undo.push(() => {
     webFrame.removeInsertedCSS(css);
   });
@@ -208,13 +213,29 @@ function fill(element: Target): void {
 function unfill(): void {
   for (const step of undo.splice(0).reverse()) step();
   filled = null;
+  filledPath = [];
+}
+
+/**
+ * Whether the marks still fit the page. YouTube moves its playing video to another place in the page when the
+ * tile becomes narrow or wide. What is around it there has no marks, so it would be clipped: sound without picture.
+ */
+function isIntact(element: Target): boolean {
+  const path = around(element);
+  return (
+    element.hasAttribute('data-multiview-target') &&
+    path.length === filledPath.length &&
+    path.every(
+      (node, i) =>
+        node === filledPath[i] &&
+        (!(node instanceof Element) || node.hasAttribute('data-multiview-path')),
+    )
+  );
 }
 
 function applyFill(): void {
   const wanted = config.fill && !document.fullscreenElement ? target : null;
-  // Sites rebuild or re-parent their players; when ours was undone, do it again.
-  const intact = filled?.hasAttribute('data-multiview-target');
-  if (filled && (filled !== wanted || !intact)) unfill();
+  if (filled && (filled !== wanted || !isIntact(filled))) unfill();
   if (wanted && !filled) fill(wanted);
 }
 
