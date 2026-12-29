@@ -1,0 +1,307 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: the order follows the page, and these rules never meet. */
+/* The view is as large as the toolbar, or as the window while a list is open. See src/main/bar.ts. */
+body {
+  background: transparent;
+}
+#shade {
+  position: fixed;
+  inset: 0;
+}
+#toolbar {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  height: 30px;
+  background: var(--bar);
+}
+button:focus-visible,
+input:focus-visible {
+  outline-offset: -2px;
+}
+/* Room for the macOS window buttons, which sit inside the toolbar. */
+.mac:not(.fullscreen) #toolbar {
+  padding-left: 76px;
+}
+
+#tabs {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+  height: 100%;
+  padding: 3px 3px 3px 6px;
+  overflow: auto;
+  scrollbar-width: none;
+}
+.tab {
+  container-type: size;
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 0 1 auto;
+  width: 210px;
+  min-width: 52px;
+  border-radius: 7px;
+  color: #b9c1cc;
+}
+.tab:hover {
+  background: var(--raised);
+}
+.tab.main {
+  background: var(--hover);
+  color: #fff;
+}
+.tab .name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 9px;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+.number {
+  flex: none;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+.main .number {
+  color: var(--accent);
+  font-weight: 700;
+}
+.words {
+  min-width: 0;
+}
+.title,
+.host {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.host {
+  color: var(--dim);
+  font-size: 12px;
+}
+.tab .icon {
+  width: 22px;
+  height: 22px;
+}
+.tab .icon:last-child {
+  margin-right: 3px;
+}
+.tab .dead {
+  color: #ff7b72;
+}
+/* What can be done with a stream shows only on the tab in use, so that names have the room. */
+.tab:not(:hover, :focus-within) .act {
+  display: none;
+}
+@container (max-width: 110px) {
+  .close,
+  .tab:hover .number {
+    display: none;
+  }
+}
+.top .host {
+  display: none;
+}
+
+.row {
+  display: flex;
+  border-radius: 5px;
+}
+.row:hover {
+  background: #3a4350;
+}
+.row button:not(.icon) {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  background: none;
+}
+.row .icon {
+  height: 28px;
+}
+.row .key {
+  margin-left: auto;
+  color: #a7b0bd;
+}
+.row .on {
+  color: var(--accent);
+}
+.row .on svg {
+  fill: currentColor;
+}
+.row.apart {
+  margin-top: 11px;
+}
+.row.apart::before {
+  content: "";
+  position: absolute;
+  right: 13px;
+  left: 13px;
+  height: 1px;
+  margin-top: -6px;
+  background: rgb(255 255 255 / 10%);
+}
+#tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+  padding: 0 8px;
+}
+#tools .primary,
+#tools #reset-sizes {
+  height: 24px;
+}
+#buttons,
+#arranging {
+  display: flex;
+  gap: 3px;
+}
+#buttons .held {
+  position: relative;
+  z-index: 1;
+  background: #343c48;
+  opacity: 0.85;
+}
+
+/* Tabs at the side. */
+.left #toolbar {
+  inset: 0 auto 0 0;
+  flex-direction: column;
+  align-items: stretch;
+  height: 100%;
+}
+.left.mac:not(.fullscreen) #toolbar {
+  padding: 30px 0 0;
+}
+.left #tabs {
+  flex-direction: column;
+  gap: 3px;
+  height: auto;
+  padding: 6px;
+}
+.left .tab {
+  width: auto;
+  flex: none;
+  height: 42px;
+}
+.left #add {
+  width: auto;
+  height: 28px;
+  margin: 0 6px;
+}
+.left #tools {
+  flex-wrap: wrap;
+  margin: auto 0 0;
+  padding: 8px 6px;
+  border-top: 1px solid #262c35;
+}
+.left :is(#buttons, #arranging) {
+  flex-wrap: wrap;
+}
+.left #tools .icon {
+  height: 28px;
+}
+.narrow .words,
+.narrow .act {
+  display: none;
+}
+.narrow .tab .name {
+  justify-content: center;
+  padding: 0;
+}
+.narrow .tab .number {
+  display: inline;
+  font-size: 15px;
+  font-weight: 600;
+}
+.narrow #tools > button:not(.icon),
+.narrow #arranging button {
+  width: 100%;
+  padding: 0 2px;
+  font-size: 12px;
+  white-space: normal;
+}
+.narrow #tools > button:not(.icon) {
+  height: auto;
+  min-height: 24px;
+}
+.narrow #arranging {
+  width: 100%;
+}
+.narrow #reset-sizes {
+  height: auto !important;
+}
+#edge {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 5px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+#edge:is(:hover, .held) {
+  background: rgb(79 209 139 / 55%);
+}
+.top #edge {
+  display: none;
+}
+
+.list {
+  position: fixed;
+  width: 340px;
+  max-height: calc(100vh - 16px);
+  padding: 5px;
+  overflow: hidden auto;
+  border-radius: 9px;
+  background: #262b33;
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 12%),
+    0 12px 36px rgb(0 0 0 / 60%);
+}
+#add-form {
+  display: flex;
+  gap: 5px;
+}
+#add-input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid #46505e;
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  user-select: text;
+}
+#add-input[aria-invalid="true"] {
+  border-color: var(--warn);
+}
+#add-form button {
+  height: 30px;
+}
+#add-error {
+  margin: 5px 9px;
+  color: var(--warn);
+}
+#add-error:empty {
+  display: none;
+}
+#sites:not(:empty) {
+  margin-top: 5px;
+}
+.note {
+  margin: 0;
+  padding: 7px 9px 5px;
+  color: #a7b0bd;
+  font-size: 12px;
+}

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'"
+    />
+    <title>Toolbar</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="toolbar.css" />
+  </head>
+  <body>
+    <div id="shade" hidden></div>
+    <header id="toolbar">
+      <nav id="tabs" aria-label="Streams"></nav>
+      <button id="add" type="button" class="icon"></button>
+      <div id="tools">
+        <button id="update" type="button" class="primary" hidden></button>
+        <div id="arranging" hidden>
+          <button id="reset-sizes" type="button">Reset sizes</button>
+          <button id="done" type="button" class="primary">Done</button>
+        </div>
+        <div id="buttons"></div>
+        <button id="more" type="button" class="icon"></button>
+      </div>
+      <div id="edge" title="Drag to change the width"></div>
+    </header>
+    <section id="add-list" class="list" aria-label="Add stream" hidden>
+      <form id="add-form">
+        <input
+          id="add-input"
+          type="text"
+          placeholder="Paste a link, or pick a site"
+          aria-label="Stream link"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <button type="submit" class="primary">Add</button>
+      </form>
+      <p id="add-error" role="alert"></p>
+      <div id="sites"></div>
+    </section>
+    <section id="more-list" class="list" aria-label="All controls" hidden>
+      <div id="controls"></div>
+      <p class="note">Pins put buttons in the toolbar or take them out. Drag the buttons there to reorder them.</p>
+    </section>
+    <script src="toolbar.js"></script>
+  </body>
+</html>

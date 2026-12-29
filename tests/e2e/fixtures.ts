@@ -119,6 +119,8 @@ export interface Site {
   /** The same pages at a name that tests can pretend is on the internet. */
   named: string;
   flaky: string;
+  /** Never there, so it stays dead. */
+  gone: string;
   freezes: string;
   stubborn: string;
   adverts: string;
@@ -142,6 +144,8 @@ export interface Site {
 export interface App {
   app: ElectronApplication;
   ui: Page;
+  /** The toolbar of the app's window. */
+  bar: Page;
   add(url: string): Promise<void>;
   snapshot(): Promise<Snapshot>;
   /** Runs code in the first frame, of any stream page, whose address contains `where`. */
@@ -152,6 +156,10 @@ export interface App {
   menu(...path: [string, string]): Promise<void>;
   /** Presses a menu shortcut while the page whose address contains `where` has the focus. */
   press(where: string, key: string, ...modifiers: 'shift'[]): Promise<void>;
+  /** Lets `open` bring up a menu of the system, and picks an item from it. */
+  pick(open: () => Promise<void>, item: string): Promise<void>;
+  /** Picks an item from the menu of a tab. */
+  inTab(index: number, item: string, bar?: Page): Promise<void>;
   restart(): Promise<void>;
 }
 
@@ -200,6 +208,10 @@ async function serve(): Promise<{ server: Server; site: Site }> {
       '/': page('<a href="/match" target="_blank" style="position:fixed;inset:0">Tonight</a>'),
       '/flaky': page('Recovered'),
     };
+    if (path === '/gone') {
+      res.writeHead(503).end();
+      return;
+    }
     if (path === '/hop') {
       res.writeHead(302, { location: `${other}/elsewhere` }).end();
       return;
@@ -222,6 +234,7 @@ async function serve(): Promise<{ server: Server; site: Site }> {
       hop: `${own}/hop`,
       named: `http://stream.test:${port}`,
       flaky: `${own}/flaky`,
+      gone: `${own}/gone`,
       freezes: `${own}/freezes`,
       stubborn: `${own}/stubborn`,
       refuses: `${own}/refuses`,
@@ -239,6 +252,27 @@ async function serve(): Promise<{ server: Server; site: Site }> {
       hits: (path) => counts.get(path) ?? 0,
     },
   };
+}
+
+/** The toolbar of a screen, which is a page of its own. */
+export async function barOf(app: ElectronApplication, screen: number): Promise<Page> {
+  const found = async () => {
+    for (const page of app.windows().filter((p) => p.url().endsWith('/toolbar.html'))) {
+      const own = await page
+        .evaluate(
+          () => new Promise<number>((done) => window.multiview.onSnapshot((s) => done(s.screen))),
+        )
+        .catch(() => -1);
+      if (own === screen) return page;
+    }
+    return undefined;
+  };
+  for (let tries = 0; tries < 50; tries++) {
+    const page = await found();
+    if (page) return page;
+    await new Promise((done) => setTimeout(done, 100));
+  }
+  throw new Error(`No toolbar on screen ${screen}`);
 }
 
 export const test = base.extend<{ site: Site; mv: App }>({
@@ -274,23 +308,41 @@ export const test = base.extend<{ site: Site; mv: App }>({
       const isUi = (p: Page) => p.url().endsWith('/index.html');
       const ui =
         app.windows().find(isUi) ?? (await app.waitForEvent('window', { predicate: isUi }));
-      await ui.locator('#toolbar').waitFor();
+      const bar = await barOf(app, 0);
       await ui.evaluate(() => {
         const w = window as unknown as { last: unknown };
         window.multiview.onSnapshot((s) => {
           w.last = s;
         });
       });
-      return { app, ui };
+      return { app, ui, bar };
     };
     const mv: App = {
       ...(await launch()),
       async add(url) {
-        await mv.ui.locator('#add').click();
-        await mv.ui.locator('#add-input').fill(url);
-        await mv.ui.locator('#add-input').press('Enter');
-        await mv.ui.locator('#add').waitFor();
+        await mv.bar.locator('#add').click();
+        await mv.bar.locator('#add-input').fill(url);
+        await mv.bar.locator('#add-input').press('Enter');
+        await mv.bar.locator('#add-list').waitFor({ state: 'hidden' });
       },
+      async pick(open, item) {
+        await mv.app.evaluate(({ Menu }) => {
+          Menu.prototype.popup = function (options) {
+            Object.assign(globalThis, { opened: { items: this.items, closed: options?.callback } });
+          };
+        });
+        await open();
+        const labels = await mv.app.evaluate((_, item) => {
+          type Opened = { items: Electron.MenuItem[]; closed?: () => void };
+          const { items, closed } = (globalThis as unknown as { opened: Opened }).opened;
+          items.find((i) => i.label === item)?.click();
+          closed?.();
+          return items.map((i) => i.label);
+        }, item);
+        if (!labels.includes(item)) throw new Error(`No ${item} among ${labels}`);
+      },
+      inTab: (index, item, bar = mv.bar) =>
+        mv.pick(() => bar.locator('.tab').nth(index).click({ button: 'right' }), item),
       snapshot: () => mv.ui.evaluate(() => (window as unknown as { last: Snapshot }).last),
       inFrame: (where, code) =>
         mv.app.evaluate(
@@ -309,7 +361,7 @@ export const test = base.extend<{ site: Site; mv: App }>({
       async arrange() {
         const isBoard = (p: Page) => p.url().endsWith('/board.html');
         const opened = mv.app.waitForEvent('window', { predicate: isBoard });
-        await mv.ui.getByRole('button', { name: 'Arrange' }).click();
+        await mv.bar.getByRole('button', { name: 'Arrange' }).click();
         const board = await opened;
         await board.locator('.tile').first().waitFor();
         return board;

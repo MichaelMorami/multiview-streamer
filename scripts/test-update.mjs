@@ -60,7 +60,7 @@ const pageOf = (browser) =>
   browser
     .contexts()
     .flatMap((c) => c.pages())
-    .find((p) => p.url().endsWith('/index.html'));
+    .find((p) => p.url().endsWith('/toolbar.html'));
 
 /** Opens the old copy and leaves the rest to the user. */
 async function tryByHand() {

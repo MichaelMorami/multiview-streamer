@@ -2,14 +2,9 @@
 import type { Command, PanelInfo } from '../shared/ipc';
 import { panelOf } from '../shared/state';
 import { hostOf } from '../shared/url';
+import { byId, setIcon, setLabel } from './dom';
 
 const api = window.multiview;
-
-function byId<T extends HTMLElement>(id: string): T {
-  const element = document.getElementById(id);
-  if (!element) throw new Error(`Missing #${id}`);
-  return element as T;
-}
 
 const handle = byId('handle');
 const back = byId<HTMLButtonElement>('back');
@@ -24,31 +19,6 @@ const again = byId('again');
 let panel: PanelInfo | undefined;
 let homeUrl: string | null = null;
 let editing = false;
-
-const ICONS = {
-  back: 'M10 3L5 8l5 5',
-  home: 'M2.5 7.5L8 3l5.5 4.5M4 6.5V13h8V6.5',
-  leave: 'M6 3H3v10h10v-3M9 3h4v4M13 3L7.5 8.5',
-  reload: 'M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.8h-2.8',
-  pin: 'M5.5 2.5h5l-.7 4 2.2 2.5H4l2.2-2.5zM8 9v4.5',
-};
-
-function setIcon(element: HTMLElement, icon: keyof typeof ICONS, label: string): void {
-  const ns = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('viewBox', '0 0 16 16');
-  svg.setAttribute('aria-hidden', 'true');
-  const path = document.createElementNS(ns, 'path');
-  path.setAttribute('d', ICONS[icon]);
-  svg.append(path);
-  element.replaceChildren(svg);
-  setLabel(element, label);
-}
-
-function setLabel(element: HTMLElement, label: string): void {
-  element.title = label;
-  element.setAttribute('aria-label', label);
-}
 
 setIcon(back, 'back', 'Back');
 setIcon(home, 'home', 'Back to the page of this panel');

@@ -1,4 +1,4 @@
-/* A short bar at the edge of the picture, for the stats panel that is hidden there. */
+/* A short bar at the edge of the picture, for the stats panel or the toolbar that is hidden there. */
 body {
   margin: 0;
   overflow: hidden;
@@ -7,30 +7,44 @@ body {
 button {
   position: fixed;
   inset: 0;
+  display: grid;
+  align-items: center;
+  justify-items: end;
   width: 100%;
-  padding: 0;
+  padding: 3px;
   border: 0;
   background: none;
   outline: none;
 }
+button.left {
+  justify-items: start;
+}
+button.top {
+  align-items: start;
+  justify-items: center;
+}
 button::after {
   content: "";
-  position: absolute;
-  top: 50%;
-  right: 3px;
   width: 4px;
   height: 44px;
   border-radius: 4px;
   /* The dark rim keeps it visible on a bright picture. */
   background: rgb(255 255 255 / 45%);
   box-shadow: 0 0 0 1px rgb(0 0 0 / 30%);
-  translate: 0 -50%;
   transition: 120ms ease-out;
+}
+button.top::after {
+  width: 44px;
+  height: 4px;
 }
 button.near::after {
   width: 6px;
   height: 60px;
   background: rgb(255 255 255 / 90%);
+}
+button.top.near::after {
+  width: 60px;
+  height: 6px;
 }
 @media (prefers-reduced-motion: reduce) {
   button::after {

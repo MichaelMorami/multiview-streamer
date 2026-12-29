@@ -1,4 +1,6 @@
 import { app, Menu, type MenuItemConstructorOptions } from 'electron';
+import { SOUND_MODES, SOUND_NAMES, type SoundMode, type Stream } from '../shared/state';
+import { hostOf } from '../shared/url';
 
 export interface MenuActions {
   openAdd(): void;
@@ -16,7 +18,8 @@ export interface MenuActions {
   chooseScreens(): void;
   moveMainToNextScreen(): void;
   cycleSound(): void;
-  toggleToolbar(): void;
+  toggleBarHiding(): void;
+  toggleBarSide(): void;
   distrustAll(): void;
   /** Left out when this copy cannot update itself. */
   updates?: { check(): void; previews: boolean; setPreviews(on: boolean): void };
@@ -114,9 +117,14 @@ export function buildMenu(actions: MenuActions): Menu {
           click: actions.moveMainToNextScreen,
         },
         {
-          label: 'Show or Hide Toolbar',
+          label: 'Keep Toolbar in View or Hide It',
           accelerator: 'CmdOrCtrl+B',
-          click: actions.toggleToolbar,
+          click: actions.toggleBarHiding,
+        },
+        {
+          label: 'Tabs at the Top / at the Side',
+          accelerator: 'CmdOrCtrl+Shift+B',
+          click: actions.toggleBarSide,
         },
         { role: 'togglefullscreen' },
       ],
@@ -124,4 +132,50 @@ export function buildMenu(actions: MenuActions): Menu {
     { role: 'windowMenu' },
   ];
   return Menu.buildFromTemplate(template);
+}
+
+export interface StreamActions {
+  toggleMute(): void;
+  reload(): void;
+  toggleFill(): void;
+  toggleAds(): void;
+  remove(): void;
+}
+
+const LONGEST_TITLE = 60;
+
+/** Everything about one stream. It starts with the real address, because pages write their own titles. */
+export function streamMenu(
+  stream: Stream,
+  title: string,
+  actions: StreamActions,
+): MenuItemConstructorOptions[] {
+  const short = title.length > LONGEST_TITLE ? `${title.slice(0, LONGEST_TITLE)}…` : title;
+  const tick = (label: string, checked: boolean, click: () => void) =>
+    ({ label, type: 'checkbox', checked, click }) as const;
+  const host = hostOf(stream.url);
+  return [
+    // A single "&" would become a shortcut.
+    ...(title === host ? [] : [{ label: short.replaceAll('&', '&&'), enabled: false }]),
+    { label: host, enabled: false },
+    { type: 'separator' },
+    { label: 'Reload', click: actions.reload },
+    tick('Mute', stream.muted, actions.toggleMute),
+    tick('Show the Whole Page', !stream.fill, actions.toggleFill),
+    tick('Block Adverts', stream.blockAds, actions.toggleAds),
+    { type: 'separator' },
+    { label: 'Close', click: actions.remove },
+  ];
+}
+
+export function soundMenu(
+  current: SoundMode,
+  choose: (sound: SoundMode) => void,
+): MenuItemConstructorOptions[] {
+  return SOUND_MODES.map((mode) => ({
+    label: SOUND_NAMES[mode],
+    type: 'checkbox',
+    checked: mode === current,
+    click: () => choose(mode),
+  }));
 }
