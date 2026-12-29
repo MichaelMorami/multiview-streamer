@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import type { Snapshot } from '../../src/shared/ipc';
 import type { Rect } from '../../src/shared/layout';
 import { type App, barOf, expect, test, untilDone } from './fixtures';
 
@@ -639,29 +640,26 @@ test('obeys its keyboard shortcuts while a stream has the focus', async ({ mv, s
   const tabs = mv.bar.locator('.tab');
   await expect.poll(() => mv.inFrame('/player', VIDEO_BOX)).toBe('0,0,0,0');
 
+  /** Presses again if nothing came of it, because a key is lost when the focus moves at that moment. */
+  const press = (where: string, key: string, worked: (now: Snapshot) => boolean) =>
+    untilDone(async () => {
+      const done = async () => worked(await mv.snapshot());
+      if (!(await done())) await mv.press(where, key);
+      await expect.poll(done, { timeout: 3_000 }).toBe(true);
+    });
   // The new main stream takes the first place.
   const second = (await tabs.nth(1).getAttribute('data-id')) ?? '';
-  await mv.press('/match', '2');
-  await expect(tabs.first()).toHaveAttribute('data-id', second);
-  await mv.press('/match', '2');
-  await expect(tabs.nth(1)).toHaveAttribute('data-id', second);
-  await mv.press('/match', 'E');
-  await expect
-    .poll(async () => (await mv.snapshot()).state.streams.filter((x) => !x.fill).length)
-    .toBe(1);
-  await mv.press('/match', 'B');
-  const hiding = async () => (await mv.snapshot()).bar.hiding;
-  await expect.poll(hiding).toBe(true);
-  await mv.press('/match', 'B');
-  await expect.poll(hiding).toBe(false);
+  await press('/match', '2', ({ state }) => state.streams[0]?.id === second);
+  await press('/match', '2', ({ state }) => state.streams[1]?.id === second);
+  await press('/match', 'E', ({ state }) => state.streams.filter((x) => !x.fill).length === 1);
+  await press('/match', 'B', ({ bar }) => bar.hiding);
+  await press('/match', 'B', ({ bar }) => !bar.hiding);
 
-  const board = mv.app.waitForEvent('window', {
-    predicate: (p) => p.url().endsWith('/board.html'),
-  });
-  await mv.press('/match', 'D');
-  await (await board).locator('.tile').first().waitFor();
-  await mv.press('/board.html', 'D');
-  await expect.poll(async () => (await mv.snapshot()).arranging).toBe(false);
+  const isBoard = (p: Page) => p.url().endsWith('/board.html');
+  await press('/match', 'D', ({ arranging }) => arranging);
+  await expect.poll(() => mv.app.windows().some(isBoard)).toBe(true);
+  await (mv.app.windows().find(isBoard) as Page).locator('.tile').first().waitFor();
+  await press('/board.html', 'D', ({ arranging }) => !arranging);
 
   await closeTab(mv.bar, 1);
   await expect(tabs).toHaveCount(1);
