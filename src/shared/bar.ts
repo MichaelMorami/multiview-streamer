@@ -1,7 +1,7 @@
 import type { Rect } from './layout';
 
 /** What can be in the toolbar besides the tabs. The menu behind the three dots always has them all. */
-const BUTTONS = [
+export const BUTTONS = [
   'layout',
   'sound',
   'arrange',

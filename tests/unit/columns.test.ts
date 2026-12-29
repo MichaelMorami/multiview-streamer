@@ -22,6 +22,7 @@ import {
   type Stream,
   viewOf,
 } from '../../src/shared/state';
+import { expectTidy } from './tidy';
 
 const stage: Rect = { x: 0, y: 40, width: 1440, height: 810 };
 const STAGES = [stage, { x: 0, y: 0, width: 2560, height: 1400 }, { ...stage, width: 640 }];
@@ -40,27 +41,6 @@ const under = (id: string, over: string): Action => ({
   id,
   to: { over, below: true },
 });
-
-/** Everything is on the stage, large enough to see, and nothing lies over anything else. */
-function expectTidy(state: AppState, area: Rect): void {
-  const rects = [...placeStreams(state, area).values()];
-  expect(rects).toHaveLength(state.streams.length);
-  rects.forEach((r, i) => {
-    expect(Math.min(r.width, r.height)).toBeGreaterThan(0);
-    expect(r.x).toBeGreaterThanOrEqual(area.x);
-    expect(r.y).toBeGreaterThanOrEqual(area.y);
-    expect(r.x + r.width).toBeLessThanOrEqual(area.x + area.width);
-    expect(r.y + r.height).toBeLessThanOrEqual(area.y + area.height);
-    for (const o of rects.slice(i + 1)) {
-      const apart =
-        r.x + r.width <= o.x ||
-        o.x + o.width <= r.x ||
-        r.y + r.height <= o.y ||
-        o.y + o.height <= r.y;
-      expect(apart).toBe(true);
-    }
-  });
-}
 
 describe('columns', () => {
   const four = run(withStreams('a', 'b', 'c', 'd', 's'), toSide('s', 'right'));

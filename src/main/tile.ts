@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { type Session, type WebContents, WebContentsView } from 'electron';
+import { type Session, type WebContents, WebContentsView, type WebFrameMain } from 'electron';
 import type { TileConfig, TileHealth, TileStatus } from '../shared/ipc';
 import type { Rect } from '../shared/layout';
 import { retryDelay, stillWait } from '../shared/retry';
@@ -190,7 +190,13 @@ export class Tile {
 
   private broadcast(channel: string, ...args: unknown[]): void {
     if (this.closed || this.contents.isDestroyed()) return;
-    for (const frame of this.contents.mainFrame.framesInSubtree) {
+    let frames: WebFrameMain[] = [];
+    try {
+      frames = this.contents.mainFrame.framesInSubtree;
+    } catch {
+      // The page has crashed. It gets everything when it is loaded again.
+    }
+    for (const frame of frames) {
       try {
         frame.send(channel, ...args);
       } catch {
@@ -263,7 +269,11 @@ export class Tile {
       this.events.changed();
     });
     wc.on('destroyed', () => {
-      if (!this.closed) this.events.gone();
+      if (this.closed) return;
+      // Without this, a reload that was planned would find no page to load.
+      this.closed = true;
+      clearTimeout(this.retryTimer);
+      this.events.gone();
     });
     wc.on('did-navigate', (_event, url, code) => {
       this.typed = false;

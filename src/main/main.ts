@@ -532,12 +532,13 @@ function focusedScreen(): number {
 
 /** Which screens the app uses besides the one its window is on. */
 function choose(names: string[]): void {
+  const share = names.some((name) => !state.chosen.includes(name));
   dispatch({ type: 'choose', names });
-  updateScreens();
+  updateScreens(share);
 }
 
 /** Opens and closes windows until there is one on every chosen screen that is connected. */
-function updateScreens(): void {
+function updateScreens(share = false): void {
   clearTimeout(screensTimer);
   if (!win || quitting) return;
   const displays = namedDisplays();
@@ -551,7 +552,7 @@ function updateScreens(): void {
     ...others.map(([name, d]) => old.find((p) => p.screen === name) ?? openPane(name, d)),
   ];
   // The streams have to be out of a window before it closes.
-  dispatch({ type: 'openScreens', others: others.map(([name]) => name) });
+  dispatch({ type: 'openScreens', others: others.map(([name]) => name), share });
   sync();
   for (const pane of old) {
     if (panes.includes(pane)) continue;

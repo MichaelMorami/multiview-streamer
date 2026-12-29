@@ -139,7 +139,8 @@ export type Action =
   | { type: 'distrustAll' }
   | { type: 'home'; name: string }
   | { type: 'choose'; names: string[] }
-  | { type: 'openScreens'; others: string[] }
+  /** `share` when the user has just chosen one: streams go there if nobody has put any there yet. */
+  | { type: 'openScreens'; others: string[]; share?: boolean }
   | { type: 'move'; id: string; screen: number }
   | { type: 'sound'; sound: SoundMode };
 
@@ -507,8 +508,9 @@ function change(state: AppState, action: Action): AppState {
       const others = action.others.slice(0, MAX_SCREENS - 1);
       const opened = { ...state, openScreens: [HOME, ...others] };
       if (JSON.stringify(opened.openScreens) === JSON.stringify(state.openScreens)) return state;
-      if (others.length === 0 || state.streams.some((s) => screenOf(opened, s) > 0)) return opened;
-      // Nobody has put streams on these screens yet: the main one stays, the others share the rest.
+      const used = state.streams.some((s) => screenOf(opened, s) > 0);
+      if (!action.share || others.length === 0 || used) return opened;
+      // The main one stays, the others share the rest.
       let next = 0;
       const streams = state.streams.map((s) =>
         s.id === state.mainId || s.column
@@ -613,8 +615,10 @@ function oneOf<T extends string>(options: readonly T[], value: unknown, fallback
 const isScreenName = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0 && value.length <= 200;
 
+/** Anything smaller comes from a damaged file. A stream that small could not be seen or dragged. */
+const LEAST_SHARE = 0.01;
 const isShare = (value: unknown): value is number =>
-  typeof value === 'number' && value > 0 && value <= 1;
+  typeof value === 'number' && value >= LEAST_SHARE && value <= 1;
 
 function parseColumn(raw: unknown): Column | null {
   if (typeof raw !== 'object' || raw === null) return null;

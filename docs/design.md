@@ -232,11 +232,20 @@ install one that updates itself. Builds without a key, such as `npm start`, do n
 ## Tests
 
 - `tests/unit`: the shared functions. Layout is checked for 1 to 16 streams in five window shapes.
+- `tests/fuzz`: random sessions of up to 60 steps, damaged files, odd links, lists and answers from the server. After
+  every step, no stream may be lost, hidden or under another one, and a restart has to bring back the same.
+- `tests/e2e/fuzz.test.ts`: the built app under random commands, menu items, crashes and window sizes, and pages that
+  tear their own document apart while the helper looks for the video.
 - `tests/e2e`: the built app, driven against local pages that imitate stream sites: a player in a
   cross-site frame, an overlay advert, pop-ups, hijacks, a failing server, a crash and a freeze.
   A second screen is imitated, so only a Mac with two shows how macOS treats full screen there.
   The shortcuts are pressed on Linux only. macOS is expected to keep simulated keys from the menu, which is untested.
-- CI runs both on Linux for every pull request, in under a minute.
+- Every test in `tests/e2e` also fails for an error that nothing caught, in the app, its pages or the page helper.
+- Fuzz tests try the same cases for every pull request, so that they never fail for something it did not change. Each
+  night, `fuzz.yml` tries many new ones on `main`. `FUZZ_SEED=<number>` repeats a night that failed.
+- Not covered: the headers that make the app look like Chrome, which need a server with a certificate, giving up after
+  eight tries, which takes minutes, a page that hangs, the messages about updates, and real streaming sites (#2).
+- CI runs all of them on Linux for every pull request, in under a minute.
 - `npm run test:mac` covers what only a Mac can show: the same tests there, the packaged app's
   signature, whether it starts, and whether an older copy updates itself to it (`test-update.mjs`). That app was never downloaded, so this cannot show how macOS
   treats a browser download, which it has frozen at the start (see the README). The Intel app is started through Rosetta where possible, which

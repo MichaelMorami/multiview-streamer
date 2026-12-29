@@ -35,6 +35,10 @@ describe('isSameSite', () => {
     expect(isSameSite('https://me.github.io/', 'https://you.github.io/')).toBe(false);
     expect(isSameSite('http://127.0.0.1:1/', 'http://localhost:1/')).toBe(false);
   });
+  it('reads an address as the browser does', () => {
+    expect(isSameSite('http:\\\\a.example', 'http://a.example/')).toBe(true);
+    expect(isSameSite('http:。a.example', 'http://.a.example/')).toBe(true);
+  });
   it('is false for anything that is not a web page', () => {
     expect(isSameSite('', 'https://a.example/')).toBe(false);
   });
