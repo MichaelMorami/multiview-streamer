@@ -17,8 +17,8 @@ _The app on Linux, playing drawn matches with invented teams._
 
 ## Install
 
-Open the [releases](https://github.com/MichaelMorami/multiview-streamer/releases), and under **Assets** of the newest
-one take the file for your computer. You do not need a terminal.
+Open the [latest release](https://github.com/MichaelMorami/multiview-streamer/releases/latest), and under **Assets** take
+the file for your computer. You do not need a terminal.
 
 | Your computer                                           | File                           |
 | ------------------------------------------------------- | ------------------------------ |
@@ -29,8 +29,8 @@ one take the file for your computer. You do not need a terminal.
 
 For which chip a Mac has, see the Apple menu → **About This Mac**.
 
-These files exist from version 0.6.0-alpha.1 on. Alphas and betas are marked **Pre-release**, and the version marked
-**Latest** can be an older one without them.
+To try what is coming next, look among [all releases](https://github.com/MichaelMorami/multiview-streamer/releases) for
+an alpha or beta, marked **Pre-release**.
 
 **Your computer will warn you.** Apple and Microsoft vouch only for developers who are registered with them, and this
 project is not. The warning says that they do not know the app, not that they found something. Get it only from
@@ -45,7 +45,7 @@ the page above.
 - **Linux:** open the file with your software center, or run `sudo apt install ./MultiView-Streamer.deb`.
 
 **Mac without an administrator password.** In Terminal, this installs the newest version, alphas included, and
-macOS does not ask anything. For one version, end the line with `| bash -s 0.5.0`.
+macOS does not ask anything. For one version, end the line with `| bash -s 0.6.0`.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/MichaelMorami/multiview-streamer/main/scripts/install-mac.sh | bash

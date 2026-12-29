@@ -492,9 +492,13 @@ test('goes back from a question about another site, and from a page that is dead
   await expect.poll(now).toBe('/lineups ready');
   await mv.app.evaluate(({ webContents }) => {
     const page = webContents.getAllWebContents().find((w) => w.getURL().endsWith('/lineups'));
-    page?.forcefullyCrashRenderer();
-    // Without a second try, so that it stays dead.
-    if (page) page.loadURL = () => Promise.resolve();
+    if (!page) throw new Error('The page is not open.');
+    // Every new try fails too, so that it stays dead for as long as the test needs.
+    page.loadURL = () => {
+      page.emit('render-process-gone', {}, { reason: 'crashed' });
+      return Promise.resolve();
+    };
+    page.forcefullyCrashRenderer();
   });
   await expect(mv.bar.getByRole('button', { name: /Click to reload/ })).toHaveCount(1);
   await mv.inTab(0, 'Back');

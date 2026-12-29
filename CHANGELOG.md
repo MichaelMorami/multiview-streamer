@@ -2,6 +2,54 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), plus a section on what is broken.
 
+## [0.6.0] - 2026-12-29
+
+Everything from the 0.6.0 alphas, now stable. The app is the same as 0.6.0-alpha.5. Compared with 0.5.0:
+
+### Added
+
+- **Windows and Linux.** An installer for Windows 10 and 11, which needs no administrator, and a package for Ubuntu, Debian
+  and the like. On Windows the app updates itself as on the Mac. On Linux it says when there is a new version.
+- **A Mac installer to double-click**, so that nobody needs Terminal. macOS wants one approval in System Settings.
+- **A tour for new users.** A new installation offers to show you around on four drawn practice matches. You can skip it at
+  any time, and **Help → Take the Tour** starts it again.
+- **Back and forward for each stream**, for when a link in the page leads to a stream that does not work. They are in the
+  corner of the stream and in its menu, and Cmd+[ and Cmd+] do it for the main stream. A stream that fails to load, or asks
+  about another site, offers **Go back**.
+
+### Changed
+
+- **Buttons that cannot do anything now are grey instead of missing**, and their tooltip says why.
+- The first window of a new installation shows what the app is for.
+- The menu bar has **Help** on every system. On Windows and Linux, the menu bar is out of the way until you press Alt.
+- The app no longer stops for a moment, up to a second in all, while it reads the lists of adverts and dangerous sites.
+  That happened shortly after the start and once a day.
+- Once you have this version, later updates on a Mac are a smaller download.
+
+### Fixed
+
+- On YouTube, the picture could turn black while the sound went on, until the next video started.
+- On YouTube, a video could jump to the left and shrink when its tile changed size. It was easiest to see with Shorts.
+- While arranging, a stream other than the dragged one could be moved out of place and stay there, so that later drags failed.
+- The stats panel or a hidden toolbar could stay in when the pointer came back to the edge right after it went in.
+- Streams that you had all moved back to the main window were spread over the other screens again at the next start.
+- After the page of a stream crashed, changing the sound or the main stream before it was back could fail with an error.
+- An error window could appear when the page of a dead stream closed itself.
+- A full disk no longer keeps the app from showing a new stream. It only cannot remember it.
+- When the lists of adverts or dangerous sites could not be saved, they were downloaded more and more often.
+
+### Broken or limited
+
+- Neither Microsoft nor Apple knows this project, so both warn at the installation. The README says what to click. Windows
+  computers with Smart App Control on refuse the app altogether.
+- Windows and Linux were tested by machines, not yet by people, and several screens only on a Mac.
+- Linux with ARM processors, and distributions that cannot use `.deb` files, have no installer.
+- People who update are not offered the tour. It is in the Help menu.
+- The tour uses one screen only, and its matches have no sound. Your own streams load again afterwards.
+- On YouTube, the picture can still be black for up to a second after its tile changes size.
+- Back and forward start afresh when the app is restarted or a closed stream is reopened.
+- Everything listed under 0.5.0 still applies, except how to install.
+
 ## [0.6.0-alpha.5] - 2026-12-29
 
 ### Changed
