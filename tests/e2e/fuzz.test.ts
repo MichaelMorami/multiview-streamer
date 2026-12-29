@@ -15,6 +15,7 @@ function randomFrom(seed: number) {
 
 const ITEMS = [
   ...['Reopen Closed Stream', 'Reload Main', 'Reload All', 'Video Only / Whole Page'],
+  ...['Back in Main', 'Forward in Main'],
   ...['Block or Allow Adverts in Main', 'Watch Stream 1', 'Watch Stream 3', 'Watch Stream 9'],
 ].map((item) => ['Streams', item] as [string, string]);
 ITEMS.push(['Help', 'Take the Tour'], ['Sound', 'Mute Main'], ['Sound', 'Next Sound Mode']);
@@ -38,6 +39,7 @@ for (const seed of SEEDS) {
       const other = one(state.streams)?.id ?? 'gone';
       const command: Command[] = [
         { type: one(['remove', 'promote', 'reload', 'toggleFill', 'toggleMute', 'toggleAds']), id },
+        { type: one(['back', 'forward']), id },
         { type: 'swap', id, with: other },
         { type: 'column', id, to: one(['left', 'right', null, { over: other, below: true }]) },
         { type: one(['columnWidth', 'columnHeight']), id, to: share() },

@@ -93,7 +93,7 @@ export class StatsPanel {
             title: tile.title,
             status: tile.status,
             blockedUrl: tile.blockedUrl,
-            canGoBack: tile.contents.navigationHistory.canGoBack(),
+            canGoBack: tile.canStep(-1),
           }
         : null,
     };
@@ -200,7 +200,7 @@ export class StatsPanel {
   }
 
   back(): void {
-    this.tile?.contents.navigationHistory.goBack();
+    this.tile?.step(-1);
   }
 
   reload(): void {

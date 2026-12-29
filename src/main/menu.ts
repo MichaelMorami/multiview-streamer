@@ -1,11 +1,14 @@
 import { app, Menu, type MenuItemConstructorOptions } from 'electron';
 import { SOUND_MODES, SOUND_NAMES, type SoundMode, type Stream } from '../shared/state';
 import { hostOf } from '../shared/url';
+import type { Tile } from './tile';
 
 export interface MenuActions {
   openAdd(): void;
   reopen(): void;
   promoteAt(index: number): void;
+  backMain(): void;
+  forwardMain(): void;
   reloadMain(): void;
   reloadAll(): void;
   toggleFillMain(): void;
@@ -73,6 +76,8 @@ export function buildMenu(actions: MenuActions): Menu {
           click: actions.reopen,
         },
         { type: 'separator' },
+        { label: 'Back in Main', accelerator: 'CmdOrCtrl+[', click: actions.backMain },
+        { label: 'Forward in Main', accelerator: 'CmdOrCtrl+]', click: actions.forwardMain },
         { label: 'Reload Main', accelerator: 'CmdOrCtrl+R', click: actions.reloadMain },
         { label: 'Reload All', accelerator: 'CmdOrCtrl+Shift+R', click: actions.reloadAll },
         {
@@ -158,6 +163,8 @@ export function buildMenu(actions: MenuActions): Menu {
 }
 
 export interface StreamActions {
+  back(): void;
+  forward(): void;
   toggleMute(): void;
   reload(): void;
   toggleFill(): void;
@@ -170,9 +177,10 @@ const LONGEST_TITLE = 60;
 /** Everything about one stream. It starts with the real address, because pages write their own titles. */
 export function streamMenu(
   stream: Stream,
-  title: string,
+  tile: Tile | undefined,
   actions: StreamActions,
 ): MenuItemConstructorOptions[] {
+  const title = tile?.title ?? '';
   const short = title.length > LONGEST_TITLE ? `${title.slice(0, LONGEST_TITLE)}…` : title;
   const tick = (label: string, checked: boolean, click: () => void) =>
     ({ label, type: 'checkbox', checked, click }) as const;
@@ -182,6 +190,8 @@ export function streamMenu(
     ...(title === host ? [] : [{ label: short.replaceAll('&', '&&'), enabled: false }]),
     { label: host, enabled: false },
     { type: 'separator' },
+    { label: 'Back', enabled: tile?.canStep(-1) ?? false, click: actions.back },
+    { label: 'Forward', enabled: tile?.canStep(1) ?? false, click: actions.forward },
     { label: 'Reload', click: actions.reload },
     tick('Mute', stream.muted, actions.toggleMute),
     tick('Show the Whole Page', !stream.fill, actions.toggleFill),

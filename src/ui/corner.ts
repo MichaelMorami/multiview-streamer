@@ -6,18 +6,25 @@ const corner = byId('corner');
 let last = '';
 
 api.onSnapshot((snapshot) => {
-  const { state, corner: id } = snapshot;
+  const { state, tiles, corner: id } = snapshot;
   showWanted(snapshot);
   const stream = state.streams.find((s) => s.id === id);
   if (!stream) return;
   const { muted } = stream;
+  const { canGoBack = false, canGoForward = false } = tiles[stream.id] ?? {};
   // Built again only when something changed, or a click could miss its button.
-  const key = `${stream.id} ${muted}`;
+  const key = `${stream.id} ${muted} ${canGoBack} ${canGoForward}`;
   if (key === last) return;
   last = key;
-  const button = (type: 'toggleMute' | 'reload' | 'streamMenu') => () =>
+  const button = (type: 'back' | 'forward' | 'toggleMute' | 'reload' | 'streamMenu') => () =>
     void api.send({ type, id: stream.id });
+  const back = iconButton('back', 'Back', button('back'));
+  const forward = iconButton('forward', 'Forward', button('forward'));
+  back.disabled = !canGoBack;
+  forward.disabled = !canGoForward;
   corner.replaceChildren(
+    // Always both, so that a second click on "back" cannot land on "forward".
+    ...(canGoBack || canGoForward ? [back, forward] : []),
     iconButton(
       muted ? 'muted' : 'sound',
       muted ? 'Unmute' : 'Mute',

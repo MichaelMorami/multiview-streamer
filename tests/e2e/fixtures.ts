@@ -501,10 +501,16 @@ export const test = base.extend<{ site: Site; mv: App }>({
         ),
       press: (where, key, ...modifiers) =>
         mv.app.evaluate(
-          ({ webContents }, { where, keyCode, modifiers }) => {
+          async ({ webContents }, { where, keyCode, modifiers }) => {
             const page = webContents.getAllWebContents().find((w) => w.getURL().includes(where));
             if (!page) throw new Error(`No page with ${where}`);
-            page.focus();
+            // The focus arrives a little later, and other tests on the same screen can take it away. A key
+            // that is pressed without it is lost.
+            for (let tries = 0; tries < 50; tries++) {
+              page.focus();
+              if (await page.executeJavaScript('document.hasFocus()')) break;
+              await new Promise((done) => setTimeout(done, 100));
+            }
             page.sendInputEvent({ type: 'keyDown', keyCode, modifiers: ['control', ...modifiers] });
             page.sendInputEvent({ type: 'keyUp', keyCode, modifiers: ['control', ...modifiers] });
           },

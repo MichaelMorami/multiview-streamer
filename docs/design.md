@@ -128,6 +128,13 @@ otherwise.
 `corner.ts` puts mute, reload and the menu on the stream under the pointer, until the pointer has rested for two
 seconds. A stream that shows its whole page gets none, because sites have their own buttons there.
 
+Back and forward join them once a stream has been on more than one page. Most streams never are, and then the two would
+only take room. They come in at the left, so the other buttons keep their places, and always as a pair, so a second
+click on "back" never lands on "forward". They are in the stream's menu too, and a stream that failed
+or asks about another site offers "Go back" in its place. `step()` in `tile.ts` uses the engine's own history of the tile,
+which skips pages that sent the user on without a click. When a link turns out to be dead, the app returns to the page
+with the link by itself, also as a step back. The history is not kept after a restart.
+
 ## Tour
 
 An empty window has nothing to point at, so the tour for new users plays on four drawn matches (`tour.ts` has its steps and

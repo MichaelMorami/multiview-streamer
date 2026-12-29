@@ -44,6 +44,8 @@ export class Tile {
   /** The address that the app itself is loading. Until it arrives, the old page is still there. */
   private wanted = '';
   private closed = false;
+  /** The next page that starts to load is one from the history. */
+  private stepping = false;
   /** The page being loaded is one that the user typed, and a short link may lead to another site. */
   private typed: boolean;
 
@@ -124,6 +126,41 @@ export class Tile {
     this.load();
   }
 
+  /** Whether there is a page before (-1) or after (1) this one. */
+  canStep(by: -1 | 1): boolean {
+    if (this.closed) return false;
+    const { navigationHistory } = this.contents;
+    if (by === 1) return navigationHistory.canGoForward();
+    return (this.status === 'asking' && this.hasPage()) || navigationHistory.canGoBack();
+  }
+
+  /** Goes back (-1) or forward (1) in the history of this tile. */
+  step(by: -1 | 1): void {
+    if (!this.canStep(by)) return;
+    clearTimeout(this.retryTimer);
+    this.retryTimer = undefined;
+    this.attempt = 0;
+    this.playingSince = 0;
+    this.blockedPopups = 0;
+    this.blockedUrl = null;
+    this.loadFailed = false;
+    if (by === -1 && this.status === 'asking' && this.hasPage()) {
+      // The page before the question is still there, only hidden.
+      this.status = 'ready';
+      this.applyVisibility();
+      this.remember(this.contents.getURL());
+      this.events.changed();
+      return;
+    }
+    this.stepping = true;
+    if (by === 1) this.contents.navigationHistory.goForward();
+    else this.contents.navigationHistory.goBack();
+  }
+
+  private hasPage(): boolean {
+    return isWebUrl(this.contents.getURL());
+  }
+
   /** The user wants a refused page after all. */
   openAnyway(): void {
     if (this.status === 'dangerous') this.open(this.refused, false);
@@ -166,6 +203,7 @@ export class Tile {
   private load(): void {
     clearTimeout(this.retryTimer);
     this.retryTimer = undefined;
+    this.stepping = false;
     this.loadFailed = false;
     this.playingSince = 0;
     this.status = 'loading';
@@ -184,9 +222,28 @@ export class Tile {
     } else {
       this.attempt++;
       this.status = 'reconnecting';
-      this.retryTimer = setTimeout(() => this.load(), delay);
+      this.retryTimer = setTimeout(() => this.retry(), delay);
     }
     this.events.changed();
+  }
+
+  /** After a dead link, this is the page with the link. It is behind the dead one, not a new step after it. */
+  private retry(): void {
+    const { navigationHistory } = this.contents;
+    const before = navigationHistory.getActiveIndex() - 1;
+    const linked =
+      before >= 0 &&
+      this.contents.getURL() !== this.url &&
+      navigationHistory.getEntryAtIndex(before)?.url === this.url;
+    if (!linked) {
+      this.load();
+      return;
+    }
+    this.retryTimer = undefined;
+    this.loadFailed = false;
+    this.playingSince = 0;
+    this.stepping = true;
+    navigationHistory.goToIndex(before);
   }
 
   private broadcast(channel: string, ...args: unknown[]): void {
@@ -275,6 +332,17 @@ export class Tile {
       this.closed = true;
       clearTimeout(this.retryTimer);
       this.events.gone();
+    });
+    // Only here is it known which page a step in the history leads to: the engine skips those that
+    // sent the user on by themselves. If it does not load, it is the one to try again.
+    wc.on('did-start-navigation', ({ url, isMainFrame, isSameDocument }) => {
+      if (!isMainFrame || !this.stepping) return;
+      this.stepping = false;
+      this.typed = false;
+      this.url = url;
+      this.status = isSameDocument ? 'ready' : 'loading';
+      if (!isSameDocument) this.wanted = url;
+      this.events.changed();
     });
     wc.on('did-navigate', (_event, url, code) => {
       this.typed = false;

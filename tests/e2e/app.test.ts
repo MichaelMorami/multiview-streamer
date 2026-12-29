@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import type { Snapshot } from '../../src/shared/ipc';
 import type { Rect } from '../../src/shared/layout';
 import { type App, barOf, expect, test, untilDone } from './fixtures';
 
@@ -382,6 +383,110 @@ test('shows buttons on the stream under the pointer, and none on a page shown wh
   expect(await shown()).toBe(null);
 });
 
+test('goes back and forward in a stream, and only offers that once there is somewhere to go', async ({
+  mv,
+  site,
+}) => {
+  await mv.add(site.other.replace('/elsewhere', '/'));
+  await mv.add(site.login);
+  const [id = ''] = (await mv.snapshot()).state.streams.map((s) => s.id);
+  const now = async () => {
+    const { state, tiles } = await mv.snapshot();
+    const { status, canGoBack, canGoForward } = tiles[id] ?? {};
+    const { pathname } = new URL(state.streams[0]?.url ?? '');
+    return [pathname, status, canGoBack && 'back', canGoForward && 'forward']
+      .filter(Boolean)
+      .join();
+  };
+  const corner = mv.app.windows().find((p) => p.url().endsWith('/corner.html')) as Page;
+  let moved = 0;
+  /** The pointer has to move, or the buttons go. */
+  const click = (name: string) =>
+    untilDone(async () => {
+      const { x = 0, y = 0 } = (await mv.snapshot()).tiles[id]?.rect ?? {};
+      await pointAt(mv, Math.round(x) + 60 + (moved++ % 9), Math.round(y) + 60);
+      await expect.poll(async () => (await mv.snapshot()).corner).toBe(id);
+      await corner.getByRole('button', { name, exact: true }).click({ timeout: 1_000 });
+    });
+  const follow = (path: string) =>
+    expect.poll(() => mv.inFrame('localhost', `location.href = '${path}'; 0`)).toBe(0);
+
+  await expect.poll(now).toBe('/,ready');
+  await click('Reload');
+  await expect(corner.getByRole('button')).toHaveCount(3);
+  await expect.poll(now).toBe('/,ready');
+
+  await follow('/scores');
+  await expect.poll(now).toBe('/scores,ready,back');
+  // Loading a page again is not a step.
+  await click('Reload');
+  await expect.poll(() => site.hits('/scores')).toBe(2);
+  await expect.poll(now).toBe('/scores,ready,back');
+  await expect(corner.getByRole('button')).toHaveCount(5);
+  await expect(corner.getByRole('button', { name: 'Forward' })).toBeDisabled();
+  await click('Back');
+  await expect.poll(now).toBe('/,ready,forward');
+  await click('Reload');
+  await expect.poll(now).toBe('/,ready,forward');
+  await click('Forward');
+  await expect.poll(now).toBe('/scores,ready,back');
+
+  // The other ways to do the same.
+  await mv.inTab(0, 'Back');
+  await expect.poll(now).toBe('/,ready,forward');
+  await mv.menu('Streams', 'Watch Stream 1');
+  await mv.menu('Streams', 'Forward in Main');
+  await expect.poll(now).toBe('/scores,ready,back');
+  await mv.menu('Streams', 'Back in Main');
+  await expect.poll(now).toBe('/,ready,forward');
+  expect(site.hits('/login')).toBe(1);
+});
+
+test('goes back from a question about another site, and from a page that is dead', async ({
+  mv,
+  site,
+}) => {
+  await mv.add(site.scores);
+  const now = async () => {
+    const { state, tiles } = await mv.snapshot();
+    const [stream] = state.streams;
+    return `${new URL(stream?.url ?? '').pathname} ${tiles[stream?.id ?? '']?.status}`;
+  };
+  await expect.poll(now).toBe('/scores ready');
+  // The user allows another site, which sends them on to a third.
+  await expect.poll(() => mv.inFrame('/scores', `location.href = '${site.named}/hop'; 0`)).toBe(0);
+  await mv.bar.getByRole('button', { name: /This page tried to go to stream.test/ }).click();
+  await expect(mv.ui.getByText(/wants to send you to localhost/)).toBeVisible();
+  await mv.ui.getByRole('button', { name: 'Go back' }).click();
+  await expect.poll(now).toBe('/scores ready');
+  expect(site.hits('/scores')).toBe(1);
+
+  await expect.poll(() => mv.inFrame('/scores', `location.href = '/lineups'; 0`)).toBe(0);
+  await expect.poll(now).toBe('/lineups ready');
+  await mv.app.evaluate(({ webContents }) => {
+    const page = webContents.getAllWebContents().find((w) => w.getURL().endsWith('/lineups'));
+    page?.forcefullyCrashRenderer();
+    // Without a second try, so that it stays dead.
+    if (page) page.loadURL = () => Promise.resolve();
+  });
+  await expect(mv.bar.getByRole('button', { name: /Click to reload/ })).toHaveCount(1);
+  await mv.inTab(0, 'Back');
+  await expect.poll(now).toBe('/scores ready');
+  await expect.poll(() => mv.inFrame('/scores', 'document.body.innerText')).toMatch('Live scores');
+
+  // The app leaves a dead link by itself, and then "back" does not lead to it.
+  const dead = [site.gone, 'http://127.0.0.1:1/'];
+  for (const link of dead) {
+    const steps = async () => {
+      const [tile] = Object.values((await mv.snapshot()).tiles);
+      return `${await now()} ${tile?.canGoBack} ${tile?.canGoForward}`;
+    };
+    await expect.poll(() => mv.inFrame('/scores', `location.href = '${link}'; 0`)).toBe(0);
+    await expect(mv.ui.getByText(/Reconnecting/)).toHaveCount(1);
+    await expect.poll(steps).toBe('/scores ready false true');
+  }
+});
+
 test('says on the tab that a stream is dead, and reloads it from there', async ({ mv, site }) => {
   await mv.add(site.match);
   await expect.poll(() => site.hits('/match')).toBe(1);
@@ -535,29 +640,26 @@ test('obeys its keyboard shortcuts while a stream has the focus', async ({ mv, s
   const tabs = mv.bar.locator('.tab');
   await expect.poll(() => mv.inFrame('/player', VIDEO_BOX)).toBe('0,0,0,0');
 
+  /** Presses again if nothing came of it, because a key is lost when the focus moves at that moment. */
+  const press = (where: string, key: string, worked: (now: Snapshot) => boolean) =>
+    untilDone(async () => {
+      const done = async () => worked(await mv.snapshot());
+      if (!(await done())) await mv.press(where, key);
+      await expect.poll(done, { timeout: 3_000 }).toBe(true);
+    });
   // The new main stream takes the first place.
   const second = (await tabs.nth(1).getAttribute('data-id')) ?? '';
-  await mv.press('/match', '2');
-  await expect(tabs.first()).toHaveAttribute('data-id', second);
-  await mv.press('/match', '2');
-  await expect(tabs.nth(1)).toHaveAttribute('data-id', second);
-  await mv.press('/match', 'E');
-  await expect
-    .poll(async () => (await mv.snapshot()).state.streams.filter((x) => !x.fill).length)
-    .toBe(1);
-  await mv.press('/match', 'B');
-  const hiding = async () => (await mv.snapshot()).bar.hiding;
-  await expect.poll(hiding).toBe(true);
-  await mv.press('/match', 'B');
-  await expect.poll(hiding).toBe(false);
+  await press('/match', '2', ({ state }) => state.streams[0]?.id === second);
+  await press('/match', '2', ({ state }) => state.streams[1]?.id === second);
+  await press('/match', 'E', ({ state }) => state.streams.filter((x) => !x.fill).length === 1);
+  await press('/match', 'B', ({ bar }) => bar.hiding);
+  await press('/match', 'B', ({ bar }) => !bar.hiding);
 
-  const board = mv.app.waitForEvent('window', {
-    predicate: (p) => p.url().endsWith('/board.html'),
-  });
-  await mv.press('/match', 'D');
-  await (await board).locator('.tile').first().waitFor();
-  await mv.press('/board.html', 'D');
-  await expect.poll(async () => (await mv.snapshot()).arranging).toBe(false);
+  const isBoard = (p: Page) => p.url().endsWith('/board.html');
+  await press('/match', 'D', ({ arranging }) => arranging);
+  await expect.poll(() => mv.app.windows().some(isBoard)).toBe(true);
+  await (mv.app.windows().find(isBoard) as Page).locator('.tile').first().waitFor();
+  await press('/board.html', 'D', ({ arranging }) => !arranging);
 
   await closeTab(mv.bar, 1);
   await expect(tabs).toHaveCount(1);

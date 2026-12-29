@@ -67,6 +67,10 @@ input:focus-visible {
   background: #343c48;
   color: #fff;
 }
+.icon:disabled {
+  background: none;
+  color: #525b68;
+}
 .icon.off {
   color: var(--warn);
 }

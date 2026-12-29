@@ -51,6 +51,10 @@ function placeholder(stream: Stream, info: TileInfo) {
       info.status === 'reconnecting' ? `Lost ${host}. Reconnecting…` : `Loading ${host}…`;
     element.append(text);
   }
+  // A link that leads nowhere should not be the end of the stream.
+  if (info.canGoBack && info.status !== 'loading') {
+    element.append(button('Go back', { type: 'back', id }));
+  }
   return element;
 }
 

@@ -14,6 +14,8 @@ export interface TileInfo {
   blockedPopups: number;
   /** An address on another site that the page tried to take the tile to. */
   blockedUrl: string | null;
+  canGoBack: boolean;
+  canGoForward: boolean;
   rect: Rect;
   /** The screen it is on. Its place is counted from that screen's window. */
   screen: number;
@@ -79,6 +81,7 @@ export type Command =
       type: 'remove' | 'promote' | 'reload' | 'toggleFill' | 'toggleMute' | 'toggleAds';
       id: string;
     }
+  | { type: 'back' | 'forward'; id: string }
   /** With the address that the user was shown. */
   | { type: 'followBlocked'; id: string; url: string }
   | { type: 'openAnyway'; id: string }

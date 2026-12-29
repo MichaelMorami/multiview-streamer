@@ -163,7 +163,7 @@ function tab(stream: Stream, info: TileInfo | undefined, index: number, isMain: 
     ...(stream.muted
       ? [iconButton('muted', 'Muted. Click to unmute', send({ type: 'toggleMute', id }), 'off')]
       : []),
-    iconButton('more', 'Mute, reload and more', send({ type: 'streamMenu', id }), 'act'),
+    iconButton('more', 'Mute, reload, back and more', send({ type: 'streamMenu', id }), 'act'),
     iconButton('close', 'Close', send({ type: 'remove', id }), 'act close'),
   );
   element.addEventListener('contextmenu', (event) => {
