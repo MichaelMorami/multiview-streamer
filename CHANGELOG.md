@@ -29,6 +29,9 @@ Everything from the 0.5.0 alphas, now stable. The app is the same as 0.5.0-alpha
 - **Choose your buttons** with the pins behind the three dots of the toolbar. Dragging reorders them.
 - **+** lists your favourite sites first, and then sites you used lately.
 - On a screen with **one large**, choosing a stream as the main one makes it large there.
+- **The license is now the GNU GPL, version 3**, instead of MIT. The app stays free and open source, and
+  copies that others pass on must stay so too. Versions up to 0.5.0-alpha.8, and source code that was public
+  before this change, remain under MIT.
 
 ### Fixed
 

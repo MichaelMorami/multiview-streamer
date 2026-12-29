@@ -8,6 +8,21 @@
 Commit subjects follow [Conventional Commits](https://www.conventionalcommits.org): `feat:`,
 `fix:`, `docs:`, `test:`, `ci:`, `chore:`.
 
+## License of contributions
+
+The app is under the [GPL, version 3 only](LICENSE). Its owner, MichaelMorami, may later also offer it under
+other terms, sell it or stop publishing its source. That needs the right to use every part of it that way,
+so outside code is merged only after its author writes this in the pull request:
+
+> I wrote this contribution, or have the right to submit it under these terms. I keep my copyright. I give
+> MichaelMorami, and whoever takes over the project from them, a perpetual, worldwide, non-exclusive, royalty-free,
+> irrevocable license to use, copy, change, publish, distribute, sublicense and sell it, under any license,
+> open source or not, including any patent rights of mine that it needs. I provide it without warranty.
+
+What is already published under the GPL stays available under it. Do not copy in code from elsewhere
+without saying where it is from and what its license is: other people's GPL code would take that right away.
+Issues and ideas need no agreement.
+
 ## Releases
 
 Versions follow [Semantic Versioning](https://semver.org):
