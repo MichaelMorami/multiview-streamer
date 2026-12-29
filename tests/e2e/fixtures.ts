@@ -523,4 +523,8 @@ export const test = base.extend<{ site: Site; mv: App }>({
   },
 });
 
+/** The real pointer of the test machine rests on the window, and now and then it breaks up a drag. */
+export const untilDone = (attempt: () => Promise<void>) =>
+  expect(attempt).toPass({ timeout: 20_000 });
+
 export { expect };

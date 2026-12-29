@@ -28,22 +28,23 @@ Issues and ideas need no agreement.
 
 ## Releases
 
+We work in sprints. Before one starts, we agree on what goes into it and on the version it ends as.
 Versions follow [Semantic Versioning](https://semver.org):
 
 | Version | Example         | When                                                             |
 | ------- | --------------- | ---------------------------------------------------------------- |
-| Patch   | `0.4.1`         | Only fixes to a stable version                                   |
-| Minor   | `0.5.0`         | New features. Before 1.0 it may also break things                |
+| Patch   | `0.6.1`         | A sprint with only fixes, or an [urgent fix](#an-urgent-fix)     |
+| Minor   | `0.7.0`         | A sprint with anything new. Before 1.0 it may also break things  |
 | Major   | `1.0.0`         | First: solid enough to give to friends. Later: a breaking change |
-| Alpha   | `0.5.0-alpha.1` | Each new feature, by itself, to be tried out                     |
-| Beta    | `0.5.0-beta.1`  | No more features, only fixes. Skipped if the last alpha is fine  |
+| Alpha   | `0.7.0-alpha.1` | Each finished piece of the sprint, to be tried out               |
+| Beta    | `0.7.0-beta.1`  | Everything is in. Only fixes from here on                        |
 
-- A stable version has the same app as the last alpha or beta that was used. Its notes cover
+- A fix that can wait is a piece of the sprint like any other, so it comes out with the next alpha or beta.
+- The sprint ends with the stable version, which has the same app as the last beta. Its notes cover
   everything since the previous stable version.
-- Work for the next minor merges only after the stable version is on `main`, and brings its own
+- Work for the next sprint merges only after the stable version is on `main`, and brings its own
   version number. Otherwise it would become part of the stable release.
-- Once the next minor has begun, fixes go into its next alpha or beta. The release script publishes
-  from `main` only, so a patch is possible only before that.
+- If something new joins a sprint that was planned as a patch, the sprint ends as a minor version instead.
 - A published version is never renamed, moved or reused. A mistake gets a new number.
 
 ### Publishing a version
@@ -67,9 +68,26 @@ For each version on `main` that is newer than the last one published, oldest fir
 - **If it stops**, the details are in `release.log`. If only step 3 or 4 fails, the version is already out: do not
   install it, and publish the fix under a new number.
 - `npm run release 0.3.0` publishes just that version, also if it was skipped before.
+- It refuses a version that lacks the fixes in the newest stable one.
 - `npm run test:install` repeats step 3, for the newest version or the one you name.
 
 GitHub shows alphas and betas as pre-releases.
+
+### An urgent fix
+
+A bug in the stable version that cannot wait for the sprint gets a patch of its own. While `main` has nothing newer than the
+stable version, that is an ordinary release. Otherwise the fix goes on a branch without the sprint's work. For a
+bug in `0.6.0`:
+
+1. Make the branch, if an earlier fix has not: `git push origin 'v0.6.0^{commit}:refs/heads/stable/0.6'`. It has the
+   same protection as `main`, and stays.
+2. Fix the bug in a pull request into `stable/0.6`, with version `0.6.1` and its notes in the changelog.
+3. On the Mac, run `git checkout main && git pull && npm run release 0.6.1`. The script finds the branch.
+4. Bring the fix to `main`, in a pull request from a new branch: `git merge origin/stable/0.6`. Where the two differ, keep
+   the version of `main`, or its next alpha, and the notes of both. Until then the script publishes no further alpha.
+
+People on the stable version are offered `0.6.1`, and people on an alpha get the fix with the next one. Only the newest
+stable version gets fixes. If the sprint was itself going to end as `0.6.1`, it now ends as `0.6.2`.
 
 The first release makes the key that updates are signed with, in
 `~/.config/multiview-streamer/update-key.pem`. Keep a copy somewhere safe and offline, and never in this repository.
@@ -97,8 +115,8 @@ version. App windows open and close by themselves for about a minute.
 [`scripts/repo-settings.sh`](scripts/repo-settings.sh) sets them and checks that they took. Change them there, in a pull
 request, and then run it as the owner. `scripts/repo-settings.sh --check` only compares.
 
-- `main` changes only through pull requests with a green "CI passed" and no new serious finding from CodeQL. That holds for
-  the owner too.
+- `main` and the `stable/` branches change only through pull requests with a green "CI passed" and no new serious finding from
+  CodeQL. That holds for the owner too.
 - The tag of a version can never be moved or deleted.
 - Workflows can only read, and use only GitHub's own actions, each in an exact version. A stranger's pull request runs
   nothing before the owner allows it.

@@ -86,14 +86,15 @@ expect "A stranger's pull request runs nothing before the owner allows it" "$act
   '.approval_policy == "all_external_contributors"'
 
 # Nobody is exempt, the owner included. In an emergency, switch the ruleset off for a moment.
-# 15368 is GitHub Actions, so that nothing else can report the result.
+# 15368 is GitHub Actions, so that nothing else can report the result. The stable/ branches are for fixes to a
+# stable version, and what is on them gets signed and published too.
 ruleset main <<'JSON'
 {
   "name": "main",
   "target": "branch",
   "enforcement": "active",
   "bypass_actors": [],
-  "conditions": { "ref_name": { "include": ["~DEFAULT_BRANCH"], "exclude": [] } },
+  "conditions": { "ref_name": { "include": ["~DEFAULT_BRANCH", "refs/heads/stable/*"], "exclude": [] } },
   "rules": [
     { "type": "deletion" },
     { "type": "non_fast_forward" },
@@ -112,6 +113,7 @@ ruleset main <<'JSON'
       "type": "required_status_checks",
       "parameters": {
         "strict_required_status_checks_policy": false,
+        "do_not_enforce_on_create": true,
         "required_status_checks": [{ "context": "CI passed", "integration_id": 15368 }]
       }
     },
@@ -126,8 +128,9 @@ ruleset main <<'JSON'
   ]
 }
 JSON
-expect_ruleset 'main changes only through pull requests that pass their checks, and is never rewritten' main \
-  '[.rules[].type] | contains(["deletion", "non_fast_forward", "pull_request", "required_status_checks", "code_scanning"])'
+expect_ruleset 'main and stable/ change only through pull requests that pass their checks, and are never rewritten' main \
+  '(.conditions.ref_name.include | contains(["~DEFAULT_BRANCH", "refs/heads/stable/*"])) and
+  ([.rules[].type] | contains(["deletion", "non_fast_forward", "pull_request", "required_status_checks", "code_scanning"]))'
 
 # A published version is never moved or reused.
 ruleset versions <<'JSON'

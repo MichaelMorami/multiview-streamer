@@ -282,7 +282,7 @@ a package takes an administrator, so the app only opens the download page. `upda
 where versions up to 0.5.0 look, and everything else under `systems`. That includes a `.tar.xz` for macOS, which is about a
 quarter smaller than the zip and is what newer versions download.
 
-Stable versions offer only stable ones. An alpha or beta turns on "Include Alpha and Beta Versions"
+Stable versions offer only stable ones, so a fix such as 0.6.1 reaches their users while 0.7 is still in alpha. An alpha or beta turns on "Include Alpha and Beta Versions"
 in the app menu, which stays on until the user turns it off. A version for a newer macOS than the user has is not
 offered. A copy that its user cannot change, such as one in `/Applications` without admin rights, says how to
 install one that updates itself. Builds without a key, such as `npm start`, do not look for updates.
@@ -301,7 +301,7 @@ install one that updates itself. Builds without a key, such as `npm start`, do n
 
 | What                     | How                                                                                                       | When                                      |
 | ------------------------ | --------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| `tests/unit`             | the shared functions; layout for 1 to 16 streams in five window shapes                                    | every pull request, on Linux              |
+| `tests/unit`             | the shared functions; layouts of 1 to 16 streams in five window shapes; publishing, in a made-up project  | every pull request, on Linux              |
 | `tests/fuzz`             | random sessions of up to 60 steps, damaged files, odd links, lists and server answers                     | the same, and new cases every night       |
 | `tests/e2e`              | the built app against local pages that imitate stream sites                                               | every pull request, on Linux and Windows  |
 | `tests/e2e/fuzz.test.ts` | the built app under random commands, crashes and window sizes, and pages that tear themselves apart       | the same, and new cases every night       |
