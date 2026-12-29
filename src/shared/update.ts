@@ -41,15 +41,18 @@ export function newestRelease(list: unknown, current: string, previews: boolean)
 /** Reads the signed part. Called only after its signature was found to be right. */
 export function parseManifest(text: string): Manifest {
   const { version, system, files } = JSON.parse(text) as Manifest;
+  // A pattern alone would also let through a number or a list that reads like the right text.
+  const matches = (pattern: RegExp, value: unknown) =>
+    typeof value === 'string' && pattern.test(value);
   const fine =
     isVersion(version) &&
-    /^\d+(\.\d+)*$/.test(system) &&
+    matches(/^\d+(\.\d+)*$/, system) &&
     Object.values(files).every(
       ({ name, size, sha256 }) =>
-        /^[\w.-]+\.zip$/.test(name) &&
+        matches(/^[\w.-]+\.zip$/, name) &&
         Number.isSafeInteger(size) &&
         size > 0 &&
-        /^[0-9a-f]{64}$/.test(sha256),
+        matches(/^[0-9a-f]{64}$/, sha256),
     );
   if (!fine) throw new Error('The update description is malformed');
   return { version, system, files };
