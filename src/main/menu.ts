@@ -25,6 +25,19 @@ export interface MenuActions {
   updates?: { check(): void; previews: boolean; setPreviews(on: boolean): void };
 }
 
+function updateItems(updates: MenuActions['updates']): MenuItemConstructorOptions[] {
+  if (!updates) return [];
+  return [
+    { label: 'Check for Updates…', click: updates.check },
+    {
+      label: 'Include Alpha and Beta Versions',
+      type: 'checkbox',
+      checked: updates.previews,
+      click: (item) => updates.setPreviews(item.checked),
+    },
+  ];
+}
+
 /** The usual one of macOS, with updates in the usual place. */
 function appMenu(updates: MenuActions['updates']): MenuItemConstructorOptions {
   if (!updates) return { role: 'appMenu' };
@@ -32,13 +45,7 @@ function appMenu(updates: MenuActions['updates']): MenuItemConstructorOptions {
     label: app.name,
     submenu: [
       { role: 'about' },
-      { label: 'Check for Updates…', click: updates.check },
-      {
-        label: 'Include Alpha and Beta Versions',
-        type: 'checkbox',
-        checked: updates.previews,
-        click: (item) => updates.setPreviews(item.checked),
-      },
+      ...updateItems(updates),
       { type: 'separator' },
       { role: 'services' },
       { type: 'separator' },
@@ -130,6 +137,12 @@ export function buildMenu(actions: MenuActions): Menu {
       ],
     },
     { role: 'windowMenu' },
+    // Where Windows and Linux have what the app's own menu has on macOS.
+    ...(mac
+      ? []
+      : [
+          { label: 'Help', submenu: [...updateItems(actions.updates), { role: 'about' } as const] },
+        ]),
   ];
   return Menu.buildFromTemplate(template);
 }

@@ -23,8 +23,50 @@ mac:
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
   target:
-    # x64 is for Macs with an Intel processor.
-    - target: dmg
-      arch: [arm64, x64]
+    # x64 is for Macs with an Intel processor. The app updates itself with the zip, and install-mac.sh
+    # uses it too. No dmg: macOS can freeze an app that came out of one.
     - target: zip
       arch: [arm64, x64]
+    - target: pkg
+      arch: [arm64, x64]
+pkg:
+  artifactName: MultiView-Streamer-${arch}.${ext}
+  # Into the Applications folder of the user, which needs no administrator, and lets the app update itself.
+  # What an installer puts in place has no download mark, which can freeze an app that is not notarized.
+  allowAnywhere: false
+  allowCurrentUserHome: true
+  allowRootDirectory: false
+  # Always there, and not over a copy that is somewhere else.
+  isRelocatable: false
+  isVersionChecked: false
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+nsis:
+  # One click, for the user's own account only, so no administrator is needed.
+  oneClick: true
+  perMachine: false
+  # Without the version, so that a link to the newest one never changes.
+  artifactName: MultiView-Streamer-Setup.${ext}
+  # Differences between versions are for electron-builder's own updater, which the app does not use.
+  differentialPackage: false
+linux:
+  category: AudioVideo
+  maintainer: MichaelMorami <91594326+MichaelMorami@users.noreply.github.com>
+  synopsis: Watch several streams side by side
+  # Under Wayland an app cannot know where the pointer or its windows are. The toolbar, the stats panel and
+  # several screens need that, and get it through the X11 support that desktops have. The app itself is
+  # too late to choose this.
+  executableArgs: [--ozone-platform=x11]
+  icon: build/icons
+  desktop:
+    # What its windows call themselves, so that the dock shows them under the app's own icon.
+    entry: { StartupWMClass: multiview-streamer }
+  # No AppImage: where the system does not allow the browser engine's sandbox, as on Ubuntu, those start
+  # without it and do not say so. The package brings the permission along.
+  target:
+    - target: deb
+      arch: [x64]
+deb:
+  artifactName: MultiView-Streamer.${ext}

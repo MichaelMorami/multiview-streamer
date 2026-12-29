@@ -6,31 +6,48 @@ Paste a link and it joins the others. The app arranges them to use the space, en
 and hides the page around it, blocks adverts and pop-ups, and reloads streams that crash or freeze. One stream
 is the main one, large and at full volume, while the rest stay small and quiet until you switch.
 
-## Install (macOS 13 or later)
+## Install
 
-In Terminal, run:
+Open the [releases](https://github.com/MichaelMorami/multiview-streamer/releases), and under **Assets** of the newest
+one take the file for your computer. Nobody needs a terminal.
+
+| Your computer                                           | File                           |
+| ------------------------------------------------------- | ------------------------------ |
+| Windows 10 or 11                                        | `MultiView-Streamer-Setup.exe` |
+| Mac with an Apple chip (M1 or later), macOS 13 or later | `MultiView-Streamer-arm64.pkg` |
+| Mac with an Intel processor, macOS 13 or later          | `MultiView-Streamer-x64.pkg`   |
+| Ubuntu, Debian, Mint and the like                       | `MultiView-Streamer.deb`       |
+
+For which chip a Mac has, see the Apple menu → **About This Mac**.
+
+**Your computer will warn you.** Apple and Microsoft vouch only for developers who are registered with them, and this
+project is not. The warning says that they do not know the app, not that they found something. Get it only from
+the page above.
+
+- **Windows:** open the file. At "Windows protected your PC", click **More info**, then **Run anyway**. The app installs
+  itself and opens, without an administrator. If Windows 11 says that **Smart App Control** blocked it, there is no such choice: the app runs
+  only on computers where that is off.
+- **Mac:** open the file. macOS says that it could not verify it: click **Done**. Then open **System Settings → Privacy &
+  Security**, scroll down, and click **Open Anyway**. macOS asks for the password of an administrator of
+  the Mac. The installer puts the app in the **Applications** folder inside your home folder.
+- **Linux:** open the file with your software center, or run `sudo apt install ./MultiView-Streamer.deb`.
+
+**Mac without an administrator password.** In Terminal, this installs the newest version, alphas included, and
+macOS does not ask anything. For one version, end the line with `| bash -s 0.5.0`.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/MichaelMorami/multiview-streamer/main/scripts/install-mac.sh | bash
 ```
 
-It installs the newest version, alphas included, in your own Applications folder (`~/Applications`),
-and needs no admin account. For one version, end the line with
-`| bash -s 0.3.0`.
-
-**Updates.** From 0.5.0-alpha.5 on, the toolbar shows **Update** when a newer version is out. Click it, go on
-watching, and restart when it suits you, or let it happen the next time you quit. To look for one yourself,
-choose **MultiView Streamer → Check for Updates…**. Older versions update with the command above. The app
-never speaks of updates inside a stream, so an "update" there is a trick.
-
-**Why not a normal download?** The app is not notarized by Apple, because that needs a paid account.
-macOS blocks such an app when a browser downloaded it, and has been seen to freeze it at the start
-without any message. If you do take a `.dmg` from the
-[releases](https://github.com/MichaelMorami/multiview-streamer/releases) (**arm64** for Apple silicon,
-**x64** for Intel), you have to approve it under System Settings → Privacy & Security → **Open
-Anyway**, which can ask for an admin password.
+**Updates.** The toolbar shows **Update** when a newer version is out. On Windows and the Mac, click it, go on
+watching, and restart when it suits you, or let it happen the next time you quit. On Linux it opens the download page.
+To look for one yourself, choose **Check for Updates…**, in the **MultiView Streamer** menu on a Mac and in **Help** on
+Windows and Linux, where the Alt key shows the menus. The app never speaks of updates inside a stream, so an "update"
+there is a trick.
 
 ## Use
+
+On Windows and Linux, press Ctrl where this says Cmd.
 
 | To do this                                                  | Click                    | Or press                  |
 | ----------------------------------------------------------- | ------------------------ | ------------------------- |
@@ -91,6 +108,7 @@ npm run test:e2e   # drives the real app against local test pages
 npm run test:mac   # tests, packages and starts the Mac app (on a Mac)
 npm run test:update # only: does the packaged app update itself (after npm run dist)
 npm run try:update # opens an older trial copy, so that you can click through an update yourself
+npm run dist:others # packages the app for Windows and Linux
 npm run release    # does that, then publishes the version (maintainer)
 ```
 

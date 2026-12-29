@@ -63,7 +63,7 @@ An updater is trusted to replace the app, so it accepts little (`update.ts`):
 - **Never backwards.** The version is part of what is signed, and only a newer one than the running
   one is accepted, so an old version with a known weakness cannot be passed off as an update.
 - **Checked before anything is replaced:** the signature, then the size and checksum of the download,
-  then the app's own code signature. The addresses are fixed in the app, not taken from GitHub's answer.
+  then, on macOS, the app's own code signature. The addresses are fixed in the app, not taken from GitHub's answer.
 - **Out of reach of pages.** Updates show only in the app's toolbar and menu, and in windows of the system.
   A message about an update inside a stream is never from the app.
 - **Only when asked.** Nothing is downloaded or installed before the user clicks.
@@ -109,8 +109,8 @@ of releases at the start and every six hours.
 - Pages can still show misleading content inside their tile, and can track visits across tiles.
 - `nodeIntegrationInSubFrames` is on. In a sandboxed page it only loads the helper in frames; it
   does not give them Node.
-- The app is signed ad hoc and not notarized, because notarizing needs a paid account. Get it
-  only from this repository's releases. `scripts/install-mac.sh` downloads without a browser, so
+- The app is not notarized by Apple or signed for Windows, because that needs paid accounts. So
+  both systems warn about it, and Windows shows no publisher. Get it only from this repository's releases. `scripts/install-mac.sh` downloads without a browser, so
   macOS does not run its check of downloaded apps. The script checks GitHub's checksum instead,
   which shows that the file is the published one, not that Apple has looked at it.
 - Browser engine fixes arrive only through new releases, so Electron has to be kept up to date. See

@@ -1,4 +1,12 @@
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -37,5 +45,9 @@ describe('the saved file', () => {
     mkdirSync(file);
     expect(() => saveState(file, state)).not.toThrow();
     expect(log).toHaveBeenCalledTimes(2);
+    // It says so, and can do it once the way is free.
+    expect(saveState(file, state, 2)).toBe(false);
+    rmdirSync(file);
+    expect(saveState(file, state)).toBe(true);
   });
 });

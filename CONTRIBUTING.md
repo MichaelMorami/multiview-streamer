@@ -49,9 +49,10 @@ Versions follow [Semantic Versioning](https://semver.org):
 2. Merge it, then on a Mac with Apple silicon run `git checkout main && git pull && npm run release`.
    For each version on `main` that is newer than the last one published, oldest first, it lists the changes. Read
    them: installed apps trust what you publish. After your yes it repeats all checks, packages the
-   app for both kinds of Mac, and only then tags the commit and publishes it with those notes and
+   app for both kinds of Mac, Windows and Linux, and only then tags the commit and publishes it with those notes and
    the work log. Then it installs the published version in a temporary folder and checks that it
-   opens; your own copy can stay open. If only that fails, the version is already out: do not
+   opens; your own copy can stay open. GitHub does the same with the Windows and Linux installers, which takes a few
+   minutes. If only that fails, the version is already out: do not
    install it, and publish the fix under a new number. `npm run test:install` repeats just this
    check, for the newest version or the one you name. `npm run release 0.3.0` publishes just that
    one, also if it was skipped before. It needs the [GitHub CLI](https://cli.github.com), signed in. If it stops, the details are in

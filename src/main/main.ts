@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { rm } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import {
   app,
   BrowserWindow,
@@ -14,6 +14,7 @@ import {
   type Session,
   screen,
   session,
+  shell,
   type WebContents,
   type WebContentsView,
   type WebPreferences,
@@ -73,6 +74,7 @@ const STALL_MS = Number(process.env.MV_STALL_MS) || 8_000;
 const STILL_MS = Number(process.env.MV_STILL_MS) || 15_000;
 const POINTER_CHECK_MS = 100;
 const DRAG_MS = 10;
+const DOWNLOAD_PAGE = 'https://github.com/MichaelMorami/multiview-streamer#install';
 const REPLACE_MS = 2_000;
 /** What a streaming page may use. Everything else (camera, location, notifications…) is refused. */
 const ALLOWED_PERMISSIONS = new Set([
@@ -157,7 +159,7 @@ function dispatch(action: Action): void {
 
 function save(): void {
   clearTimeout(saveTimer);
-  saveState(stateFile, state);
+  if (!saveState(stateFile, state)) saveTimer = setTimeout(save, 500);
 }
 
 function resize(index: number, id: string, edges: { edge: Edge; to: number }[]): void {
@@ -617,11 +619,12 @@ function dragWindow(index: number, on: boolean): void {
   const window = panes[index]?.window;
   if (!on || !window || window.isFullScreen()) return;
   const start = screen.getCursorScreenPoint();
-  const [x = 0, y = 0] = window.getPosition();
+  // The size too: on Windows, a screen with enlarged text makes a window grow each time it only moves.
+  const { x, y, width, height } = window.getBounds();
   dragTimer = setInterval(() => {
     if (window.isDestroyed()) return clearInterval(dragTimer);
     const now = screen.getCursorScreenPoint();
-    window.setPosition(x + now.x - start.x, y + now.y - start.y);
+    window.setBounds({ x: x + now.x - start.x, y: y + now.y - start.y, width, height });
   }, DRAG_MS);
 }
 
@@ -842,17 +845,21 @@ function createUpdater(): Updater | undefined {
   // Tests run the app unpackaged, and only there can its surroundings choose the key and the address.
   const key = app.isPackaged ? UPDATE_KEY : process.env.MV_UPDATE_KEY;
   const url = app.isPackaged ? UPDATE_URL : process.env.MV_UPDATE_URL;
-  if (!key || !(app.isPackaged ? process.platform === 'darwin' : url)) return undefined;
+  if (!key || !(app.isPackaged || url)) return undefined;
+  // What tests are offered is the same on every system. scripts/test-installer.mjs tries the real thing.
+  const platform = app.isPackaged ? process.platform : 'darwin';
+  const exe = app.getPath('exe');
   const repository = 'MichaelMorami/multiview-streamer/releases';
   return new Updater({
     key,
     list: url ? `${url}/releases.json` : `https://api.github.com/repos/${repository}?per_page=30`,
     files: url ? `${url}/download` : `https://github.com/${repository}/download`,
     version: app.getVersion(),
+    platform,
     // An Intel copy on Apple silicon gets the version that needs no translation.
     arch: app.runningUnderARM64Translation ? 'arm64' : process.arch,
     system: process.getSystemVersion(),
-    bundle: resolve(app.getPath('exe'), '../../..'),
+    bundle: platform === 'darwin' ? resolve(exe, '../../..') : dirname(exe),
     previews: () => state.previews ?? isPreview(app.getVersion()),
     changed: publish,
   });
@@ -864,13 +871,22 @@ function update(): void {
     restarting = true;
     app.quit();
   } else if (updater?.info?.status === 'blocked') {
-    void tell(
-      `Version ${updater.info.version} is out, but this copy cannot replace itself`,
-      'It is in a folder that your account cannot change. Install the app once with the command in the README on GitHub. That copy then updates itself.',
-    );
+    void explainBlocked(updater.info.version);
   } else {
     void updater?.download();
   }
+}
+
+async function explainBlocked(version: string): Promise<void> {
+  const linux = process.platform === 'linux';
+  const chosen = await tell(
+    `Version ${version} is out`,
+    linux
+      ? 'Download it and install it over this one. Your streams and settings are kept.'
+      : 'This copy cannot replace itself, because it is in a folder that your account cannot change. Install the app again as the download page says. That copy then updates itself.',
+    ['Open Download Page', 'Later'],
+  );
+  if (chosen === 0) void shell.openExternal(DOWNLOAD_PAGE);
 }
 
 /** Says something in a window of the system, which no stream page can draw. */
@@ -954,6 +970,8 @@ function registerIpc(): void {
 
 function createStreamSession(): Session {
   const s = session.fromPartition('persist:streams');
+  // Except on macOS, the engine otherwise fetches a dictionary from Google, even with the checker off.
+  for (const own of [s, session.defaultSession]) own.setSpellCheckerLanguages([]);
   // Some sites turn away anything that is not plain Chrome, which the engine otherwise is.
   s.setUserAgent(
     s
@@ -1031,6 +1049,8 @@ function createWindow(): void {
     backgroundColor: '#0b0d10',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     trafficLightPosition: { x: 12, y: 8 },
+    // Alt shows it on Windows and Linux. Everything in it is also in the toolbar or has a shortcut.
+    autoHideMenuBar: true,
     webPreferences: uiPreferences(),
   });
   buttonsShown = true;
@@ -1045,7 +1065,8 @@ function createWindow(): void {
     const [own, ...others] = panes;
     win = undefined;
     panes = [];
-    save();
+    clearTimeout(saveTimer);
+    saveState(stateFile, state, 20);
     clearTimeout(screensTimer);
     for (const pane of [own, ...others]) if (pane) closePane(pane);
     for (const { window } of others) if (!window.isDestroyed()) window.destroy();
@@ -1117,6 +1138,10 @@ function installMenu(): void {
     }),
   );
 }
+
+// The taskbar of Windows knows the installed app by this name. It is the appId in electron-builder.yml.
+if (process.platform === 'win32')
+  app.setAppUserModelId('io.github.michaelmorami.multiview-streamer');
 
 if (app.requestSingleInstanceLock()) {
   app.on('second-instance', () => {

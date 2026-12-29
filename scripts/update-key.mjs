@@ -1,6 +1,6 @@
 // The key that proves that an update is ours. It never leaves the computer that publishes releases.
 //   public [--new]                    print the public half; --new makes a key if there is none
-//   sign <version> <system> <folder>  write update.json for the zip files in the folder
+//   sign <version> <system> <folder>  write update.json for the files in the folder. <system> is the oldest macOS
 import {
   createHash,
   createPrivateKey,
@@ -31,16 +31,28 @@ if (command === 'public') {
   console.log(key.export({ type: 'spki', format: 'der' }).toString('base64'));
 } else if (command === 'sign') {
   const [version, system, folder] = args;
+  const describe = (name) => {
+    const data = readFileSync(join(folder, name));
+    return { name, size: data.length, sha256: createHash('sha256').update(data).digest('hex') };
+  };
   const files = Object.fromEntries(
-    ['arm64', 'x64'].map((arch) => {
-      const name = `MultiView-Streamer-${version}-${arch}.zip`;
-      const data = readFileSync(join(folder, name));
-      const sha256 = createHash('sha256').update(data).digest('hex');
-      return [arch, { name, size: data.length, sha256 }];
-    }),
+    ['arm64', 'x64'].map((arch) => [arch, describe(`MultiView-Streamer-${version}-${arch}.zip`)]),
+  );
+  // Versions up to 0.5.0 had only Mac files, and release.sh checks that the others are there now.
+  const others = {
+    win32: ['10.0', 'MultiView-Streamer-Setup.exe'],
+    linux: ['0', 'MultiView-Streamer.deb'],
+  };
+  const systems = Object.fromEntries(
+    Object.entries(others)
+      .filter(([, [, name]]) => existsSync(join(folder, name)))
+      .map(([platform, [oldest, name]]) => [
+        platform,
+        { system: oldest, files: { x64: describe(name) } },
+      ]),
   );
   // Signed as text, so that the app checks exactly these bytes.
-  const signed = JSON.stringify({ version, system, files });
+  const signed = JSON.stringify({ version, system, files, systems });
   const signature = sign(null, Buffer.from(signed), createPrivateKey(readFileSync(file)));
   const manifest = { signed, signature: signature.toString('base64') };
   writeFileSync(join(folder, 'update.json'), JSON.stringify(manifest, null, 2));

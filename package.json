@@ -1,13 +1,14 @@
 {
   "name": "multiview-streamer",
   "productName": "MultiView Streamer",
-  "version": "0.5.0",
+  "version": "0.6.0-alpha.1",
   "description": "Watch several streams side by side in one window, from any host",
   "author": "MichaelMorami",
   "license": "GPL-3.0-only",
   "private": true,
   "type": "module",
   "main": "dist/main.cjs",
+  "homepage": "https://github.com/MichaelMorami/multiview-streamer",
   "repository": "github:MichaelMorami/multiview-streamer",
   "engines": {
     "node": ">=22.12.0"
@@ -22,6 +23,7 @@
     "test:e2e": "npm run build && playwright test",
     "check": "npm run lint && npm run typecheck && npm test",
     "dist": "npm run build && electron-builder --publish never",
+    "dist:others": "npm run build && electron-builder --win --linux --publish never",
     "worklog": "node scripts/worklog.mjs report",
     "test:mac": "scripts/test-mac.sh",
     "test:install": "scripts/test-install.sh",

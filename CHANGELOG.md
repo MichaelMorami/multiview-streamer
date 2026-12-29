@@ -2,21 +2,41 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), plus a section on what is broken.
 
-## [Unreleased]
+## [0.6.0-alpha.1] - 2026-12-29
+
+### Added
+
+- **Windows and Linux.** An installer for Windows 10 and 11, which needs no administrator, and a package for Ubuntu, Debian
+  and the like. On Windows the app updates itself as on the Mac. On Linux it says when there is a new version.
+- **A Mac installer to double-click**, so that nobody needs Terminal. macOS wants one approval in System Settings.
 
 ### Changed
 
+- On Windows and Linux, the menu bar is out of the way until you press Alt. It now has **Help**, with the version.
 - The app no longer stops for a moment, up to a second in all, while it reads the lists of adverts and dangerous sites.
   That happened shortly after the start and once a day.
 
 ### Fixed
 
+- On Windows with enlarged text, dragging the window by the toolbar could make it grow.
+- The app no longer stops with an error when another program, such as a virus scanner, holds on to its settings file.
 - The stats panel or a hidden toolbar could stay in when the pointer came back to the edge right after it went in.
 - Streams that you had all moved back to the main window were spread over the other screens again at the next start.
 - After the page of a stream crashed, changing the sound or the main stream before it was back could fail with an error.
 - An error window could appear when the page of a dead stream closed itself.
 - A full disk no longer keeps the app from showing a new stream. It only cannot remember it.
 - When the lists of adverts or dangerous sites could not be saved, they were downloaded more and more often.
+
+### Security
+
+- On Windows and Linux, the engine no longer fetches a spelling dictionary from Google.
+
+### Broken or limited
+
+- Neither Microsoft nor Apple knows this project, so both warn at the installation. The README says what to click. Windows
+  computers with Smart App Control on refuse the app altogether.
+- Windows and Linux were tested by machines, not yet by people, and several screens only on a Mac.
+- Linux with ARM processors, and distributions that cannot use `.deb` files, have no installer.
 
 ## [0.5.0] - 2026-12-29
 

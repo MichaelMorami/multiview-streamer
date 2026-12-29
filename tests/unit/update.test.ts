@@ -110,6 +110,7 @@ describe('getting an update', () => {
       list: `${own}/releases.json`,
       files: `${own}/download`,
       version: '0.5.0',
+      platform: 'darwin',
       arch: 'x64',
       system: '15.1',
       bundle,
@@ -175,6 +176,73 @@ describe('getting an update', () => {
     const updater = new Updater(options);
     expect(await updater.check()).toBe(true);
     expect(updater.info).toBeNull();
+  });
+
+  describe('on Windows', () => {
+    const setup = 'MultiView-Streamer-Setup.exe';
+    beforeEach(() => {
+      Object.assign(options, { platform: 'win32', system: '10.0.26100' });
+    });
+    const publishSetup = (version: string) => {
+      writeFileSync(join(folder, setup), 'a setup');
+      publish(version);
+      served[`/download/v${version}/${setup}`] = 'a setup';
+    };
+
+    it('downloads the installer, and nothing if that was changed', async () => {
+      publishSetup('0.6.0');
+      const updater = new Updater(options);
+      await updater.start();
+      await updater.download();
+      expect(updater.info?.status).toBe('ready');
+      expect(readFileSync(join(work(), 'setup.exe'), 'utf8')).toBe('a setup');
+
+      served[`/download/v0.6.0/${setup}`] = 'b setup';
+      const other = new Updater(options);
+      await other.check();
+      await other.download();
+      expect(other.info?.status).toBe('failed');
+      expect(existsSync(work())).toBe(false);
+    });
+
+    it('does not offer a version that is only for macOS', async () => {
+      publish('0.6.0');
+      const updater = new Updater(options);
+      expect(await updater.check()).toBe(true);
+      expect(updater.info).toBeNull();
+    });
+
+    it('says that an installer failed only if its version is still on offer', async () => {
+      publishSetup('0.6.0');
+      const statusWith = async (left: string) => {
+        mkdirSync(work(), { recursive: true });
+        writeFileSync(join(work(), 'version'), left);
+        const updater = new Updater(options);
+        await updater.start();
+        return updater.info?.status;
+      };
+      expect(await statusWith('0.6.0')).toBe('failed');
+      expect(await statusWith('0.5.0')).toBe('available');
+    });
+  });
+
+  it('on Linux only says that there is a version, because installing it takes an administrator', async () => {
+    writeFileSync(join(folder, 'MultiView-Streamer.deb'), 'a package');
+    publish('0.6.0');
+    const updater = new Updater({ ...options, platform: 'linux', system: '6.8.0' });
+    await updater.check();
+    expect(updater.info?.status).toBe('blocked');
+  });
+
+  it('can be read by versions up to 0.5.0, which want nothing but zip files', () => {
+    for (const name of ['MultiView-Streamer-Setup.exe', 'MultiView-Streamer.deb'])
+      writeFileSync(join(folder, name), 'x');
+    publish('0.6.0');
+    const { files } = JSON.parse(
+      JSON.parse(served['/download/v0.6.0/update.json'] as string).signed,
+    );
+    expect(Object.keys(files)).toEqual(['arm64', 'x64']);
+    expect(Object.values<{ name: string }>(files).every((f) => f.name.endsWith('.zip'))).toBe(true);
   });
 
   it('says so when the last try did not work', async () => {

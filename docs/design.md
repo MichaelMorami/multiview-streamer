@@ -95,6 +95,9 @@ toolbar says when it is dragged and `main.ts` moves the window. In full screen, 
 pointer touches the top, so a toolbar hidden there comes out below it (`menuCover()`) and
 moves up when the menu bar leaves.
 
+**On Windows and Linux** the window keeps the system's title bar, and Alt shows the menu bar, which costs no room
+otherwise.
+
 `corner.ts` puts mute, reload and the menu on the stream under the pointer, until the pointer has rested for two
 seconds. A stream that shows its whole page gets none, because sites have their own buttons there.
 
@@ -229,10 +232,24 @@ into a folder beside the app, where it is checked and unpacked. A running app st
 small script waits until it has quit and then trades the two with renames. That happens at "Restart to update"
 or at the next normal quit, never during a match.
 
+On Windows the download is the installer itself, which waits for the app to quit and shows nothing. On Linux, replacing
+a package takes an administrator, so the app only opens the download page. `update.json` has the files for macOS at its top,
+where versions up to 0.5.0 look, and the others under `systems`.
+
 Stable versions offer only stable ones. An alpha or beta turns on "Include Alpha and Beta Versions"
 in the app menu, which stays on until the user turns it off. A version for a newer macOS than the user has is not
 offered. A copy that its user cannot change, such as one in `/Applications` without admin rights, says how to
 install one that updates itself. Builds without a key, such as `npm start`, do not look for updates.
+
+## Installers
+
+- **Windows:** one click, for the user's own account. Not for ARM computers in particular: they run it through
+  Windows's own translation.
+- **Mac:** a package that installs into `~/Applications`. macOS freezes some apps that a browser downloaded and Apple did
+  not check. What an installer puts in place carries no download mark, so it opens normally after one approval.
+- **Linux:** a `.deb`. Not an AppImage: on Ubuntu those start without the browser engine's sandbox and do not say so. The
+  app is started with `--ozone-platform=x11`, because under Wayland an app cannot know where the pointer is, which
+  the hidden toolbar, the stats panel and the buttons on streams need.
 
 ## Tests
 
@@ -244,14 +261,17 @@ install one that updates itself. Builds without a key, such as `npm start`, do n
 - `tests/e2e`: the built app, driven against local pages that imitate stream sites: a player in a
   cross-site frame, an overlay advert, pop-ups, hijacks, a failing server, a crash and a freeze.
   A second screen is imitated, so only a Mac with two shows how macOS treats full screen there.
-  The shortcuts are pressed on Linux only. macOS is expected to keep simulated keys from the menu, which is untested.
+  The shortcuts are pressed on Linux and Windows only. macOS is expected to keep simulated keys from the menu, which is untested.
 - Every test in `tests/e2e` also fails for an error that nothing caught, in the app, its pages or the page helper.
 - Fuzz tests try the same cases for every pull request, so that they never fail for something it did not change. Each
   night, `fuzz.yml` tries many new ones on `main`. `FUZZ_SEED=<number>` repeats a night that failed.
 - Not covered: the headers that make the app look like Chrome, which need a server with a certificate, giving up after
   eight tries, which takes minutes, a page that hangs, the messages about updates, and real streaming sites (#2).
 - On Linux, six end-to-end tests run at a time. They mostly wait, and more than six gained nothing on four processors.
-- CI runs all of them on Linux for every pull request, in under a minute.
+- CI runs the unit tests on Linux, and `tests/e2e` on Linux and Windows, for every pull request.
+- CI also makes the Windows and Linux installers and tries them as a user would (`test-installer.mjs`): install, open,
+  stay open, remove, on Windows also let an older copy update itself, and on Linux check that pages are in the sandbox.
+  After a release, `published.yml` repeats it with the published files, and the release script waits for that.
 - `codeql.yml` runs CodeQL, a free static analyser that looks for security mistakes, for every pull request, on `main`
   and once a week. What it finds is under the repository's Security tab.
 - `npm run test:mac` covers what only a Mac can show: the same tests there, the packaged app's

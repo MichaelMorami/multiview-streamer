@@ -3,7 +3,7 @@ import { compareVersions, isPreview, isVersion } from './version';
 /** What the app's own pages show about a newer version. */
 export interface UpdateInfo {
   version: string;
-  /** Blocked means that this copy of the app is in a place that it cannot change. */
+  /** Blocked means that this copy of the app cannot replace itself. */
   status: 'available' | 'blocked' | 'downloading' | 'ready' | 'failed';
   /** How much has been downloaded, in percent. */
   percent: number;
@@ -18,12 +18,25 @@ export interface Download {
   sha256: string;
 }
 
-/** The signed part of the manifest. */
-export interface Manifest {
-  version: string;
-  /** The oldest macOS that this version runs on. */
+/** What a version has for one system. */
+export interface Build {
+  /** The oldest version of the system that it runs on. */
   system: string;
+  /** By processor. */
   files: Record<string, Download>;
+}
+
+/** The signed part of the manifest. What is for macOS is at the top, where versions up to 0.5.0 look for it. */
+export interface Manifest extends Build {
+  version: string;
+  systems: { win32?: Build; linux?: Build };
+}
+
+/** Null if the version is not for this system. */
+export function buildFor(manifest: Manifest, platform: string): Build | null {
+  if (platform === 'darwin') return manifest;
+  if (platform === 'win32' || platform === 'linux') return manifest.systems[platform] ?? null;
+  return null;
 }
 
 /** From GitHub's list of releases, the newest version that this copy may be offered. */
@@ -38,22 +51,32 @@ export function newestRelease(list: unknown, current: string, previews: boolean)
   return versions.sort(compareVersions).at(-1) ?? null;
 }
 
-/** Reads the signed part. Called only after its signature was found to be right. */
-export function parseManifest(text: string): Manifest {
-  const { version, system, files } = JSON.parse(text) as Manifest;
-  // A pattern alone would also let through a number or a list that reads like the right text.
-  const matches = (pattern: RegExp, value: unknown) =>
-    typeof value === 'string' && pattern.test(value);
-  const fine =
-    isVersion(version) &&
+/** A pattern alone would also let through a number or a list that reads like the right text. */
+const matches = (pattern: RegExp, value: unknown) =>
+  typeof value === 'string' && pattern.test(value);
+
+function isBuild({ system, files }: Build, names: RegExp): boolean {
+  return (
     matches(/^\d+(\.\d+)*$/, system) &&
     Object.values(files).every(
       ({ name, size, sha256 }) =>
-        matches(/^[\w.-]+\.zip$/, name) &&
+        matches(names, name) &&
         Number.isSafeInteger(size) &&
         size > 0 &&
         matches(/^[0-9a-f]{64}$/, sha256),
-    );
+    )
+  );
+}
+
+/** Reads the signed part. Called only after its signature was found to be right. */
+export function parseManifest(text: string): Manifest {
+  const { version, system, files, systems = {} } = JSON.parse(text) as Manifest;
+  const { win32, linux } = systems;
+  const fine =
+    isVersion(version) &&
+    isBuild({ system, files }, /^[\w.-]+\.zip$/) &&
+    (!win32 || isBuild(win32, /^[\w.-]+\.exe$/)) &&
+    (!linux || isBuild(linux, /^[\w.-]+\.deb$/));
   if (!fine) throw new Error('The update description is malformed');
-  return { version, system, files };
+  return { version, system, files, systems: { win32, linux } };
 }

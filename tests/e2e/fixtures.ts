@@ -160,6 +160,14 @@ function createUpdates(): Updates {
   };
 }
 
+declare global {
+  /**
+   * In the app: does something when nothing else is going on, as real clicks do. What a test evaluates
+   * can cut in while the app is in the middle of a function, and then take away what that is using.
+   */
+  var betweenSteps: (act: () => void) => Promise<void>;
+}
+
 export interface Site {
   /** A page on 127.0.0.1 whose player is in a frame from localhost, which is another site. */
   match: string;
@@ -381,6 +389,19 @@ export const test = base.extend<{ site: Site; mv: App }>({
         },
       });
       errors = await watchErrors(app);
+      await app.evaluate(() => {
+        globalThis.betweenSteps = (act) =>
+          new Promise((done, fail) => {
+            setImmediate(() => {
+              try {
+                act();
+                done();
+              } catch (error) {
+                fail(error);
+              }
+            });
+          });
+      });
       // Streams restored at start count as windows too, and one of them can be the first.
       const isUi = (p: Page) => p.url().endsWith('/index.html');
       const ui =
@@ -412,9 +433,11 @@ export const test = base.extend<{ site: Site; mv: App }>({
         const labels = await mv.app.evaluate((_, item) => {
           type Opened = { items: Electron.MenuItem[]; closed?: () => void };
           const { items, closed } = (globalThis as unknown as { opened: Opened }).opened;
-          items.find((i) => i.label === item)?.click();
-          closed?.();
-          return items.map((i) => i.label);
+          const labels = items.map((i) => i.label);
+          return betweenSteps(() => {
+            items.find((i) => i.label === item)?.click();
+            closed?.();
+          }).then(() => labels);
         }, item);
         if (!labels.includes(item)) throw new Error(`No ${item} among ${labels}`);
       },
@@ -455,7 +478,7 @@ export const test = base.extend<{ site: Site; mv: App }>({
             const top = Menu.getApplicationMenu()?.items.find((i) => i.label === menu);
             const found = top?.submenu?.items.find((i) => i.label === item);
             if (!found) throw new Error(`No menu item ${menu} > ${item}`);
-            found.click();
+            return betweenSteps(() => found.click());
           },
           [menu, item] as const,
         ),

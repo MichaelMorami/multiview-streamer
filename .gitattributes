@@ -1,0 +1,2 @@
+# The same line endings everywhere, so that a checkout on Windows passes the same checks.
+* text=auto eol=lf
