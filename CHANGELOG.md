@@ -2,6 +2,14 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), plus a section on what is broken.
 
+## [Unreleased]
+
+### Changed
+
+- **The license is now the GNU GPL, version 3**, instead of MIT. The app stays free and open source, and
+  copies that others pass on must stay so too. Versions up to 0.5.0-alpha.8, and source code that was public
+  before this change, remain under MIT.
+
 ## [0.5.0-alpha.9] - 2026-12-28
 
 ### Changed

@@ -5,6 +5,7 @@ directories:
 files:
   - dist/**
   - package.json
+  - LICENSE
   - "!node_modules"
 artifactName: MultiView-Streamer-${version}-${arch}.${ext}
 publish: null
