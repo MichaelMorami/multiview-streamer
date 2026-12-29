@@ -289,8 +289,11 @@ install one that updates itself. Builds without a key, such as `npm start`, do n
 | `test-installer.mjs`     | installs, opens and removes the app as a user would; on Windows an older copy also updates itself         | every pull request, on Linux and Windows  |
 | `published.yml`          | the same installation with the published files                                                            | after each release, which waits for it    |
 | `codeql.yml`             | CodeQL, a free analyser that looks for security mistakes. Results are under the repository's Security tab | every pull request, on `main`, and weekly |
+| `ci.yml`                 | new packages with a serious known weakness are refused                                                    | every pull request                        |
 | `npm run test:mac`       | the tests on a Mac, the packaged app's signature, whether it starts and updates itself                    | by hand, and in every release             |
 
+- **Changes to text only** skip the app's tests and installers. Pull requests pack the Windows installer loosely, which takes
+  seconds instead of minutes, and `main` packs it as releases do.
 - **Unit and fuzz tests.** After every random step, no stream may be lost, hidden or under another one, and a restart has
   to bring back the same. Pull requests always try the same cases, so that they never fail for something they did not
   change. `FUZZ_SEED=<number>` repeats a night of `fuzz.yml` that failed.

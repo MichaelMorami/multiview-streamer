@@ -2,7 +2,9 @@
 
 1. **Issue.** Features and bugs start as an issue that says what the user gets. Proposals live there too, not in `docs/`.
 2. **Branch and pull request.** One topic each. Nothing goes straight to `main`.
-3. **Checks.** CI must pass before merging. It also fails for code, files and dependencies that nothing uses. A fixed bug gets a test that failed before the fix.
+3. **Checks.** CI must pass before merging. It also fails for code, files and dependencies that nothing uses, and for new
+   packages with a serious known weakness. Changes to nothing but text skip the app's tests.
+   A fixed bug gets a test that failed before the fix.
    A change that users or developers notice also updates the [README](README.md) and [docs](docs), pictures included.
 4. **Merge commit**, so that each commit keeps its [work log](docs/worklog.md) lines.
 
@@ -81,8 +83,25 @@ The libraries and the browser engine are inside the app, so users get their fixe
 - If Electron's notes mention a security fix, publish it within a few days, by itself if nothing else is
   ready: set a new version, and write "Browser engine updated" in the changelog. A new major version of
   Electron also gets `npm run test:mac` before merging.
+- Packages run no code of their own while they are installed (`.npmrc`). None of ours needs to.
+- `overrides` in `package.json` gives electron-builder 26 newer versions of three tools, because the ones it asks for have
+  known weaknesses. Remove them with electron-builder 27, which needs none of them.
 - Electron supports its latest three major versions. Never publish with an older one.
 - `npm run release` says so when it packages an Electron that is not the newest.
 
 Run `npm run test:mac` before merging anything that touches windows, menus, packaging or Electron's
 version. App windows open and close by themselves for about a minute.
+
+## Settings on GitHub
+
+[`scripts/repo-settings.sh`](scripts/repo-settings.sh) sets them and checks that they took. Change them there, in a pull
+request, and then run it as the owner. `scripts/repo-settings.sh --check` only compares.
+
+- `main` changes only through pull requests with a green "CI passed" and no new serious finding from CodeQL. That holds for
+  the owner too.
+- The tag of a version can never be moved or deleted.
+- Workflows can only read, and use only GitHub's own actions, each in an exact version. A stranger's pull request runs
+  nothing before the owner allows it.
+- GitHub refuses pushes with a password or key in them.
+- Immutable releases stay off: `update.json` is added to a release only after its installers were tested, and GitHub would
+  refuse that. Updates are safe from swapped files anyway, because they are [signed](docs/security.md#updates).
