@@ -7,12 +7,13 @@ import type { Rect } from '../shared/layout';
 import type { Edge } from '../shared/resize';
 import { type Action, screenOf, viewOf } from '../shared/state';
 import { hostOf } from '../shared/url';
+import { byId, setPlace } from './dom';
 
 const api = window.multiview;
-const board = document.getElementById('board') as HTMLElement;
+const board = byId('board');
 const zones = [...document.querySelectorAll<HTMLElement>('.zone')];
-const landingBox = document.getElementById('landing') as HTMLElement;
-const goalHint = document.getElementById('goal-hint') as HTMLElement;
+const landingBox = byId('landing');
+const goalHint = byId('goal-hint');
 const boxes = new Map<string, HTMLElement>();
 const dividers = new Map<string, HTMLElement>();
 let latest: Snapshot | undefined;
@@ -48,13 +49,6 @@ function preview(action: Action | null): void {
   setPlace(landingBox, rect);
   const stacked = action.to && typeof action.to === 'object';
   landingBox.textContent = stacked ? 'Share this column' : action.to ? 'Full height' : '';
-}
-
-function setPlace(element: HTMLElement, rect: Rect): void {
-  element.style.left = `${rect.x}px`;
-  element.style.top = `${rect.y}px`;
-  element.style.width = `${rect.width}px`;
-  element.style.height = `${rect.height}px`;
 }
 
 /** Past the edge of the window, only the main process knows what is there. */
