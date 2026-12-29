@@ -21,6 +21,8 @@ install. Electron was picked because its engine is Chrome's, which is what playe
 main process (src/main)         owns the state, the windows and the streams
  ├─ main.ts    commands, permissions, where each tile goes
  ├─ menu.ts    the menu bar and its shortcuts, and the menus of streams and sound
+ ├─ guide.ts   the bubble of the tour
+ ├─ practice.ts serves the tour's practice matches
  ├─ screens.ts windows that fill the other screens
  ├─ adblock.ts which requests are for adverts
  ├─ danger.ts  which sites are known to be dangerous
@@ -37,6 +39,7 @@ main process (src/main)         owns the state, the windows and the streams
  ├─ update.ts  finds, checks and installs newer versions of the app
  └─ store.ts   streams.json in the app's data folder
 interface (src/ui)              draws the toolbar, buttons, placeholders and drag layer; sends commands, holds no state
+practice matches (src/practice)  the pages that the tour plays on
 page helper (src/tile)          runs in every frame of a stream page, isolated from its scripts
 shared (src/shared)             plain functions: layout, resizing, state changes, links, retry times
 ```
@@ -131,6 +134,21 @@ click on "back" never lands on "forward". They are in the stream's menu too, and
 or asks about another site offers "Go back" in its place. `step()` in `tile.ts` uses the engine's own history of the tile,
 which skips pages that sent the user on without a click. When a link turns out to be dead, the app returns to the page
 with the link by itself, also as a step back. The history is not kept after a restart.
+
+## Tour
+
+An empty window has nothing to point at, so the tour for new users plays on four drawn matches (`tour.ts` has its steps and
+texts). They are ordinary tiles with real videos, and every step is done with the app's real controls.
+
+- **Own streams step aside.** `aside` in `main.ts` holds the user's state meanwhile, and only that is ever saved. So nothing
+  of the practice is left, also when the app is closed or crashes halfway. The toolbar's settings, favourites and
+  trusted sites are changed in both, because the user means them for good.
+- **What the user does moves it on.** `noticeForTour()` turns changes of the state into what the steps wait for. Next appears
+  when a step is done, and the tour can be skipped at any time.
+- **Highlights.** The snapshot says what the step is about, and each of the app's pages marks its own part of it.
+- **One screen.** The other windows close during the tour and come back after it. Practice matches cannot be closed.
+- `welcome` in the state is true until the user has taken the tour or added a stream. A file from an older version has no
+  such entry, so people who update are not taken for new ones.
 
 ## Stats panel
 

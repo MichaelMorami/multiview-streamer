@@ -41,7 +41,17 @@ const KINDS = [
   ...['add', 'add', 'add', 'remove', 'reopen', 'promote', 'swap', 'navigated', 'move'],
   ...['toggleFill', 'toggleMute', 'toggleAds', 'column', 'drag', 'drag', 'columnWidth'],
   ...['columnHeights', 'resize', 'resize', 'resetSizes', 'layout', 'sound', 'choose'],
-  ...['openScreens', 'home', 'toggleFavourite', 'buttons', 'bar', 'panel', 'trust', 'distrustAll'],
+  ...[
+    'openScreens',
+    'home',
+    'toggleFavourite',
+    'buttons',
+    'bar',
+    'panel',
+    'trust',
+    'distrustAll',
+    'welcomed',
+  ],
 ];
 const step = fc.record({
   kind: fc.constantFrom(...KINDS),
@@ -120,6 +130,8 @@ function actionOf(step: Step, state: AppState, area: Rect, count: number): Actio
       return { type: 'resetSizes', screen };
     case 'distrustAll':
       return { type: 'distrustAll' };
+    case 'welcomed':
+      return { type: 'welcomed' };
     default:
       return { type: kind, id } as Action;
   }

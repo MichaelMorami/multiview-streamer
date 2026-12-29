@@ -1,0 +1,82 @@
+/* The view is as large as the bubble during the steps, and covers the streams before and after them. */
+body {
+  background: transparent;
+}
+body.over {
+  display: grid;
+  place-items: center;
+  background: rgb(11 13 16 / 65%);
+}
+.card {
+  padding: 16px 18px 18px;
+  border: 1px solid #4b5563;
+  border-radius: 12px;
+  background: #1b2028;
+}
+.large {
+  width: min(500px, 100vw - 32px);
+  padding: 28px;
+}
+.card h1 {
+  margin: 6px 0;
+  font-size: 19px;
+  line-height: 1.2;
+}
+.large h1 {
+  margin: 0 0 10px;
+  font-size: 25px;
+}
+.card p {
+  margin: 0;
+  color: #cdd3db;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.large p {
+  margin-bottom: 14px;
+}
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--dim);
+}
+#skip {
+  margin-right: -10px;
+  background: none;
+  color: var(--dim);
+}
+#skip:hover {
+  color: var(--text);
+}
+.actions,
+#own-form {
+  display: flex;
+  gap: 8px;
+}
+.card .primary,
+.actions button {
+  height: 34px;
+  padding: 0 14px;
+}
+#next {
+  margin-top: 14px;
+}
+#own-input {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid #5b6573;
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  user-select: text;
+}
+.card #own-error {
+  min-height: 20px;
+  margin: 6px 0;
+  color: var(--warn);
+  font-size: 13px;
+}

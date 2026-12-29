@@ -1,7 +1,7 @@
 import { cp, mkdir, rm } from 'node:fs/promises';
 import { build } from 'esbuild';
 
-const pages = ['toolbar', 'corner', 'board', 'panel', 'hint'];
+const pages = ['toolbar', 'corner', 'board', 'panel', 'hint', 'tour'];
 
 await rm('dist', { recursive: true, force: true });
 await mkdir('dist', { recursive: true });
@@ -35,6 +35,16 @@ await Promise.all([
     entryPoints: ['ui', ...pages].map((name) => `src/ui/${name}.ts`),
     outdir: 'dist',
   }),
+  // The pages that the tour is played on. src/main/practice.ts serves them.
+  build({
+    ...common,
+    platform: 'browser',
+    entryPoints: ['src/practice/match.ts'],
+    outdir: 'dist/practice',
+  }),
+  ...['match.html', 'match.css', 'scores.html'].map((name) =>
+    cp(`src/practice/${name}`, `dist/practice/${name}`),
+  ),
   cp('src/ui/index.html', 'dist/index.html'),
   cp('src/ui/style.css', 'dist/style.css'),
   ...pages.flatMap((name) =>

@@ -1,11 +1,13 @@
 // The buttons in the corner of the stream that the pointer is on.
-import { byId, iconButton } from './dom';
+import { byId, iconButton, showWanted } from './dom';
 
 const api = window.multiview;
 const corner = byId('corner');
 let last = '';
 
-api.onSnapshot(({ state, tiles, corner: id }) => {
+api.onSnapshot((snapshot) => {
+  const { state, tiles, corner: id } = snapshot;
+  showWanted(snapshot);
   const stream = state.streams.find((s) => s.id === id);
   if (!stream) return;
   const { muted } = stream;

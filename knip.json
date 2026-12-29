@@ -4,7 +4,8 @@
     "src/main/main.ts",
     "src/main/worker.ts",
     "src/tile/preload.ts",
-    "src/ui/{ui,preload,toolbar,corner,board,panel,hint}.ts",
+    "src/ui/{ui,preload,toolbar,corner,board,panel,hint,tour}.ts",
+    "src/practice/match.ts",
     "scripts/*.mjs"
   ],
   "ignoreUnresolved": ["./worker.cjs"],

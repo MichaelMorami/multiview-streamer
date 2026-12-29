@@ -24,6 +24,7 @@ import { columnHeightsAt, columnWidthAt, sideAt } from '../shared/drop';
 import type { Command, Goal, Snapshot, TileConfig } from '../shared/ipc';
 import { contains, type Rect } from '../shared/layout';
 import { panelRect } from '../shared/panel';
+import { isPlaying, practiceState, waitingPage } from '../shared/practice';
 import { dragEdge, type Edge, toShares } from '../shared/resize';
 import {
   type Action,
@@ -43,17 +44,20 @@ import {
   soundFor,
   viewOf,
 } from '../shared/state';
+import { follow, onward, partOf, type Tour, type TourEvent } from '../shared/tour';
 import { parseStreamUrl } from '../shared/url';
 import { isPreview } from '../shared/version';
 import { AdBlocker } from './adblock';
 import { Toolbar } from './bar';
 import { Corner } from './corner';
 import { DangerList } from './danger';
+import { Guide } from './guide';
 import { HomeGuard } from './home';
 import { buildMenu, soundMenu, streamMenu } from './menu';
 import { appPage, type PageHost } from './page';
 import { StatsPanel } from './panel';
 import { PasswordGuard } from './password';
+import { practiceSession } from './practice';
 import {
   centredOn,
   coverScreen,
@@ -95,7 +99,15 @@ interface Pane {
   panel: StatsPanel;
   bar: Toolbar;
   corner: Corner;
+  /** Only in the app's own window, during the tour. */
+  guide?: Guide;
 }
+
+/** What the user decides during the tour that is not about the practice matches. */
+const LASTING = new Set<Action['type']>([
+  ...(['bar', 'buttons', 'toggleFavourite'] as const),
+  ...(['previews', 'trust', 'distrustAll'] as const),
+]);
 
 /** The app's window, then one for each other screen in use. A stream's screen is an index in here. */
 let panes: Pane[] = [];
@@ -109,6 +121,9 @@ let quitting = false;
 let streamSession: Session;
 let stateFile = '';
 let state: AppState;
+/** The user's own streams and settings, while the practice matches of the tour have their place. */
+let aside: AppState | undefined;
+let tour: Tour | null = null;
 let pointerTimer: NodeJS.Timeout | undefined;
 /** The width of a toolbar while the user drags its edge. It becomes a setting at the end. */
 let draggedBar: { screen: number; width: number } | undefined;
@@ -145,9 +160,15 @@ function configFor(stream: Stream): TileConfig {
 }
 
 function dispatch(action: Action): void {
+  if (aside) {
+    // The tour needs its practice matches.
+    if (action.type === 'remove') return;
+    if (LASTING.has(action.type)) aside = reduce(aside, action);
+  }
   const previous = state;
   state = reduce(state, action);
   if (state === previous) return;
+  noticeForTour(action);
   // Dragging an edge changes the state many times a second, so that is saved when it pauses.
   clearTimeout(saveTimer);
   // A page can change its address just as often.
@@ -159,7 +180,7 @@ function dispatch(action: Action): void {
 
 function save(): void {
   clearTimeout(saveTimer);
-  if (!saveState(stateFile, state)) saveTimer = setTimeout(save, 500);
+  if (!saveState(stateFile, aside ?? state)) saveTimer = setTimeout(save, 500);
 }
 
 function resize(index: number, id: string, edges: { edge: Edge; to: number }[]): void {
@@ -209,7 +230,7 @@ function sync(): void {
       existing ??
       new Tile(
         stream.url,
-        streamSession,
+        aside ? practiceSession() : streamSession,
         config,
         {
           changed: publish,
@@ -251,10 +272,11 @@ function house(id: string, tile: Tile, pane: Pane): void {
 }
 
 /** What lies over the streams, the lowest first. */
-function raise({ corner, panel, bar }: Pane): void {
+function raise({ corner, panel, bar, guide }: Pane): void {
   corner.raise();
   panel.raise();
   bar.raise();
+  guide?.raise();
 }
 
 /** The part of a window that belongs to the streams. */
@@ -285,8 +307,9 @@ function besideToolbar(index: number): Rect {
 const pageHost = (): PageHost => ({ preferences: uiPreferences(), guard: guardUi });
 
 /** The pages of the app itself in a window, which are the only ones that may give commands. */
-function ownPages({ window, board, panel, bar, corner }: Pane): WebContents[] {
-  const pages = [window.webContents, board?.webContents, corner.page, ...bar.pages, ...panel.pages];
+function ownPages({ window, board, panel, bar, corner, guide }: Pane): WebContents[] {
+  const views = [board?.webContents, guide?.page, corner.page, ...bar.pages, ...panel.pages];
+  const pages = [window.webContents, ...views];
   return pages.filter((page) => page !== undefined);
 }
 
@@ -313,7 +336,8 @@ function createPane(window: BrowserWindow, name?: string): Pane {
   };
 }
 
-function closePane({ board, panel, bar, corner }: Pane): void {
+function closePane({ board, panel, bar, corner, guide }: Pane): void {
+  guide?.page.close();
   board?.webContents.close();
   corner.page.close();
   panel.close();
@@ -323,9 +347,12 @@ function closePane({ board, panel, bar, corner }: Pane): void {
 function createPanel(window: BrowserWindow): StatsPanel {
   return new StatsPanel(window, {
     ...pageHost(),
-    session: streamSession,
+    session: () => (aside ? practiceSession() : streamSession),
     free: () => !arranging,
-    changed: publish,
+    changed: () => {
+      if (panes[0]?.panel.isOut) tourSaw('statsOut');
+      publish();
+    },
   });
 }
 
@@ -374,6 +401,7 @@ function setArranging(on: boolean, from = focusedScreen()): void {
   });
   layBoards();
   if (on) panes[from]?.board?.webContents.focus();
+  tourSaw(on ? 'arranging' : 'arranged');
   arrange();
 }
 
@@ -401,6 +429,7 @@ function arrange(): void {
     const beside = bar.place(wholeWindow(pane), barSettings(index));
     const area = panel.place(beside, panelOf(state, index));
     board?.setBounds(area);
+    if (tour) pane.guide?.place(area, tour, barSettings(index).side);
     for (const [id, rect] of placeStreams(viewOf(state, index), area)) tiles.get(id)?.setRect(rect);
   });
   showWindowButtons();
@@ -439,6 +468,7 @@ function publish(): void {
     const snapshot: Snapshot = {
       ...common,
       screen: index,
+      tour: index === 0 ? tour : null,
       stage: stage(index),
       panel: panel.info,
       bar: bar.info,
@@ -657,11 +687,13 @@ function followPointer(): void {
       const { rect } = tiles.get(id) ?? {};
       return fill && rect && hosts.get(id) === window && contains(rect, x, y);
     });
+    // The tour points at them, wherever the pointer is.
+    const shown = window === win ? tourCorner() : null;
     const free = !arranging && !panel.covers(x, y) && !bar.covers(x, y);
-    const tile = stream && tiles.get(stream.id);
-    const steps = !!tile && (tile.canStep(-1) || tile.canStep(1));
-    const under = free && tile ? { id: stream.id, rect: tile.rect, steps } : null;
-    if (corner.follow({ x, y }, under)) changed = true;
+    const id = shown ?? (free ? stream?.id : undefined);
+    const tile = id && tiles.get(id);
+    const under = tile ? { id, rect: tile.rect, steps: tile.canStep(-1) || tile.canStep(1) } : null;
+    if (corner.follow({ x, y }, under, !!shown)) changed = true;
   }
   if (changed) publish();
 }
@@ -685,6 +717,113 @@ function toggleAds(id: string): void {
   tiles.get(id)?.reload();
 }
 
+/** Puts practice matches in the place of the user's own streams, which come back at the end. */
+function startTour(): void {
+  const [own] = panes;
+  if (!win || !own) return;
+  leavePractice();
+  setArranging(false);
+  dispatch({ type: 'welcomed' });
+  save();
+  aside = state;
+  state = practiceState(state);
+  own.panel.forget();
+  tour = { phase: 'welcome' };
+  own.guide ??= new Guide(own.window, pageHost());
+  // The matches are on this screen only. This also draws everything again.
+  updateScreens();
+  if (win.isMinimized()) win.restore();
+  win.focus();
+}
+
+/** Back to the user's own streams, as they were. */
+function leavePractice(): void {
+  if (!aside) return;
+  setArranging(false);
+  panes[0]?.panel.forget();
+  state = aside;
+  aside = undefined;
+  updateScreens();
+}
+
+function endTour(): void {
+  if (!tour) return;
+  tour = null;
+  panes[0]?.guide?.close();
+  if (panes[0]) panes[0].guide = undefined;
+  leavePractice();
+  arrange();
+}
+
+function nextInTour(): void {
+  if (!tour) return;
+  const next = onward(tour);
+  if (next === tour) return;
+  // What the last step opened would be in the way.
+  setArranging(false);
+  panes[0]?.panel.hide();
+  tour = next;
+  if (tour.phase === 'add') leavePractice();
+  const main = mainStream();
+  if (tour.phase === 'steps' && tour.step === 'page' && main) {
+    tour = { ...tour, stream: main.id };
+    if (!main.fill) dispatch({ type: 'toggleFill', id: main.id });
+    const url = waitingPage(main.url);
+    dispatch({ type: 'navigated', id: main.id, url });
+    tiles.get(main.id)?.open(url, false);
+  }
+  arrange();
+}
+
+/** The user did something that the tour may be waiting for. */
+function tourSaw(event: TourEvent): void {
+  if (!tour) return;
+  const next = follow(tour, event);
+  if (next === tour) return;
+  tour = next;
+  publish();
+}
+
+/** What a change means for the step that the tour is at. */
+function eventOf(action: Action): TourEvent | undefined {
+  if (tour?.phase !== 'steps') return undefined;
+  switch (action.type) {
+    case 'promote':
+      return 'switched';
+    case 'sound':
+      return 'soundChosen';
+    case 'swap':
+    case 'column':
+      return 'moved';
+    case 'resize':
+    case 'columnWidth':
+      return 'resized';
+    case 'navigated':
+      return action.id === tour.stream && isPlaying(action.url) ? 'played' : undefined;
+    case 'toggleFill':
+      return action.id === tour.stream ? fillEvent(action.id) : undefined;
+    default:
+      return undefined;
+  }
+}
+
+const fillEvent = (id: string): TourEvent =>
+  state.streams.find((s) => s.id === id)?.fill ? 'videoOnly' : 'wholePage';
+
+function noticeForTour(action: Action): void {
+  const event = eventOf(action);
+  if (!event) return;
+  tourSaw(event);
+  // The whole page can have been on before its video played.
+  if (event === 'played' && 'id' in action) tourSaw(fillEvent(action.id));
+}
+
+/** The stream whose corner buttons the tour points at. */
+function tourCorner(): string | null {
+  if (tour?.phase !== 'steps' || !partOf(tour)?.wanted?.includes('stream-menu')) return null;
+  return tour.stream;
+}
+
 function next<T>(options: readonly T[], current: T): T {
   return options[(options.indexOf(current) + 1) % options.length] as T;
 }
@@ -695,7 +834,9 @@ function run(command: Command, from: number): boolean {
   switch (command.type) {
     case 'add': {
       const url = parseStreamUrl(String(command.input));
-      if (!url || state.streams.length >= MAX_STREAMS) return false;
+      if (!url || (aside ?? state).streams.length >= MAX_STREAMS) return false;
+      // The user has a stream to watch, so the practice is over.
+      endTour();
       added = randomUUID();
       dispatch({ type: 'add', id: added, url, screen: from });
       added = '';
@@ -739,6 +880,7 @@ function run(command: Command, from: number): boolean {
       openScreensMenu(from);
       return true;
     case 'chooseSound':
+      tourSaw('soundMenu');
       popUp(
         from,
         soundMenu(state.sound, (sound) => dispatch({ type: 'sound', sound })),
@@ -758,6 +900,7 @@ function run(command: Command, from: number): boolean {
       return true;
     case 'barCover':
       bar?.cover(command.on === true);
+      if (command.on === true && command.list === 'more') tourSaw('moreOpen');
       return true;
     case 'barShow':
       bar?.show(false);
@@ -837,6 +980,15 @@ function run(command: Command, from: number): boolean {
     }
     case 'followBlocked':
       tiles.get(command.id)?.followBlocked(String(command.url));
+      return true;
+    case 'tour':
+      if (command.to === 'start') startTour();
+      else if (command.to === 'next') nextInTour();
+      else endTour();
+      return true;
+    case 'tourSize':
+      panes[0]?.guide?.fit(Number(command.height));
+      arrange();
       return true;
     case 'layout':
       if (LAYOUTS.includes(command.layout)) {
@@ -1076,7 +1228,7 @@ function createWindow(): void {
     win = undefined;
     panes = [];
     clearTimeout(saveTimer);
-    saveState(stateFile, state, 20);
+    saveState(stateFile, aside ?? state, 20);
     clearTimeout(screensTimer);
     for (const pane of [own, ...others]) if (pane) closePane(pane);
     for (const { window } of others) if (!window.isDestroyed()) window.destroy();
@@ -1137,6 +1289,7 @@ function installMenu(): void {
       moveMainToNextScreen: withMain((s) => moveToNextScreen(s.id)),
       cycleSound: () => dispatch({ type: 'sound', sound: next(SOUND_MODES, state.sound) }),
       distrustAll: () => distrustAll(),
+      tour: startTour,
       toggleBarHiding: () => {
         const index = focusedScreen();
         const { hiding } = barOf(state, index);

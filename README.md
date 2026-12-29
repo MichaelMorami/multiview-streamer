@@ -64,6 +64,9 @@ Delete that folder too if you do not want to keep them.
 
 ## Use
 
+A new installation offers a tour of two minutes, on four drawn practice matches. To see it again, choose
+**Help → Take the Tour**. Your own streams step aside for it and come back at the end.
+
 On Windows and Linux, press Ctrl where this says Cmd.
 
 **Streams**
