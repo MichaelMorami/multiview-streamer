@@ -1,0 +1,37 @@
+name: Fuzzing
+on:
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  # New cases each night. The number of the run repeats them: FUZZ_SEED=<number> npm test
+  FUZZ_SEED: ${{ github.run_number }}
+
+jobs:
+  logic:
+    name: Random sessions and input
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx vitest run tests/fuzz
+
+  app:
+    name: The app under random use
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      # As in ci.yml: Chromium's sandbox needs it.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: npx electron --version
+      - run: npm run build
+      - run: xvfb-run -a npx playwright test tests/e2e/fuzz.test.ts

@@ -1,5 +1,5 @@
 import type { BrowserWindow, WebContents, WebContentsView } from 'electron';
-import type { Rect } from '../shared/layout';
+import { contains, type Rect } from '../shared/layout';
 import { appPage, type PageHost } from './page';
 
 const SIZE = { width: 94, height: 30 };
@@ -38,12 +38,7 @@ export class Corner {
     if (at.x !== this.at.x || at.y !== this.at.y) this.movedAt = now;
     this.at = at;
     const { rect } = this;
-    const onButtons =
-      this.stream !== null &&
-      at.x >= rect.x &&
-      at.x < rect.x + rect.width &&
-      at.y >= rect.y &&
-      at.y < rect.y + rect.height;
+    const onButtons = this.stream !== null && contains(rect, at.x, at.y);
     const wanted = under && (onButtons || now - this.movedAt < IDLE_MS) ? under : null;
     if (wanted) {
       const { x, y, width } = wanted.rect;

@@ -18,6 +18,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com), plus a sectio
 
 - On Windows with enlarged text, dragging the window by the toolbar could make it grow.
 - The app no longer stops with an error when another program, such as a virus scanner, holds on to its settings file.
+- Streams that you had all moved back to the main window were spread over the other screens again at the next start.
+- After the page of a stream crashed, changing the sound or the main stream before it was back could fail with an error.
+- An error window could appear when the page of a dead stream closed itself.
+- A full disk no longer keeps the app from showing a new stream. It only cannot remember it.
+- When the lists of adverts or dangerous sites could not be saved, they were downloaded more and more often.
 
 ### Security
 

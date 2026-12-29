@@ -1,5 +1,6 @@
 // What the app's own pages share.
 import type { UiApi } from '../shared/ipc';
+import type { Rect } from '../shared/layout';
 
 declare global {
   interface Window {
@@ -12,6 +13,17 @@ export function byId<T extends HTMLElement>(id: string): T {
   if (!element) throw new Error(`Missing #${id}`);
   return element as T;
 }
+
+export function setPlace(element: HTMLElement, { x, y, width, height }: Rect): void {
+  element.style.left = `${x}px`;
+  element.style.top = `${y}px`;
+  element.style.width = `${width}px`;
+  element.style.height = `${height}px`;
+}
+
+/** Said in the place of a page that the app refused. */
+export const DANGEROUS =
+  'The app did not open this page. Its site is on a list of dangerous ones, used for scams or malware.';
 
 const ICONS = {
   adverts: 'M8 2l5 2v4c0 3-2 5-5 6-3-1-5-3-5-6V4zM3 13L13 3',

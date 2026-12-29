@@ -13,8 +13,9 @@ const PAUSE_MS = 50;
 
 /**
  * Writes beside the file and renames, so that a crash cannot leave half a file behind. False if that
- * did not work: on Windows, a virus scanner that looks at the file keeps it from being replaced for
- * a moment. More than one try holds up the app, so that is for when it closes.
+ * did not work, which must not get in the way of watching: the disk is full, or another program holds the
+ * file, as virus scanners on Windows do for a moment. More than one try holds up the app, so that is for
+ * when it closes.
  */
 export function saveState(file: string, state: AppState, tries = 1): boolean {
   const temporary = `${file}.tmp`;

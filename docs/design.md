@@ -15,6 +15,7 @@ main process (src/main)         owns the state, the windows and the streams
  ├─ screens.ts windows that fill the other screens
  ├─ adblock.ts which requests are for adverts
  ├─ danger.ts  which sites are known to be dangerous
+ ├─ list.ts    fetches the lists that both of those use, once a day
  ├─ home.ts    keeps pages from the internet out of the home network
  ├─ password.ts asks before a password goes into a page
  ├─ bar.ts     the toolbar of a screen, at its top or side
@@ -248,10 +249,19 @@ install one that updates itself. Builds without a key, such as `npm start`, do n
 ## Tests
 
 - `tests/unit`: the shared functions. Layout is checked for 1 to 16 streams in five window shapes.
+- `tests/fuzz`: random sessions of up to 60 steps, damaged files, odd links, lists and answers from the server. After
+  every step, no stream may be lost, hidden or under another one, and a restart has to bring back the same.
+- `tests/e2e/fuzz.test.ts`: the built app under random commands, menu items, crashes and window sizes, and pages that
+  tear their own document apart while the helper looks for the video.
 - `tests/e2e`: the built app, driven against local pages that imitate stream sites: a player in a
   cross-site frame, an overlay advert, pop-ups, hijacks, a failing server, a crash and a freeze.
   A second screen is imitated, so only a Mac with two shows how macOS treats full screen there.
   The shortcuts are pressed on Linux and Windows only. macOS is expected to keep simulated keys from the menu, which is untested.
+- Every test in `tests/e2e` also fails for an error that nothing caught, in the app, its pages or the page helper.
+- Fuzz tests try the same cases for every pull request, so that they never fail for something it did not change. Each
+  night, `fuzz.yml` tries many new ones on `main`. `FUZZ_SEED=<number>` repeats a night that failed.
+- Not covered: the headers that make the app look like Chrome, which need a server with a certificate, giving up after
+  eight tries, which takes minutes, a page that hangs, the messages about updates, and real streaming sites (#2).
 - CI runs the unit tests on Linux, and `tests/e2e` on Linux and Windows, for every pull request.
 - CI also makes the Windows and Linux installers and tries them as a user would (`test-installer.mjs`): install, open,
   stay open, remove, on Windows also let an older copy update itself, and on Linux check that pages are in the sandbox.

@@ -2,7 +2,7 @@
 import type { Command, Snapshot, TileInfo } from '../shared/ipc';
 import { type Stream, viewOf } from '../shared/state';
 import { hostOf } from '../shared/url';
-import { byId } from './dom';
+import { byId, DANGEROUS, setPlace } from './dom';
 
 const api = window.multiview;
 
@@ -28,17 +28,12 @@ function favourite(site: string): HTMLElement {
 function placeholder(stream: Stream, info: TileInfo) {
   const element = document.createElement('div');
   element.className = 'placeholder';
-  const { rect } = info;
-  element.style.left = `${rect.x}px`;
-  element.style.top = `${rect.y}px`;
-  element.style.width = `${rect.width}px`;
-  element.style.height = `${rect.height}px`;
+  setPlace(element, info.rect);
   const text = document.createElement('span');
   const host = hostOf(stream.url);
   const { id } = stream;
   if (info.status === 'dangerous') {
-    text.textContent =
-      'The app did not open this page. Its site is on a list of dangerous ones, used for scams or malware.';
+    text.textContent = DANGEROUS;
     element.append(text, button('Open anyway', { type: 'openAnyway', id }));
   } else if (info.status === 'asking' && info.blockedUrl) {
     const next = hostOf(info.blockedUrl);
@@ -60,10 +55,7 @@ function render({ state, tiles, screen, stage }: Snapshot): void {
   const view = viewOf(state, screen);
   empty.hidden = view.streams.length > 0;
   // Beside a toolbar and a stats panel that stay open.
-  empty.style.left = `${stage.x}px`;
-  empty.style.top = `${stage.y}px`;
-  empty.style.width = `${stage.width}px`;
-  empty.style.height = `${stage.height}px`;
+  setPlace(empty, stage);
   emptyHint.textContent =
     state.streams.length > 0
       ? 'Add a stream to this screen, or choose Arrange on any screen and drag one here.'

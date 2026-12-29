@@ -16,7 +16,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "start": "npm run build && electron .",
-    "lint": "biome check .",
+    "lint": "biome check . && knip",
     "format": "biome check --write .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
@@ -38,6 +38,8 @@
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
+    "fast-check": "^5.0.1",
+    "knip": "^6.57.0",
     "tldts": "^7.6.10",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"

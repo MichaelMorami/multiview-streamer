@@ -24,7 +24,7 @@ export interface BarSettings {
 }
 
 export const DEFAULT_BAR: BarSettings = { side: 'top', width: 196, hiding: false };
-export const BAR_HEIGHT = 30;
+const BAR_HEIGHT = 30;
 /** Shows only the numbers of the streams, and leaves room for the window buttons of macOS. */
 export const NARROW = 72;
 const LEAST_WITH_NAMES = 130;

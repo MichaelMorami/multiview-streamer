@@ -2,7 +2,7 @@
 
 1. **Issue.** Features and bugs start as an issue that says what the user gets.
 2. **Branch and pull request.** One topic each. Nothing goes straight to `main`.
-3. **Checks.** CI must pass before merging. A fixed bug gets a test that failed before the fix.
+3. **Checks.** CI must pass before merging. It also fails for code, files and dependencies that nothing uses. A fixed bug gets a test that failed before the fix.
 4. **Merge commit**, so that each commit keeps its [work log](docs/worklog.md) lines.
 
 Commit subjects follow [Conventional Commits](https://www.conventionalcommits.org): `feat:`,

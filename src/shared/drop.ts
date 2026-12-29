@@ -1,17 +1,14 @@
 // What dragging does in a window, so that the drag layer can show it before it happens.
 import { isTiled, MAX_COLUMNS, MIN_COLUMN, type Side, stacksOf } from './columns';
-import type { Rect } from './layout';
+import { contains, type Rect } from './layout';
 import { type Action, type AppState, placeStreams, reduce, viewOf } from './state';
 
 /** Dropping a stream this close to the side of a screen makes it a column there. */
-export const SIDE_ZONE = 72;
+const SIDE_ZONE = 72;
 /** The upper and lower part of a stream in a column, where another one can be stacked. */
 const STACK_ZONE = 0.35;
 /** A stream in a column does not get lower than this. */
 const MIN_HEIGHT = 80;
-
-const inside = (r: Rect, x: number, y: number) =>
-  x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
 
 export function sideAt(area: Rect, x: number): Side | null {
   if (x < area.x + SIDE_ZONE) return 'left';
@@ -37,7 +34,7 @@ export function dropAction(
     const alone = outermost?.ids.length === 1 && outermost.ids[0] === id;
     return alone ? null : { type: 'column', id, to: side };
   }
-  const [over, rect] = [...placeStreams(view, area)].find(([, r]) => inside(r, x, y)) ?? [];
+  const [over, rect] = [...placeStreams(view, area)].find(([, r]) => contains(r, x, y)) ?? [];
   if (over === id) return null;
   if (over && rect && view.streams.some((s) => s.id === over && s.column)) {
     const depth = (y - rect.y) / rect.height;
