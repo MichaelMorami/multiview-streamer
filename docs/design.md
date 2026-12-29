@@ -204,9 +204,10 @@ tells the frame above, which does the same to the iframe. It repeats the check e
 because players rebuild themselves. A different video has to be 1.5 times larger to take over, so
 an advert beside the match does not steal the tile. Turning it off restores the page.
 
-The rest is hidden with a user style, which outranks anything the page can write, and clipped, which
-also covers parts of the page that no style from outside can reach. Sizes stay as they were, because
-sites measure their adverts to find out whether they are blocked.
+All of this is done with a user style, which outranks anything the page can write. YouTube, for one, writes its own size
+and place on the video again whenever the tile changes size. The rest is hidden and also clipped, which covers parts
+of the page that no style from outside can reach. Sizes of the rest stay as they were, because sites measure their
+adverts to find out whether they are blocked.
 
 ## Adverts
 

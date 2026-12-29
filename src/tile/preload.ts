@@ -27,6 +27,29 @@ const SAMPLE = { width: 64, height: 36 };
 const SAMPLE_NOISE = 4;
 
 /**
+ * Makes the video fill its frame. Sites write a size and place on their players again whenever the window
+ * changes, so this must not be done with the elements' own styles. The selectors name an id that nothing
+ * has, because inside a shadow root these rules have to outrank the site's.
+ */
+const FILL_CSS = `
+  [data-multiview-target]:not(#multiview-none) {
+    position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important;
+    min-width: 0 !important; min-height: 0 !important; max-width: none !important; max-height: none !important;
+    margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important;
+    transform: none !important; translate: none !important; scale: none !important; opacity: 1 !important;
+    display: block !important; visibility: visible !important; background: #000 !important;
+    object-fit: contain !important; object-position: center !important; z-index: 2147483647 !important;
+  }
+  /* Anything here would trap a fixed-position child inside the ancestor, clip it or fade it. */
+  [data-multiview-path]:not(#multiview-none) {
+    transform: none !important; translate: none !important; scale: none !important; rotate: none !important;
+    perspective: none !important; filter: none !important; backdrop-filter: none !important;
+    contain: none !important; container-type: normal !important; content-visibility: visible !important;
+    will-change: auto !important; clip-path: none !important; mask: none !important; opacity: 1 !important;
+    animation: none !important; transition: none !important;
+  }`;
+
+/**
  * Added as a user style, the only kind that a page cannot overrule. Hiding covers elements outside
  * the body and in the layer for pop-overs. Clipping covers closed shadow roots, whose content this
  * style cannot reach. Neither changes the size of anything, so scripts on the page notice nothing.
@@ -37,56 +60,15 @@ const HIDE_CSS = `
   }
   *:not([data-multiview-target], [data-multiview-path]) { clip-path: inset(100%) !important; }
   html { overflow: hidden !important; }
-  html, body { background: #000 !important; }`;
+  html, body { background: #000 !important; }
+  ${FILL_CSS}`;
 
 /** For a player inside an open shadow root, which the style above does not reach either. */
 const SHADOW_HIDE_CSS = `
   *:not([data-multiview-target], [data-multiview-path]) {
     visibility: hidden !important; clip-path: inset(100%) !important;
-  }`;
-
-const TARGET_STYLE: Record<string, string> = {
-  position: 'fixed',
-  inset: '0',
-  width: '100vw',
-  height: '100vh',
-  'min-width': '0',
-  'min-height': '0',
-  'max-width': 'none',
-  'max-height': 'none',
-  margin: '0',
-  padding: '0',
-  border: '0',
-  'border-radius': '0',
-  transform: 'none',
-  translate: 'none',
-  scale: 'none',
-  opacity: '1',
-  display: 'block',
-  visibility: 'visible',
-  background: '#000',
-  'object-fit': 'contain',
-  'z-index': '2147483647',
-};
-// Anything here would trap a fixed-position child inside the ancestor, clip it or fade it.
-const ANCESTOR_STYLE: Record<string, string> = {
-  transform: 'none',
-  translate: 'none',
-  scale: 'none',
-  rotate: 'none',
-  perspective: 'none',
-  filter: 'none',
-  'backdrop-filter': 'none',
-  contain: 'none',
-  'container-type': 'normal',
-  'content-visibility': 'visible',
-  'will-change': 'auto',
-  'clip-path': 'none',
-  mask: 'none',
-  opacity: '1',
-  animation: 'none',
-  transition: 'none',
-};
+  }
+  ${FILL_CSS}`;
 
 type Target = HTMLVideoElement | HTMLIFrameElement;
 
@@ -187,26 +169,6 @@ function chooseTarget(): void {
   }
 }
 
-function setStyle(element: HTMLElement, style: Record<string, string>): void {
-  const old = Object.keys(style).map(
-    (name) =>
-      [
-        name,
-        element.style.getPropertyValue(name),
-        element.style.getPropertyPriority(name),
-      ] as const,
-  );
-  for (const [name, value] of Object.entries(style)) {
-    element.style.setProperty(name, value, 'important');
-  }
-  undo.push(() => {
-    for (const name of Object.keys(style)) element.style.removeProperty(name);
-    for (const [name, value, priority] of old) {
-      if (value) element.style.setProperty(name, value, priority);
-    }
-  });
-}
-
 function mark(element: Element, name: string): void {
   element.setAttribute(name, '');
   undo.push(() => element.removeAttribute(name));
@@ -223,7 +185,6 @@ function addSheet(root: ShadowRoot, css: string): void {
 
 function fill(element: Target): void {
   filled = element;
-  setStyle(element, TARGET_STYLE);
   let node: Node | null = element;
   while (node && node !== document.documentElement) {
     if (node instanceof ShadowRoot) {
@@ -232,7 +193,6 @@ function fill(element: Target): void {
       continue;
     }
     if (node !== element && node instanceof HTMLElement) {
-      setStyle(node, ANCESTOR_STYLE);
       mark(node, 'data-multiview-path');
     }
     node = node.parentNode;
@@ -252,10 +212,8 @@ function unfill(): void {
 
 function applyFill(): void {
   const wanted = config.fill && !document.fullscreenElement ? target : null;
-  // Sites restyle or re-parent their players; when ours was undone, do it again.
-  const intact =
-    filled?.style.getPropertyValue('position') === 'fixed' &&
-    filled.hasAttribute('data-multiview-target');
+  // Sites rebuild or re-parent their players; when ours was undone, do it again.
+  const intact = filled?.hasAttribute('data-multiview-target');
   if (filled && (filled !== wanted || !intact)) unfill();
   if (wanted && !filled) fill(wanted);
 }
