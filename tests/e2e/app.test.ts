@@ -345,6 +345,110 @@ test('shows buttons on the stream under the pointer, and none on a page shown wh
   expect(await shown()).toBe(null);
 });
 
+test('goes back and forward in a stream, and only offers that once there is somewhere to go', async ({
+  mv,
+  site,
+}) => {
+  await mv.add(site.other.replace('/elsewhere', '/'));
+  await mv.add(site.login);
+  const [id = ''] = (await mv.snapshot()).state.streams.map((s) => s.id);
+  const now = async () => {
+    const { state, tiles } = await mv.snapshot();
+    const { status, canGoBack, canGoForward } = tiles[id] ?? {};
+    const { pathname } = new URL(state.streams[0]?.url ?? '');
+    return [pathname, status, canGoBack && 'back', canGoForward && 'forward']
+      .filter(Boolean)
+      .join();
+  };
+  const corner = mv.app.windows().find((p) => p.url().endsWith('/corner.html')) as Page;
+  let moved = 0;
+  /** The pointer has to move, or the buttons go. */
+  const click = (name: string) =>
+    untilDone(async () => {
+      const { x = 0, y = 0 } = (await mv.snapshot()).tiles[id]?.rect ?? {};
+      await pointAt(mv, Math.round(x) + 60 + (moved++ % 9), Math.round(y) + 60);
+      await expect.poll(async () => (await mv.snapshot()).corner).toBe(id);
+      await corner.getByRole('button', { name, exact: true }).click({ timeout: 1_000 });
+    });
+  const follow = (path: string) =>
+    expect.poll(() => mv.inFrame('localhost', `location.href = '${path}'; 0`)).toBe(0);
+
+  await expect.poll(now).toBe('/,ready');
+  await click('Reload');
+  await expect(corner.getByRole('button')).toHaveCount(3);
+  await expect.poll(now).toBe('/,ready');
+
+  await follow('/scores');
+  await expect.poll(now).toBe('/scores,ready,back');
+  // Loading a page again is not a step.
+  await click('Reload');
+  await expect.poll(() => site.hits('/scores')).toBe(2);
+  await expect.poll(now).toBe('/scores,ready,back');
+  await expect(corner.getByRole('button')).toHaveCount(5);
+  await expect(corner.getByRole('button', { name: 'Forward' })).toBeDisabled();
+  await click('Back');
+  await expect.poll(now).toBe('/,ready,forward');
+  await click('Reload');
+  await expect.poll(now).toBe('/,ready,forward');
+  await click('Forward');
+  await expect.poll(now).toBe('/scores,ready,back');
+
+  // The other ways to do the same.
+  await mv.inTab(0, 'Back');
+  await expect.poll(now).toBe('/,ready,forward');
+  await mv.menu('Streams', 'Watch Stream 1');
+  await mv.menu('Streams', 'Forward in Main');
+  await expect.poll(now).toBe('/scores,ready,back');
+  await mv.menu('Streams', 'Back in Main');
+  await expect.poll(now).toBe('/,ready,forward');
+  expect(site.hits('/login')).toBe(1);
+});
+
+test('goes back from a question about another site, and from a page that is dead', async ({
+  mv,
+  site,
+}) => {
+  await mv.add(site.scores);
+  const now = async () => {
+    const { state, tiles } = await mv.snapshot();
+    const [stream] = state.streams;
+    return `${new URL(stream?.url ?? '').pathname} ${tiles[stream?.id ?? '']?.status}`;
+  };
+  await expect.poll(now).toBe('/scores ready');
+  // The user allows another site, which sends them on to a third.
+  await expect.poll(() => mv.inFrame('/scores', `location.href = '${site.named}/hop'; 0`)).toBe(0);
+  await mv.bar.getByRole('button', { name: /This page tried to go to stream.test/ }).click();
+  await expect(mv.ui.getByText(/wants to send you to localhost/)).toBeVisible();
+  await mv.ui.getByRole('button', { name: 'Go back' }).click();
+  await expect.poll(now).toBe('/scores ready');
+  expect(site.hits('/scores')).toBe(1);
+
+  await expect.poll(() => mv.inFrame('/scores', `location.href = '/lineups'; 0`)).toBe(0);
+  await expect.poll(now).toBe('/lineups ready');
+  await mv.app.evaluate(({ webContents }) => {
+    const page = webContents.getAllWebContents().find((w) => w.getURL().endsWith('/lineups'));
+    page?.forcefullyCrashRenderer();
+    // Without a second try, so that it stays dead.
+    if (page) page.loadURL = () => Promise.resolve();
+  });
+  await expect(mv.bar.getByRole('button', { name: /Click to reload/ })).toHaveCount(1);
+  await mv.inTab(0, 'Back');
+  await expect.poll(now).toBe('/scores ready');
+  await expect.poll(() => mv.inFrame('/scores', 'document.body.innerText')).toMatch('Live scores');
+
+  // The app leaves a dead link by itself, and then "back" does not lead to it.
+  const dead = [site.gone, 'http://127.0.0.1:1/'];
+  for (const link of dead) {
+    const steps = async () => {
+      const [tile] = Object.values((await mv.snapshot()).tiles);
+      return `${await now()} ${tile?.canGoBack} ${tile?.canGoForward}`;
+    };
+    await expect.poll(() => mv.inFrame('/scores', `location.href = '${link}'; 0`)).toBe(0);
+    await expect(mv.ui.getByText(/Reconnecting/)).toHaveCount(1);
+    await expect.poll(steps).toBe('/scores ready false true');
+  }
+});
+
 test('says on the tab that a stream is dead, and reloads it from there', async ({ mv, site }) => {
   await mv.add(site.match);
   await expect.poll(() => site.hits('/match')).toBe(1);

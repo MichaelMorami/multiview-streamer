@@ -2,6 +2,18 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), plus a section on what is broken.
 
+## [Unreleased]
+
+### Added
+
+- **Back and forward for each stream**, for when a link in the page leads to a stream that does not work. Once you have
+  followed a link, both are in the corner of the stream, beside mute and reload. They are also in the stream's menu, and
+  Cmd+[ and Cmd+] do it for the main stream. A stream that fails to load, or asks about another site, offers **Go back**.
+
+### Broken or limited
+
+- Back and forward start afresh when the app is restarted or a closed stream is reopened.
+
 ## [0.6.0-alpha.1] - 2026-12-29
 
 ### Added

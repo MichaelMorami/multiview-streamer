@@ -420,6 +420,8 @@ function publish(): void {
           status: t.status,
           blockedPopups: t.blockedPopups,
           blockedUrl: t.blockedUrl,
+          canGoBack: t.canStep(-1),
+          canGoForward: t.canStep(1),
           rect: t.rect,
           screen: screens.get(id) ?? 0,
         },
@@ -516,12 +518,14 @@ function openStreamMenu(from: number, id: string): void {
   if (!stream) return;
   const actions = {
     toggleMute: () => toggleMute(id),
+    back: () => tiles.get(id)?.step(-1),
+    forward: () => tiles.get(id)?.step(1),
     reload: () => tiles.get(id)?.reload(),
     toggleFill: () => dispatch({ type: 'toggleFill', id }),
     toggleAds: () => toggleAds(id),
     remove: () => dispatch({ type: 'remove', id }),
   };
-  popUp(from, streamMenu(stream, tiles.get(id)?.title ?? '', actions));
+  popUp(from, streamMenu(stream, tiles.get(id), actions));
 }
 
 /** The screen that the user is working on, for the menu and its shortcuts. */
@@ -654,8 +658,10 @@ function followPointer(): void {
       return fill && rect && hosts.get(id) === window && contains(rect, x, y);
     });
     const free = !arranging && !panel.covers(x, y) && !bar.covers(x, y);
-    const rect = stream && tiles.get(stream.id)?.rect;
-    if (corner.follow({ x, y }, free && rect ? { id: stream.id, rect } : null)) changed = true;
+    const tile = stream && tiles.get(stream.id);
+    const steps = !!tile && (tile.canStep(-1) || tile.canStep(1));
+    const under = free && tile ? { id: stream.id, rect: tile.rect, steps } : null;
+    if (corner.follow({ x, y }, under)) changed = true;
   }
   if (changed) publish();
 }
@@ -817,6 +823,10 @@ function run(command: Command, from: number): boolean {
       return true;
     case 'reload':
       tiles.get(command.id)?.reload();
+      return true;
+    case 'back':
+    case 'forward':
+      tiles.get(command.id)?.step(command.type === 'back' ? -1 : 1);
       return true;
     case 'openAnyway': {
       const tile = tiles.get(command.id);
@@ -1105,6 +1115,8 @@ function installMenu(): void {
         if (stream) promote(stream.id);
       },
       reloadMain: withMain((s) => tiles.get(s.id)?.reload()),
+      backMain: withMain((s) => tiles.get(s.id)?.step(-1)),
+      forwardMain: withMain((s) => tiles.get(s.id)?.step(1)),
       reloadAll,
       toggleFillMain: withMain((s) => dispatch({ type: 'toggleFill', id: s.id })),
       toggleMuteMain: withMain((s) => toggleMute(s.id)),

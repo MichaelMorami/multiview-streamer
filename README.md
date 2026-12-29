@@ -74,6 +74,7 @@ On Windows and Linux, press Ctrl where this says Cmd.
 | Keep a site as a favourite, at the top of that list        | **+**, then its star     |                           |
 | Make a stream the main one                                 | its tab                  | Cmd+1 to Cmd+9            |
 | Mute or reload one stream                                  | the corner of the stream | Cmd+Shift+M, Cmd+R (main) |
+| Go back, or forward again, after a link in the page        | the corner of the stream | Cmd+[ and Cmd+] (main)    |
 | Show the whole page, to log in or use the site's controls  | the stream's menu        | Cmd+E (main)              |
 | Allow adverts, if a player needs them, or block them again | the stream's menu        | Cmd+Shift+A (main)        |
 | Reload all streams                                         | ⋯                        | Cmd+Shift+R               |
@@ -101,7 +102,8 @@ On Windows and Linux, press Ctrl where this says Cmd.
 ![The same window with tabs at the side and a page with live scores kept open at the right](docs/pictures/side-tabs-stats.png)
 
 **A stream's menu** opens with a right click on its tab, or with the three dots on the tab or in the corner of the
-stream. The corner has buttons while the pointer moves over a stream that shows only its video. A tab shows a round
+stream. The corner has buttons while the pointer moves over a stream that shows only its video.
+Back and forward join them once you have followed a link in the page. A tab shows a round
 arrow when its stream is dead. Click that to reload it at once.
 
 **The toolbar** has the buttons you want. The three dots at its end list them all: the pin puts one in the toolbar or
