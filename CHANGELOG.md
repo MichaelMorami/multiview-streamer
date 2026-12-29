@@ -2,6 +2,16 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), plus a section on what is broken.
 
+## [Unreleased]
+
+### Fixed
+
+- Streams that you had all moved back to the main window were spread over the other screens again at the next start.
+- After the page of a stream crashed, changing the sound or the main stream before it was back could fail with an error.
+- An error window could appear when the page of a dead stream closed itself.
+- A full disk no longer keeps the app from showing a new stream. It only cannot remember it.
+- When the lists of adverts or dangerous sites could not be saved, they were downloaded more and more often.
+
 ## [0.5.0] - 2026-12-29
 
 Everything from the 0.5.0 alphas, now stable. The app is the same as 0.5.0-alpha.9. Compared with 0.4.0:

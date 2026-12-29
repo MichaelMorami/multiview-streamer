@@ -34,7 +34,9 @@ export function hostname(url: string): string | null {
 
 /** The registrable domain, or the host itself for addresses that have none. */
 export function siteName(url: string): string {
-  return getDomain(url, { allowPrivateDomains: true }) ?? new URL(url).hostname;
+  // Only the browser's own way of reading an address counts. The library has a slightly different one.
+  const host = new URL(url).hostname;
+  return getDomain(host, { allowPrivateDomains: true }) ?? host;
 }
 
 export function isSameSite(a: string, b: string): boolean {

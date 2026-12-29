@@ -35,14 +35,12 @@ test('adds streams, tells bad links apart, and remembers everything', async ({ m
 
 test('never covers the toolbar or another stream', async ({ mv, site }) => {
   for (let i = 0; i < 5; i++) await mv.add(site.match);
-  const { tiles } = await mv.snapshot();
-  const rects = Object.values(tiles).map((t) => t.rect);
-  expect(rects).toHaveLength(5);
-  for (const r of rects) expect(r.y).toBeGreaterThanOrEqual(30);
+  const tops = async () => Object.values((await mv.snapshot()).tiles).map((t) => t.rect.y);
+  await expect.poll(async () => (await tops()).length).toBe(5);
+  expect(Math.min(...(await tops()))).toBeGreaterThanOrEqual(30);
 
   await mv.menu('View', 'Keep Toolbar in View or Hide It');
-  const grown = Object.values((await mv.snapshot()).tiles).map((t) => t.rect);
-  expect(Math.min(...grown.map((r) => r.y))).toBeLessThan(30);
+  await expect.poll(async () => Math.min(...(await tops()))).toBeLessThan(30);
 });
 
 test('enlarges a video in a frame from another site, and gives the page back', async ({
@@ -821,6 +819,84 @@ test('slides the stats out at the edge, like the Dock, and keeps their place', a
   await expect.poll(() => site.hits('/scores')).toBe(2);
 });
 
+test('goes back, reloads and leaves the site with the buttons of the stats panel', async ({
+  mv,
+  site,
+}) => {
+  await pointAt(mv, 300, 300);
+  const opened = mv.app.waitForEvent('window', { predicate: isPanel });
+  await mv.menu('View', 'Show or Hide Stats');
+  const panel = await opened;
+  await panel.locator('#page-input').fill(site.scores);
+  await panel.locator('#page-input').press('Enter');
+  await expect.poll(() => mv.inFrame('/scores', '1')).toBe(1);
+  await expect(panel.locator('#back')).toBeDisabled();
+
+  await mv.inFrame('/scores', `document.body.click(); location.href = '/lineups'; 1`);
+  await expect.poll(() => mv.inFrame('/lineups', '1')).toBe(1);
+  await panel.locator('#back').click();
+  await expect.poll(() => mv.inFrame('/scores', '1')).toBe(1);
+
+  const visits = site.hits('/scores');
+  await panel.locator('#reload').click();
+  await expect.poll(() => site.hits('/scores')).toBe(visits + 1);
+
+  await expect.poll(() => mv.inFrame('/scores', '1')).toBe(1);
+  await mv.inFrame('/scores', `location.href = '${site.other}'; 1`);
+  await panel.getByRole('button', { name: /tried to go to/ }).click();
+  await expect.poll(() => mv.inFrame('/elsewhere', '1')).toBe(1);
+});
+
+test('keeps working while the page of a stream is down', async ({ mv, site }) => {
+  for (const url of [site.match, site.scores]) await mv.add(url);
+  await expect.poll(() => mv.inFrame('/match', '1')).toBe(1);
+  // In one go, because the page is back within a second.
+  await mv.app.evaluate(async ({ Menu, webContents }) => {
+    const page = webContents.getAllWebContents().find((w) => w.getURL().includes('/match'));
+    const gone = new Promise((done) => page?.once('render-process-gone', done));
+    page?.forcefullyCrashRenderer();
+    await gone;
+    const sound = Menu.getApplicationMenu()?.items.find((i) => i.label === 'Sound');
+    sound?.submenu?.items.find((i) => i.label === 'Mute Main')?.click();
+  });
+  await expect.poll(async () => (await mv.snapshot()).state.streams[0]?.muted).toBe(true);
+  await expect.poll(() => site.hits('/match')).toBe(2);
+});
+
+test('forgets the planned reload of a page that closes itself', async ({ mv, site }) => {
+  await mv.add(site.gone);
+  await expect.poll(() => site.hits('/gone')).toBeGreaterThan(1);
+  await mv.app.evaluate(({ webContents }) =>
+    webContents
+      .getAllWebContents()
+      .find((w) => w.getURL().includes('/gone'))
+      ?.close(),
+  );
+  // Longer than the wait for the next reload. Errors in that time fail the test.
+  await mv.ui.waitForTimeout(3_000);
+  await expect(mv.bar.locator('.tab')).toHaveCount(1);
+});
+
+test('makes the window large and small again with a double click on the toolbar', async ({
+  mv,
+}) => {
+  const calls = await mv.app.evaluateHandle(({ BrowserWindow }) => {
+    const window = BrowserWindow.getAllWindows()[0] as Electron.BrowserWindow;
+    const calls: string[] = [];
+    window.isMaximized = () => calls.at(-1) === 'large';
+    window.maximize = () => void calls.push('large');
+    window.unmaximize = () => void calls.push('small');
+    return calls;
+  });
+  for (const expected of ['large', 'large,small']) {
+    await mv.bar.locator('#tools').dispatchEvent('dblclick');
+    await expect.poll(() => calls.evaluate((all) => all.join())).toBe(expected);
+  }
+  await mv.bar.locator('#add').dispatchEvent('dblclick');
+  await mv.ui.waitForTimeout(200);
+  expect(await calls.evaluate((all) => all.length)).toBe(2);
+});
+
 test('keeps the stats open beside the streams, at the width the user drags', async ({
   mv,
   site,
@@ -1041,6 +1117,19 @@ test('fills a second screen, trades streams with it, and copes without it', asyn
   await pick('Second');
   await expect.poll(windows).toBe(1);
   await expect.poll(where).toBe('000');
+
+  // Closing the window of a screen does the same as taking it out of the menu.
+  await pick('Second');
+  await expect.poll(where).toBe(settled);
+  await mv.app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()
+      .sort((a, b) => a.id - b.id)
+      .at(-1)
+      ?.close(),
+  );
+  await expect.poll(windows).toBe(1);
+  await expect.poll(where).toBe('000');
+  expect((await mv.snapshot()).state.chosen).toEqual([]);
 });
 
 test('offers a newer version in the toolbar, and says when it could not be installed', async ({

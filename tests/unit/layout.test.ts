@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { focusLayout, gridLayout, type Rect } from '../../src/shared/layout';
+import { expectApart } from './tidy';
 
 const WINDOWS: Rect[] = [
   { x: 0, y: 40, width: 1512, height: 910 },
@@ -21,21 +22,8 @@ describe.each([
     for (const count of COUNTS) {
       const rects = layout(count, area);
       expect(rects).toHaveLength(count);
-      for (const [i, r] of rects.entries()) {
-        expect(r.x).toBeGreaterThanOrEqual(area.x);
-        expect(r.y).toBeGreaterThanOrEqual(area.y);
-        expect(r.x + r.width).toBeLessThanOrEqual(area.x + area.width);
-        expect(r.y + r.height).toBeLessThanOrEqual(area.y + area.height);
-        expect(Math.abs(r.width - (r.height * 16) / 9)).toBeLessThan(3);
-        for (const other of rects.slice(i + 1)) {
-          const apart =
-            r.x + r.width <= other.x ||
-            other.x + other.width <= r.x ||
-            r.y + r.height <= other.y ||
-            other.y + other.height <= r.y;
-          expect(apart, `${count} tiles overlap`).toBe(true);
-        }
-      }
+      expectApart(rects, area);
+      for (const r of rects) expect(Math.abs(r.width - (r.height * 16) / 9)).toBeLessThan(3);
     }
   });
 

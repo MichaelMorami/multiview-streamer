@@ -171,7 +171,7 @@ describe('changing the main stream', () => {
 
 describe('several screens', () => {
   const open = (s: AppState, count: number) =>
-    reduce(s, { type: 'openScreens', others: ['X', 'Y', 'Z'].slice(0, count - 1) });
+    reduce(s, { type: 'openScreens', others: ['X', 'Y', 'Z'].slice(0, count - 1), share: true });
   /** The streams of each screen, the large one first where there is one. */
   const shown = (s: AppState) =>
     s.openScreens
@@ -192,6 +192,15 @@ describe('several screens', () => {
     expect(shown(away)).toBe('abcde');
     expect(viewOf(away, 0)).toEqual(away);
     expect(shown(open(away, 2))).toBe('a|bcde');
+  });
+
+  it('leaves the streams in the window at a restart, if the user put them all there', () => {
+    const home = ['b', 'c', 'd', 'e'].reduce(
+      (s, id) => reduce(s, { type: 'move', id, screen: 0 }),
+      five,
+    );
+    const saved = parseState(JSON.parse(JSON.stringify(home)));
+    expect(shown(reduce(saved, { type: 'openScreens', others: ['X'] }))).toBe('abcde|');
   });
 
   it('trades a new main stream with the large one, across screens', () => {

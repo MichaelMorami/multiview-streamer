@@ -4,7 +4,13 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { _electron, test as base, type ElectronApplication, type Page } from '@playwright/test';
+import {
+  _electron,
+  test as base,
+  type ElectronApplication,
+  expect,
+  type Page,
+} from '@playwright/test';
 import type { Snapshot } from '../../src/shared/ipc';
 
 /** A moving picture without a video file: a canvas feeding a <video>. */
@@ -65,6 +71,50 @@ const DARK = PLAYER.replace(
 /** After a few seconds, the player swaps its video for a message. */
 const ERRORS = `${PLAYER}<script>
   setTimeout(() => { v.parentNode.textContent = 'Error 232011'; }, 4500);
+</script>`;
+
+/**
+ * A page that does everything to its document that could trip the helper in it, at random but always the
+ * same for the same seed. After three seconds, or once the app has reloaded it, it is an ordinary player.
+ */
+const HOSTILE = `<!doctype html><title>Hostile</title><body><canvas id="c" width="320" height="180"></canvas><script>
+  let seed = Number(new URLSearchParams(location.search).get('seed')) || 1;
+  const random = (n) => (seed = (seed * 48271) % 2147483647) % n;
+  const make = (name) => document.createElement(name);
+  const canvas = c, ctx = c.getContext('2d'), stream = c.captureStream(25);
+  setInterval(() => { ctx.fillStyle = 'hsl(' + random(360) + ' 80% 50%)'; ctx.fillRect(0, 0, 320, 180); }, 40);
+  const video = () => Object.assign(make('video'), { muted: true, autoplay: true, width: 100 + random(900), height: 100 + random(600), srcObject: stream });
+  const any = () => { const all = document.querySelectorAll('*'); return all[random(all.length)] ?? document; };
+  const put = (what) => { const to = any(); (to.shadowRoot ?? to).append(what); };
+  const pranks = [
+    () => put(video()), () => put(video()), () => put(video()),
+    () => { const frame = make('iframe'); frame.srcdoc = '<video></video><script>setInterval(() => parent.postMessage("multiview:has-video", "*"), 50)<' + '/script>'; frame.width = frame.height = 100 + random(600); put(frame); },
+    () => { let at = make('div'); const top = at; for (let i = random(300); i > 0; i--) { const next = make('div'); (random(2) ? at.attachShadow({ mode: random(4) ? 'open' : 'closed' }) : at).append(next); at = next; } at.append(video()); put(top); },
+    () => any().remove(),
+    () => document.documentElement?.remove(),
+    () => { document.documentElement?.remove(); document.append(make('html')); },
+    () => document.documentElement?.append(make('body')),
+    () => { document.open(); document.write('<body><video></video>'); document.close(); },
+    () => any().removeAttribute?.('style'),
+    () => document.querySelector('[data-multiview-target]')?.removeAttribute('data-multiview-target'),
+    () => { for (const v of document.querySelectorAll('video')) { v.srcObject = null; v.src = 'data:video/mp4,x'; } },
+    () => { document.querySelector('video')?.requestFullscreen().catch(() => {}); },
+    () => { const s = make('style'); s.textContent = '* { all: unset !important; animation: x 1s infinite !important; } @keyframes x { to { transform: scale(0); } }'; put(s); },
+    () => { Element.prototype.getBoundingClientRect = () => { throw 1; }; Document.prototype.querySelectorAll = undefined; Element.prototype.remove = null; },
+    () => { const v = document.querySelector('video'); if (v) Object.defineProperty(v, 'currentTime', { get() { throw 1; } }); },
+    () => history.pushState({}, '', '#' + random(1000)),
+  ];
+  const { getBoundingClientRect, remove } = Element.prototype, { querySelectorAll } = Document.prototype;
+  const timer = setInterval(() => { for (let i = 0; i < 5; i++) try { pranks[random(pranks.length)](); } catch {} }, 20);
+  setTimeout(() => {
+    clearInterval(timer);
+    Object.assign(Element.prototype, { getBoundingClientRect, remove }); Document.prototype.querySelectorAll = querySelectorAll;
+    document.exitFullscreen().catch(() => {});
+    const html = make('html'), body = make('body'), last = video();
+    last.id = 'last'; last.width = 400; last.height = 225; html.append(body); body.append(last);
+    document.documentElement?.remove(); document.append(html);
+  }, sessionStorage.length ? 0 : 3000);
+  sessionStorage.seen = 1;
 </script>`;
 
 /** From the uBlock Origin list. The engine alone reads it as "block every address with de or in". */
@@ -138,6 +188,8 @@ export interface Site {
   dark: string;
   refuses: string;
   errors: string;
+  /** Needs a seed at its end. */
+  hostile: string;
   hits(path: string): number;
 }
 
@@ -187,6 +239,7 @@ async function serve(): Promise<{ server: Server; site: Site }> {
         .replace('Header and ads', '')
         .replace('Comments', 'Player failed to load. (Error Code: 101102)'),
       '/errors': ERRORS,
+      '/hostile': HOSTILE,
       '/adverts': page(
         `<script src="${other}/ad.js"></script><script src="${other}/fine.js"></script>
         <script src="${other}/video/index.js"></script>`,
@@ -241,6 +294,7 @@ async function serve(): Promise<{ server: Server; site: Site }> {
       dark: `${own}/dark`,
       still: `${own}/still`,
       errors: `${own}/errors`,
+      hostile: `${own}/hostile?seed=`,
       adverts: `${own}/adverts`,
       scores: `${own}/scores`,
       login: `${own}/login`,
@@ -275,6 +329,27 @@ export async function barOf(app: ElectronApplication, screen: number): Promise<P
   throw new Error(`No toolbar on screen ${screen}`);
 }
 
+/**
+ * Notes every error that nothing caught: in the app itself, in its pages, and in the helper inside of
+ * stream pages. What the scripts of those pages do wrong is their own business.
+ */
+async function watchErrors(app: ElectronApplication): Promise<() => Promise<string[]>> {
+  const noted = await app.evaluateHandle(({ app, webContents }) => {
+    const noted: string[] = [];
+    process.on('uncaughtException', (error) => noted.push(`App: ${error.stack}`));
+    process.on('unhandledRejection', (error) => noted.push(`App, promise: ${error}`));
+    const watch = (contents: Electron.WebContents) =>
+      contents.on('console-message', ({ level, message, sourceId, lineNumber }) => {
+        const ours = /^file:|tile-preload|ui-preload|sandbox_bundle/.test(sourceId);
+        if (level === 'error' && ours) noted.push(`${sourceId}:${lineNumber}: ${message}`);
+      });
+    webContents.getAllWebContents().forEach(watch);
+    app.on('web-contents-created', (_event, contents) => watch(contents));
+    return noted;
+  });
+  return () => noted.evaluate((all) => all);
+}
+
 export const test = base.extend<{ site: Site; mv: App }>({
   // biome-ignore lint/correctness/noEmptyPattern: Playwright requires a destructured argument.
   site: async ({}, use) => {
@@ -285,6 +360,7 @@ export const test = base.extend<{ site: Site; mv: App }>({
   },
   mv: async ({ site }, use) => {
     const profile = mkdtempSync(join(tmpdir(), 'multiview-'));
+    let errors: () => Promise<string[]> = async () => [];
     const launch = async () => {
       const root = process.getuid?.() === 0 ? ['--no-sandbox'] : [];
       const app = await _electron.launch({
@@ -304,6 +380,7 @@ export const test = base.extend<{ site: Site; mv: App }>({
           MV_UPDATE_KEY: site.updates.key,
         },
       });
+      errors = await watchErrors(app);
       // Streams restored at start count as windows too, and one of them can be the first.
       const isUi = (p: Page) => p.url().endsWith('/index.html');
       const ui =
@@ -353,8 +430,14 @@ export const test = base.extend<{ site: Site; mv: App }>({
               .find((f) => f.url.includes(args.where));
             // Until the page has been read in, there is nothing to ask it. Callers poll.
             if (!frame) return null;
-            const phase = await frame.executeJavaScript('document.readyState');
-            return phase === 'loading' ? null : frame.executeJavaScript(args.code, true);
+            // A page that is replaced at this moment never answers. That counts as nothing to ask, too.
+            const ask = (code: string, byUser = false) =>
+              Promise.race([
+                frame.executeJavaScript(code, byUser),
+                new Promise((done) => setTimeout(done, 3_000, null)),
+              ]);
+            const phase = await ask('document.readyState');
+            return phase === null || phase === 'loading' ? null : ask(args.code, true);
           },
           { where, code },
         ) as Promise<never>,
@@ -388,14 +471,16 @@ export const test = base.extend<{ site: Site; mv: App }>({
           { where, keyCode: key, modifiers },
         ),
       async restart() {
+        expect(await errors()).toEqual([]);
         await mv.app.close();
         Object.assign(mv, await launch());
       },
     };
     await use(mv);
+    expect(await errors()).toEqual([]);
     await mv.app.close();
     rmSync(profile, { recursive: true, force: true });
   },
 });
 
-export { expect } from '@playwright/test';
+export { expect };
