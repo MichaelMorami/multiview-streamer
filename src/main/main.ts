@@ -20,7 +20,7 @@ import {
 import { type BarSettings, barWidth, menuCover } from '../shared/bar';
 import { columnHeightsAt, columnWidthAt, sideAt } from '../shared/drop';
 import type { Command, Goal, Snapshot, TileConfig } from '../shared/ipc';
-import type { Rect } from '../shared/layout';
+import { contains, type Rect } from '../shared/layout';
 import { panelRect } from '../shared/panel';
 import { dragEdge, type Edge, toShares } from '../shared/resize';
 import {
@@ -453,11 +453,9 @@ function target(from: number, at: { x: number; y: number }): Goal | null {
     const area = stage(index);
     return { ...area, x: bounds.x + area.x, y: bounds.y + area.y };
   };
-  const inside = (r: Rect, x: number, y: number) =>
-    x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
   const start = corner(from);
   const [x, y] = [start.x + at.x, start.y + at.y];
-  const index = panes.findIndex((_, i) => i !== from && inside(corner(i), x, y));
+  const index = panes.findIndex((_, i) => i !== from && contains(corner(i), x, y));
   if (index < 0) return null;
   const [there, area] = [corner(index), stage(index)];
   const places = placeStreams(viewOf(state, index), area);
@@ -470,7 +468,7 @@ function target(from: number, at: { x: number; y: number }): Goal | null {
     height: r.height * 0.4,
   });
   const hit = [...places].find(([, r]) =>
-    inside(middle(r), x - there.x + area.x, y - there.y + area.y),
+    contains(middle(r), x - there.x + area.x, y - there.y + area.y),
   );
   const side = sideAt(there, x);
   return { screen: index, id: side ? null : (hit?.[0] ?? null), side };
@@ -648,8 +646,7 @@ function followPointer(): void {
     // Whoever asked for the whole page wants to use it, and its own buttons are often in that corner.
     const stream = state.streams.find(({ id, fill }) => {
       const { rect } = tiles.get(id) ?? {};
-      if (!fill || !rect || hosts.get(id) !== window) return false;
-      return x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height;
+      return fill && rect && hosts.get(id) === window && contains(rect, x, y);
     });
     const free = !arranging && !panel.covers(x, y) && !bar.covers(x, y);
     const rect = stream && tiles.get(stream.id)?.rect;

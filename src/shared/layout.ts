@@ -5,6 +5,10 @@ export interface Rect {
   height: number;
 }
 
+export function contains({ x, y, width, height }: Rect, atX: number, atY: number): boolean {
+  return atX >= x && atX < x + width && atY >= y && atY < y + height;
+}
+
 const ASPECT = 16 / 9;
 /** In the focus layout, small tiles should stay at least this share of the window's width. */
 const MIN_SMALL_SHARE = 0.22;

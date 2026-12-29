@@ -15,7 +15,7 @@ export const FRAME_MS = 16;
 /** The mark at the edge stands out more when the pointer is this near. */
 const NEAR = 60;
 
-export interface DrawerPlace {
+interface DrawerPlace {
   edge: EdgeSide;
   /** The part of the window along whose edge it slides. */
   area: Rect;

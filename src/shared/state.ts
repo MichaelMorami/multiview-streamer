@@ -23,11 +23,11 @@ import { areShares } from './resize';
 import { isWebUrl, siteOf } from './url';
 
 export const MAX_STREAMS = 16;
-export const MAX_FAVOURITES = 50;
-export const MAX_CLOSED = 20;
+const MAX_FAVOURITES = 50;
+const MAX_CLOSED = 20;
 export const MAX_RECENT = 6;
 /** The app's window and the other screens together. */
-export const MAX_SCREENS = 8;
+const MAX_SCREENS = 8;
 /** Layouts are kept for this many screens that were used at some time. */
 const MAX_KNOWN_SCREENS = 20;
 /** Stands for the screen that the app's own window is on, whichever that is. */
@@ -60,7 +60,7 @@ export interface Stream {
 }
 
 /** How one screen arranges its streams. */
-export interface ScreenLayout {
+interface ScreenLayout {
   layout: Layout;
   /**
    * Sizes set by hand, for each layout and number of streams outside columns, as shares of the
@@ -74,7 +74,7 @@ export interface ScreenLayout {
 }
 
 /** A stream that was removed, with what it takes to put it back as it was. */
-export interface ClosedStream extends Omit<Stream, 'id'> {
+interface ClosedStream extends Omit<Stream, 'id'> {
   index: number;
   main: boolean;
 }

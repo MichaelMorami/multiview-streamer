@@ -2,7 +2,7 @@
 import type { Command, PanelInfo } from '../shared/ipc';
 import { panelOf } from '../shared/state';
 import { hostOf } from '../shared/url';
-import { byId, setIcon, setLabel } from './dom';
+import { byId, DANGEROUS, setIcon, setLabel } from './dom';
 
 const api = window.multiview;
 
@@ -48,8 +48,7 @@ function render(): void {
   } else if (page.status === 'failed') {
     message.textContent = `${hostOf(page.url)} did not load.`;
   } else if (page.status === 'dangerous') {
-    message.textContent =
-      'The app did not open this page. Its site is on a list of dangerous ones, used for scams or malware.';
+    message.textContent = DANGEROUS;
   } else if (page.status === 'asking' && page.blockedUrl) {
     message.textContent = `${hostOf(page.url)} wants to send you to ${hostOf(page.blockedUrl)}, which is another site. The arrow above takes you there.`;
   } else {
