@@ -18,13 +18,21 @@ api.onSnapshot((snapshot) => {
   last = key;
   const button = (type: 'back' | 'forward' | 'toggleMute' | 'reload' | 'streamMenu') => () =>
     void api.send({ type, id: stream.id });
-  const back = iconButton('back', 'Back', button('back'));
-  const forward = iconButton('forward', 'Forward', button('forward'));
+  const back = iconButton(
+    'back',
+    canGoBack ? 'Back' : 'Back: there is no earlier page',
+    button('back'),
+  );
+  const forward = iconButton(
+    'forward',
+    canGoForward ? 'Forward' : 'Forward: there is no later page',
+    button('forward'),
+  );
   back.disabled = !canGoBack;
   forward.disabled = !canGoForward;
   corner.replaceChildren(
-    // Always both, so that a second click on "back" cannot land on "forward".
-    ...(canGoBack || canGoForward ? [back, forward] : []),
+    back,
+    forward,
     iconButton(
       muted ? 'muted' : 'sound',
       muted ? 'Unmute' : 'Mute',

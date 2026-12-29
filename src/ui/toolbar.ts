@@ -46,7 +46,8 @@ interface Control {
   /** With Cmd or Ctrl. */
   key: string;
   command: Command;
-  hidden?: boolean;
+  /** Why it can do nothing now. It is grey then, and its tooltip says this. */
+  off?: string | false;
 }
 
 function controlsOf(snapshot: Snapshot): Record<BarButton, Control> {
@@ -71,14 +72,16 @@ function controlsOf(snapshot: Snapshot): Record<BarButton, Control> {
       label: 'Arrange: move and resize streams',
       key: 'D',
       command: { type: 'arranging', on: true },
-      hidden: !canArrange(state),
+      off:
+        !canArrange(state) &&
+        `Add ${state.streams.length === 0 ? 'streams' : 'another stream'} first`,
     },
     screens: {
       icon: 'screens',
       label: `Screens: ${state.openScreens.length} of ${snapshot.displays}`,
       key: 'Shift+F',
       command: { type: 'chooseScreens' },
-      hidden: snapshot.displays < 2,
+      off: snapshot.displays < 2 && 'Connect another screen to use it too',
     },
     reloadAll: {
       icon: 'reloadAll',
@@ -91,7 +94,7 @@ function controlsOf(snapshot: Snapshot): Record<BarButton, Control> {
       label: 'Reopen the last closed stream',
       key: 'Shift+T',
       command: { type: 'reopen' },
-      hidden: state.closed.length === 0,
+      off: state.closed.length === 0 && 'No stream was closed yet',
     },
     side: {
       icon: top ? 'sideTabs' : 'topTabs',
@@ -185,12 +188,19 @@ function setButtons(next: BarButton[]): void {
   void api.send({ type: 'buttons', buttons: next });
 }
 
+/** Not `disabled`, which would also stop the clicks and drags that take a button out or reorder it. */
+function setOff(element: HTMLElement, label: string, { off }: Control): void {
+  setLabel(element, off ? `${label}\n${off}` : label);
+  if (off) element.setAttribute('aria-disabled', 'true');
+}
+
 function barButton(id: BarButton, control: Control): HTMLElement {
   const label = `${control.label} (${shortcut(control.key)})`;
   let dragged = false;
   const element = iconButton(control.icon, label, () => {
-    if (!dragged) void api.send(control.command);
+    if (!dragged && !control.off) void api.send(control.command);
   });
+  setOff(element, label, control);
   element.dataset.id = id;
   element.addEventListener('contextmenu', (event) => {
     event.preventDefault();
@@ -245,7 +255,7 @@ function row(name: string, content: (Node | string)[], act: () => void, mark: HT
   go.append(...content);
   go.addEventListener('click', act);
   element.append(go, mark);
-  return element;
+  return { element, go };
 }
 
 function drawSites({ favourites, recent }: Snapshot['state']): HTMLElement[] {
@@ -256,29 +266,30 @@ function drawSites({ favourites, recent }: Snapshot['state']): HTMLElement[] {
     const label = starred ? `Remove ${host} from favourites` : `Add ${host} to favourites`;
     const act = send({ type: 'toggleFavourite', url: site });
     const star = iconButton('star', label, act, starred ? 'on' : '');
-    const element = row(`Open ${host} as a new stream`, [host], () => void add(site), star);
+    const { element } = row(`Open ${host} as a new stream`, [host], () => void add(site), star);
     element.classList.toggle('apart', i > 0 && i === favourites.length);
     return element;
   });
 }
 
 function drawControls(all: Record<BarButton, Control>, chosen: BarButton[]): HTMLElement[] {
-  const shown = (Object.entries(all) as [BarButton, Control][]).filter(([, c]) => !c.hidden);
-  return shown.map(([id, control]) => {
+  return (Object.entries(all) as [BarButton, Control][]).map(([id, control]) => {
     const pinned = chosen.includes(id);
     const label = pinned ? 'Take out of the toolbar' : 'Put in the toolbar';
     const flip = () => setButtons(pinned ? chosen.filter((b) => b !== id) : [...chosen, id]);
     const act = () => {
+      if (control.off) return;
       close();
       void api.send(control.command);
     };
     const content = [icon(control.icon), control.label, span('key', shortcut(control.key))];
-    const element = row(
+    const { element, go } = row(
       control.label,
       content,
       act,
       iconButton('pin', label, flip, pinned ? 'on' : ''),
     );
+    setOff(go, control.label, control);
     element.dataset.id = id;
     element.classList.toggle('apart', id === 'reloadAll' || id === 'side');
     return element;
@@ -343,9 +354,7 @@ function render(snapshot: Snapshot): void {
   buttons.hidden = snapshot.arranging;
   moreButton.hidden = snapshot.arranging;
   const all = controlsOf(snapshot);
-  redraw(buttons, [state.buttons, all], () =>
-    state.buttons.filter((id) => !all[id].hidden).map((id) => barButton(id, all[id])),
-  );
+  redraw(buttons, [state.buttons, all], () => state.buttons.map((id) => barButton(id, all[id])));
   redraw(controls, [state.buttons, all], () => drawControls(all, state.buttons));
   redraw(sites, [state.favourites, state.recent], () => drawSites(state));
 }
