@@ -74,13 +74,18 @@ async function open() {
 /** Its pages have to be in the sandbox, or a hostile one could reach the computer. */
 async function checkSandbox() {
   if (windows) return;
-  const renderers = run('bash', ['-c', "pgrep -f -- '--type=renderer' | head -20"]).split('\n');
-  for (const pid of renderers) {
-    const status = readFileSync(`/proc/${pid}/status`, 'utf8');
-    if (!/^Seccomp:\s*2$/m.test(status)) throw new Error('A page runs without the sandbox');
+  const pages = run('pgrep', ['-f', '^/opt/MultiView Streamer/.*--type=renderer']).split('\n');
+  let checked = 0;
+  for (const pid of pages) {
+    if (!existsSync(`/proc/${pid}/status`)) continue;
+    const [status, command] = ['status', 'cmdline'].map((f) =>
+      readFileSync(`/proc/${pid}/${f}`, 'utf8'),
+    );
+    if (!/^Seccomp:\s*2$/m.test(status) || command.includes('--no-sandbox'))
+      throw new Error('A page runs without the sandbox');
+    checked++;
   }
-  const commands = run('bash', ['-c', 'ps -eo args | grep -- multiview-streamer']);
-  if (commands.includes('--no-sandbox')) throw new Error('The app runs without the sandbox');
+  if (!checked) throw new Error('No page was found to check');
 }
 
 async function installAndOpen() {

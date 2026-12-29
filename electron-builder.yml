@@ -28,6 +28,17 @@ mac:
       arch: [arm64, x64]
     - target: zip
       arch: [arm64, x64]
+    - target: pkg
+      arch: [arm64, x64]
+pkg:
+  # Into the Applications folder of the user, which needs no administrator, and lets the app update itself.
+  # What an installer puts in place has no download mark, which can freeze an app that is not notarized.
+  allowAnywhere: false
+  allowCurrentUserHome: true
+  allowRootDirectory: false
+  # Always there, and not over a copy that is somewhere else.
+  isRelocatable: false
+  isVersionChecked: false
 win:
   target:
     - target: nsis
@@ -49,6 +60,9 @@ linux:
   # too late to choose this.
   executableArgs: [--ozone-platform=x11]
   icon: build/icons
+  desktop:
+    # What its windows call themselves, so that the dock shows them under the app's own icon.
+    entry: { StartupWMClass: multiview-streamer }
   # No AppImage: where the system does not allow the browser engine's sandbox, as on Ubuntu, those start
   # without it and do not say so. The package brings the permission along.
   target:
