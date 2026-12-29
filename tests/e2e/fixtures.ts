@@ -26,6 +26,20 @@ const PLAYER = `<!doctype html><title>Player</title><body style="margin:0">
   window.stream = c.captureStream(25); v.srcObject = stream;
 </script>`;
 
+/**
+ * An upright video whose site, as YouTube does, sizes and places the player anew whenever the window
+ * changes, and moves what is around it.
+ */
+const UPRIGHT = PLAYER.replace('width="320" height="180"', 'width="180" height="320"').replace(
+  '<script>',
+  `<script>
+  addEventListener('resize', () => {
+    Object.assign(v.style, { left: '0px', top: '0px', width: innerHeight * 0.5 + 'px', height: innerHeight * 0.9 + 'px' });
+    v.parentNode.style.transform = 'translateX(30px)';
+  });
+</script><script>`,
+);
+
 /** A live stream that stops sending: two seconds of video in a buffer that is never ended. */
 const FREEZES = `<!doctype html><title>Freezes</title><body style="margin:0">
 <video id="v" muted style="width:400px;height:225px"></video><canvas id="c" width="320" height="180" hidden></canvas>
@@ -181,6 +195,7 @@ export interface Site {
   gone: string;
   freezes: string;
   stubborn: string;
+  upright: string;
   adverts: string;
   adLists: string;
   dangerList: string;
@@ -241,6 +256,7 @@ async function serve(): Promise<{ server: Server; site: Site }> {
       '/player': PLAYER,
       '/freezes': FREEZES,
       '/stubborn': STUBBORN,
+      '/upright': UPRIGHT,
       '/still': STILL,
       '/dark': DARK,
       '/refuses': page('')
@@ -298,6 +314,7 @@ async function serve(): Promise<{ server: Server; site: Site }> {
       gone: `${own}/gone`,
       freezes: `${own}/freezes`,
       stubborn: `${own}/stubborn`,
+      upright: `${own}/upright`,
       refuses: `${own}/refuses`,
       dark: `${own}/dark`,
       still: `${own}/still`,

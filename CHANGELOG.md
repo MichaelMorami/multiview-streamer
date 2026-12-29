@@ -28,6 +28,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com), plus a sectio
 - The first window of a new installation shows what the app is for.
 - On a Mac, the menu bar has **Help** too.
 
+### Fixed
+
+- On YouTube, a video could jump to the left and shrink when its tile changed size, such as after closing the other
+  streams. It was easiest to see with Shorts.
+
 ### Broken or limited
 
 - The practice matches are drawings without sound, so the tour cannot let you hear the difference between the sound options.
