@@ -61,7 +61,7 @@ others_work() {
 }
 
 release() {
-  local version=$1 commit=$2 tag="v$1" files=() file arch kind flags=() others=''
+  local version=$1 commit=$2 tag="v$1" files=() file arch flags=() others=''
   echo "=== $tag"
   git worktree add --quiet --detach "$work/source" "$commit"
   cd "$work/source"
@@ -75,8 +75,10 @@ release() {
 
   # Every release is for both kinds of Mac.
   for arch in arm64 x64; do
-    for kind in dmg zip; do
-      file="release/MultiView-Streamer-$version-$arch.$kind"
+    file="release/MultiView-Streamer-$version-$arch.dmg"
+    # Later versions have an installer in its place.
+    if grep -q '^pkg:' electron-builder.yml; then file="release/MultiView-Streamer-$arch.pkg"; fi
+    for file in "$file" "release/MultiView-Streamer-$version-$arch.zip"; do
       [ -s "$file" ] || fail "$file is missing."
       files+=("$file")
     done

@@ -23,9 +23,8 @@ mac:
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
   target:
-    # x64 is for Macs with an Intel processor.
-    - target: dmg
-      arch: [arm64, x64]
+    # x64 is for Macs with an Intel processor. The app updates itself with the zip, and install-mac.sh
+    # uses it too. No dmg: macOS can freeze an app that came out of one.
     - target: zip
       arch: [arm64, x64]
     - target: pkg

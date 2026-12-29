@@ -226,10 +226,24 @@ into a folder beside the app, where it is checked and unpacked. A running app st
 small script waits until it has quit and then trades the two with renames. That happens at "Restart to update"
 or at the next normal quit, never during a match.
 
+On Windows the download is the installer itself, which waits for the app to quit and shows nothing. On Linux, replacing
+a package takes an administrator, so the app only opens the download page. `update.json` has the files for macOS at its top,
+where versions up to 0.5.0 look, and the others under `systems`.
+
 Stable versions offer only stable ones. An alpha or beta turns on "Include Alpha and Beta Versions"
 in the app menu, which stays on until the user turns it off. A version for a newer macOS than the user has is not
 offered. A copy that its user cannot change, such as one in `/Applications` without admin rights, says how to
 install one that updates itself. Builds without a key, such as `npm start`, do not look for updates.
+
+## Installers
+
+- **Windows:** one click, for the user's own account. Not for ARM computers in particular: they run it through
+  Windows's own translation.
+- **Mac:** a package that installs into `~/Applications`. macOS freezes some apps that a browser downloaded and Apple did
+  not check. What an installer puts in place carries no download mark, so it opens normally after one approval.
+- **Linux:** a `.deb`. Not an AppImage: on Ubuntu those start without the browser engine's sandbox and do not say so. The
+  app is started with `--ozone-platform=x11`, because under Wayland an app cannot know where the pointer is, which
+  the hidden toolbar, the stats panel and the buttons on streams need.
 
 ## Tests
 
@@ -239,6 +253,9 @@ install one that updates itself. Builds without a key, such as `npm start`, do n
   A second screen is imitated, so only a Mac with two shows how macOS treats full screen there.
   The shortcuts are pressed on Linux and Windows only. macOS is expected to keep simulated keys from the menu, which is untested.
 - CI runs the unit tests on Linux, and `tests/e2e` on Linux and Windows, for every pull request.
+- CI also makes the Windows and Linux installers and tries them as a user would (`test-installer.mjs`): install, open,
+  stay open, remove, on Windows also let an older copy update itself, and on Linux check that pages are in the sandbox.
+  After a release, `published.yml` repeats it with the published files, and the release script waits for that.
 - `npm run test:mac` covers what only a Mac can show: the same tests there, the packaged app's
   signature, whether it starts, and whether an older copy updates itself to it (`test-update.mjs`). That app was never downloaded, so this cannot show how macOS
   treats a browser download, which it has frozen at the start (see the README). The Intel app is started through Rosetta where possible, which

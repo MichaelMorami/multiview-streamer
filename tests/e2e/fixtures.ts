@@ -304,6 +304,16 @@ export const test = base.extend<{ site: Site; mv: App }>({
           MV_UPDATE_KEY: site.updates.key,
         },
       });
+      // Electron shows a window about an error in the main process and waits, which looks like a freeze.
+      app.process().stderr?.on('data', (text) => {
+        if (`${text}`.includes('Uncaught in the app')) console.error(`${text}`);
+      });
+      await app.evaluate(() => {
+        process.on('uncaughtException', (error) => {
+          console.error('Uncaught in the app:', error);
+          process.exit(70);
+        });
+      });
       // Streams restored at start count as windows too, and one of them can be the first.
       const isUi = (p: Page) => p.url().endsWith('/index.html');
       const ui =

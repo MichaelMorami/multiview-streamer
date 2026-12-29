@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com), plus a sectio
 
 ## [Unreleased]
 
+### Added
+
+- **Windows and Linux.** An installer for Windows 10 and 11, which needs no administrator, and a package for Ubuntu, Debian
+  and the like. On Windows the app updates itself as on the Mac. On Linux it says when there is a new version.
+- **A Mac installer to double-click**, so that nobody needs Terminal. macOS wants one approval in System Settings.
+
 ### Changed
 
 - On Windows and Linux, the menu bar is out of the way until you press Alt. It now has **Help**, with the version.
@@ -11,10 +17,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com), plus a sectio
 ### Fixed
 
 - On Windows with enlarged text, dragging the window by the toolbar could make it grow.
+- The app no longer stops with an error when another program, such as a virus scanner, holds on to its settings file.
 
 ### Security
 
 - On Windows and Linux, the engine no longer fetches a spelling dictionary from Google.
+
+### Broken or limited
+
+- Neither Microsoft nor Apple knows this project, so both warn at the installation. The README says what to click. Windows
+  computers with Smart App Control on refuse the app altogether.
+- Windows and Linux were tested by machines, not yet by people, and several screens only on a Mac.
+- Linux with ARM processors, and distributions that cannot use `.deb` files, have no installer.
 
 ## [0.5.0] - 2026-12-29
 
