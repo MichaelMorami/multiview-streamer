@@ -45,7 +45,13 @@ main() {
   found=$(perl -MJSON::PP -0777 -e '
     my ($version, $arch, $file) = @ARGV;
     open my $in, "<", $file or die;
-    for my $release (@{ decode_json(<$in>) }) {
+    # GitHub lists by date, so a fix to a stable version can come before a newer alpha.
+    # "stable" sorts after "alpha" and "beta".
+    my $order = sub {
+      my ($numbers, $stage) = split /-/, $_[0]{tag_name} =~ s/^v//r, 2;
+      join " ", map { /^\d+$/ ? sprintf "%09d", $_ : $_ } split(/\./, $numbers), split(/\./, $stage // "stable");
+    };
+    for my $release (sort { $order->($b) cmp $order->($a) } @{ decode_json(<$in>) }) {
       next if $release->{draft} || ($version ne "" && $release->{tag_name} ne "v$version");
       for my $asset (@{ $release->{assets} }) {
         next unless $asset->{name} =~ /-\Q$arch\E\.zip$/;

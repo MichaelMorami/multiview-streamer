@@ -1,7 +1,8 @@
 #!/bin/bash
 # Tests, packages, tags and publishes every version on main that is newer than the last one published,
 # oldest first, and checks that the published version installs and opens.
-# With a version, such as "npm run release 0.4.0-alpha.2", only that one. Run on a Mac.
+# With a version, such as "npm run release 0.4.0-alpha.2", only that one. A fix to a stable version, such as
+# 0.6.1, may also be on a branch of its own, stable/0.6. Run on a Mac.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 fail() { echo "Stopped: $1" >&2; exit 1; }
@@ -11,23 +12,40 @@ here=$PWD
 
 command -v gh >/dev/null || fail 'the GitHub CLI is missing. Install it from https://cli.github.com'
 gh auth status --hostname github.com >/dev/null 2>&1 || fail 'sign in first with: gh auth login'
-git fetch --quiet --tags origin main
-main=$(git rev-parse FETCH_HEAD)
-published=$(git ls-remote --tags origin)
-
-# A version is everything merged up to the point where the next one starts.
+# Finds the versions on a branch. A version is everything merged up to the point where the next one starts.
 versions=() commits=()
-while read -r commit; do
-  version=$(git show "$commit:package.json" | node -p 'JSON.parse(fs.readFileSync(0)).version')
-  last=$((${#versions[@]} - 1))
-  if [ "$last" -ge 0 ] && [ "${versions[$last]}" = "$version" ]; then
-    commits[last]=$commit
-  else
-    versions+=("$version") commits+=("$commit")
+find_versions() {
+  local head commit version last
+  git fetch --quiet --tags origin "$1"
+  head=$(git rev-parse FETCH_HEAD)
+  versions=() commits=()
+  while read -r commit; do
+    version=$(git show "$commit:package.json" | node -p 'JSON.parse(fs.readFileSync(0)).version')
+    last=$((${#versions[@]} - 1))
+    if [ "$last" -ge 0 ] && [ "${versions[$last]}" = "$version" ]; then
+      commits[last]=$commit
+    else
+      versions+=("$version") commits+=("$commit")
+    fi
+  done < <(git log --first-parent --reverse --format=%H "$head" -- | while read -r c; do
+    git cat-file -e "$c:scripts/release.sh" 2>/dev/null && echo "$c"
+  done)
+}
+
+branch=main
+find_versions main
+if [[ $only =~ ^([0-9]+\.[0-9]+)\.[1-9][0-9]*$ ]] && [[ " ${versions[*]} " != *" $only "* ]]; then
+  fixes=stable/${BASH_REMATCH[1]}
+  if [ -n "$(git ls-remote --heads origin "refs/heads/$fixes")" ]; then
+    branch=$fixes
+    find_versions "$branch"
   fi
-done < <(git log --first-parent --reverse --format=%H "$main" -- | while read -r c; do
-  git cat-file -e "$c:scripts/release.sh" 2>/dev/null && echo "$c"
-done)
+fi
+
+published=$(git ls-remote --tags origin)
+newest_stable=$(grep -oE 'refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$' <<< "$published" | sed 's|.*/v||' | sort -V | tail -1) || true
+# Whether the first of two versions without "-alpha" and the like is the newer one.
+is_newer() { [ "$1" != "$2" ] && [ "$(printf '%s\n' "$1" "$2" | sort -V | tail -1)" = "$1" ]; }
 
 # Apps accept only updates that are signed with this Mac's key, and builds get its public half.
 if [ -f "$HOME/.config/multiview-streamer/update-key.pem" ]; then
@@ -109,7 +127,11 @@ release() {
   # The work log reads the tag, so make it here first. Publishing creates it on GitHub.
   git tag --force "$tag" "$commit" >/dev/null
   # An alpha or beta must not become the "latest release" that the README links to.
-  case $version in *-*) flags=(--prerelease) ;; esac
+  # Neither must a stable version that is older than the newest one.
+  case $version in
+    *-*) flags=(--prerelease) ;;
+    *) if [ -n "$newest_stable" ] && is_newer "$newest_stable" "$version"; then flags=(--latest=false); fi ;;
+  esac
   if ! {
     printf '\n### Work log\n\n%s\n' "$(node scripts/worklog.mjs summary "$tag")" >> "$work/notes.md" &&
       node scripts/worklog.mjs report > "$work/worklog.csv" &&
@@ -157,10 +179,21 @@ for i in "${!versions[@]}"; do
   if grep -q "refs/tags/v$version\$" <<< "$published"; then continue; fi
   chosen+=("$i")
 done
-[ "${#chosen[@]}" -gt 0 ] || fail "nothing to publish${only:+: $only is already out or not on main}."
+[ "${#chosen[@]}" -gt 0 ] || fail "nothing to publish${only:+: $only is already out or not on $branch}."
+
+# People who get a fix in a stable version must not lose it again with the next alpha.
+for i in "${chosen[@]}"; do
+  version=${versions[$i]}
+  if [ -n "$newest_stable" ] && is_newer "${version%%-*}" "$newest_stable" &&
+    ! git merge-base --is-ancestor "v$newest_stable" "${commits[$i]}"; then
+    fail "v$version lacks the fixes in v$newest_stable. Merge the branch stable/${newest_stable%.*} into $branch, with a
+new version number. See \"An urgent fix\" in CONTRIBUTING.md. If a later version already has the fixes, name that
+one: npm run release <version>"
+  fi
+done
 
 # Installed apps trust whatever is signed here, so somebody has to look at what that is. What is shown
-# is what gets built, even if main changes in the meantime.
+# is what gets built, even if $branch changes in the meantime.
 for i in "${chosen[@]}"; do
   since=''
   if previous=$(git describe --tags --abbrev=0 --match 'v*' "${commits[$i]}" 2>/dev/null); then

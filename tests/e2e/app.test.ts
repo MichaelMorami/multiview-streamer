@@ -76,23 +76,46 @@ test('keeps a video in the middle when its site sizes it again', async ({ mv, si
   await expect.poll(() => mv.inFrame('/upright', VIDEO_BOX)).toBe('0,0,0,0');
 });
 
+/** What can be seen in the middle of a tile. Videos have a colour there, and what covers or replaces them is grey or black. */
+const middleOf = (mv: App, path: string) =>
+  mv.app.evaluate(async ({ webContents }, path) => {
+    const page = webContents.getAllWebContents().find((w) => w.getURL().endsWith(path));
+    const image = await page?.capturePage().catch(() => null);
+    if (!image || image.isEmpty()) return 'nothing';
+    const { width, height } = image.getSize();
+    const [b = 0, g = 0, r = 0] = image
+      .crop({ x: width >> 1, y: height >> 1, width: 1, height: 1 })
+      .toBitmap();
+    return Math.max(r, g, b) - Math.min(r, g, b) > 60 ? 'video' : 'something else';
+  }, path);
+
 test('shows the video above adverts that insist on covering it', async ({ mv, site }) => {
   await mv.add(site.stubborn);
-  const middle = () =>
-    mv.app.evaluate(async ({ webContents }) => {
-      const page = webContents.getAllWebContents().find((w) => w.getURL().endsWith('/stubborn'));
-      const image = await page?.capturePage().catch(() => null);
-      if (!image || image.isEmpty()) return 'nothing';
-      const { width, height } = image.getSize();
-      const [b = 0, g = 0, r = 0] = image
-        .crop({ x: width >> 1, y: height >> 1, width: 1, height: 1 })
-        .toBitmap();
-      return Math.max(r, g, b) - Math.min(r, g, b) > 60 ? 'video' : 'advert';
-    });
+  const middle = () => middleOf(mv, '/stubborn');
   await expect.poll(middle).toBe('video');
 
   await mv.inTab(0, 'Show the Whole Page');
-  await expect.poll(middle).toBe('advert');
+  await expect.poll(middle).toBe('something else');
+});
+
+test('keeps showing a video that its site moves within the page', async ({ mv, site }) => {
+  await mv.add(site.upright);
+  await expect.poll(() => mv.inFrame('/upright', VIDEO_BOX)).toBe('0,0,0,0');
+
+  // YouTube does this while the video plays, when the tile becomes narrow or wide.
+  await mv.inFrame(
+    '/upright',
+    `document.body.append(document.createElement('main'));
+    document.querySelector('main').append(v); v.play(); 1`,
+  );
+  const marked = (where: string) =>
+    mv.inFrame(
+      '/upright',
+      `document.querySelector('${where}').hasAttribute('data-multiview-path')`,
+    );
+  await expect.poll(() => marked('main')).toBe(true);
+  expect(await marked('div')).toBe(false);
+  await expect.poll(() => middleOf(mv, '/upright')).toBe('video');
 });
 
 test('refuses requests to advert addresses, unless they are allowed', async ({ mv, site }) => {
@@ -708,6 +731,24 @@ test('lets go of a stream when the system interrupts the drag', async ({ mv, sit
   });
   expect(state).toEqual([true, false, '']);
   await expect(board.locator('#landing')).toBeHidden();
+});
+
+test('moves only the held stream when another one hears of the drag', async ({ mv, site }) => {
+  for (const url of [site.match, site.other]) await mv.add(url);
+  const board = await mv.arrange();
+  // All at once, because the test machine's own pointer can break up a drag.
+  const places = await board.locator('.tile').evaluateAll((tiles) => {
+    const [held, other] = tiles as [HTMLElement, HTMLElement];
+    const send = (to: HTMLElement, type: string, x: number) =>
+      to.dispatchEvent(new PointerEvent(type, { pointerId: 1, clientX: x, clientY: 300 }));
+    held.setPointerCapture = () => {};
+    send(held, 'pointerdown', 300);
+    send(other, 'pointermove', 303);
+    const during = [held.style.translate, other.style.translate];
+    send(other, 'pointerup', 303);
+    return [...during, held.style.translate, other.style.translate];
+  });
+  expect(places).toEqual(['3px', '', '', '']);
 });
 
 test('resizes streams by dragging their edges, remembers it and resets it', async ({
