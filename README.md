@@ -105,13 +105,12 @@ On Windows and Linux, press Ctrl where this says Cmd.
 ![The same window with tabs at the side and a page with live scores kept open at the right](docs/pictures/side-tabs-stats.png)
 
 **A stream's menu** opens with a right click on its tab, or with the three dots on the tab or in the corner of the
-stream. The corner has buttons while the pointer moves over a stream that shows only its video.
-Back and forward join them once you have followed a link in the page. A tab shows a round
+stream. The corner has buttons while the pointer moves over a stream that shows only its video. A tab shows a round
 arrow when its stream is dead. Click that to reload it at once.
 
 **The toolbar** has the buttons you want. The three dots at its end list them all: the pin puts one in the toolbar or
 takes it out, and you can drag those in the toolbar to reorder them. Tabs at the side can be made wider or narrower at
-their edge. A hidden toolbar slides out when the pointer rests at its edge, where a faint mark shows.
+their edge. A grey button cannot do anything now, and its tooltip says why. A hidden toolbar slides out when the pointer rests at its edge, where a faint mark shows.
 
 With several screens, the main stream first stays in the app's window and the others share the rest.
 In **Arrange**, drag a stream to another screen to add it there, or onto the middle of a stream to

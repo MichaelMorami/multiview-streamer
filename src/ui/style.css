@@ -67,7 +67,7 @@ input:focus-visible {
   background: #343c48;
   color: #fff;
 }
-.icon:disabled {
+.icon:is(:disabled, [aria-disabled="true"]) {
   background: none;
   color: #525b68;
 }

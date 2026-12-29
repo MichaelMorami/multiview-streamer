@@ -110,7 +110,9 @@ view of its own above the streams, because it can lie over them.
   page wants to go elsewhere. The rest is in the stream's menu, behind the three dots on the tab under the pointer, a
   right click, or the corner of the stream. That menu starts with the real address, because pages choose their names.
 - **Buttons.** The list behind the three dots has every control and a pin for each. `buttons` in the state holds the
-  pinned ones in order, for all screens.
+  pinned ones in order, for all screens. A control that can do nothing now is grey, and its tooltip says why. It does not
+  disappear, because then nobody would know that it exists or where to look for it. A grey one can still be dragged,
+  pinned and taken out.
 
   ![The list behind the three dots, with a shortcut and a pin for each control](pictures/controls.png)
 
@@ -125,12 +127,10 @@ moves up when the menu bar leaves.
 **On Windows and Linux** the window keeps the system's title bar, and Alt shows the menu bar, which costs no room
 otherwise.
 
-`corner.ts` puts mute, reload and the menu on the stream under the pointer, until the pointer has rested for two
+`corner.ts` puts back, forward, mute, reload and the menu on the stream under the pointer, until the pointer has rested for two
 seconds. A stream that shows its whole page gets none, because sites have their own buttons there.
 
-Back and forward join them once a stream has been on more than one page. Most streams never are, and then the two would
-only take room. They come in at the left, so the other buttons keep their places, and always as a pair, so a second
-click on "back" never lands on "forward". They are in the stream's menu too, and a stream that failed
+Back and forward are grey while there is no page to go to. They are in the stream's menu too, and a stream that failed
 or asks about another site offers "Go back" in its place. `step()` in `tile.ts` uses the engine's own history of the tile,
 which skips pages that sent the user on without a click. When a link turns out to be dead, the app returns to the page
 with the link by itself, also as a step back. The history is not kept after a restart.

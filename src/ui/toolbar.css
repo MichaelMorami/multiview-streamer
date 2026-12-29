@@ -124,6 +124,10 @@ input:focus-visible {
   min-width: 0;
   background: none;
 }
+.row [aria-disabled="true"],
+.row [aria-disabled="true"] .key {
+  color: #6d7785;
+}
 .row .icon {
   height: 28px;
 }

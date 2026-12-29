@@ -2,9 +2,7 @@ import type { BrowserWindow, WebContents, WebContentsView } from 'electron';
 import { contains, type Rect } from '../shared/layout';
 import { appPage, type PageHost } from './page';
 
-const SIZE = { width: 94, height: 30 };
-/** With back and forward, which a stream gets once it has been on more than one page. */
-const WIDE = { width: 152, height: 30 };
+const SIZE = { width: 152, height: 30 };
 const GAP = 8;
 /** They leave when the pointer has not moved for this long, as the controls of players do. */
 const IDLE_MS = 2_000;
@@ -37,7 +35,7 @@ export class Corner {
    */
   follow(
     at: { x: number; y: number },
-    under: { id: string; rect: Rect; steps: boolean } | null,
+    under: { id: string; rect: Rect } | null,
     stay = false,
   ): boolean {
     const now = Date.now();
@@ -48,9 +46,7 @@ export class Corner {
     const wanted = under && (stay || onButtons || now - this.movedAt < IDLE_MS) ? under : null;
     if (wanted) {
       const { x, y, width } = wanted.rect;
-      const size = wanted.steps ? WIDE : SIZE;
-      const next = { ...size, x: x + width - size.width - GAP, y: y + GAP };
-      // The right end stays where it is, so another width is also another x.
+      const next = { ...SIZE, x: x + width - SIZE.width - GAP, y: y + GAP };
       if (next.x !== rect.x || next.y !== rect.y || !this.stream) this.view.setBounds(next);
       this.rect = next;
     }

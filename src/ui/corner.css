@@ -4,8 +4,7 @@ body {
 }
 #corner {
   display: flex;
-  /* Until the view has grown for back and forward, the others stay in place. */
-  justify-content: flex-end;
+  justify-content: center;
   gap: 1px;
   height: 100vh;
   padding: 3px;

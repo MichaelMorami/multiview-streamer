@@ -691,9 +691,8 @@ function followPointer(): void {
     const shown = window === win ? tourCorner() : null;
     const free = !arranging && !panel.covers(x, y) && !bar.covers(x, y);
     const id = shown ?? (free ? stream?.id : undefined);
-    const tile = id && tiles.get(id);
-    const under = tile ? { id, rect: tile.rect, steps: tile.canStep(-1) || tile.canStep(1) } : null;
-    if (corner.follow({ x, y }, under, !!shown)) changed = true;
+    const rect = id && tiles.get(id)?.rect;
+    if (corner.follow({ x, y }, rect ? { id, rect } : null, !!shown)) changed = true;
   }
   if (changed) publish();
 }

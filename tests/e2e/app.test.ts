@@ -314,16 +314,15 @@ test('lets the user choose and order the buttons of the toolbar', async ({ mv, s
   for (const url of [site.match, site.other]) await mv.add(url);
   // The page can arrive later than the clicks below, and its visits are counted there.
   await expect.poll(() => site.hits('/match')).toBe(1);
-  // The one for screens shows only on a computer that has several.
   const ids = () =>
     mv.bar
-      .locator('#buttons button:not([data-id="screens"])')
+      .locator('#buttons button')
       .evaluateAll((all) => all.map((b) => (b as HTMLElement).dataset.id).join());
-  await expect.poll(ids).toBe('layout,sound,arrange');
+  await expect.poll(ids).toBe('layout,sound,arrange,screens');
   await mv.bar.locator('#more').click();
   const row = mv.bar.locator('#controls [data-id="reloadAll"]');
   await row.getByRole('button', { name: 'Put in the toolbar' }).click();
-  await expect.poll(ids).toBe('layout,sound,arrange,reloadAll');
+  await expect.poll(ids).toBe('layout,sound,arrange,screens,reloadAll');
   await expect(row.getByRole('button', { name: 'Take out of the toolbar' })).toBeVisible();
   await mv.bar.keyboard.press('Escape');
   await expect(mv.bar.locator('#more-list')).toBeHidden();
@@ -339,16 +338,42 @@ test('lets the user choose and order the buttons of the toolbar', async ({ mv, s
     await mv.bar.mouse.down();
     await mv.bar.mouse.move(to.x + 4, to.y + 10, { steps: 4 });
     await mv.bar.mouse.up();
-    await expect.poll(ids, { timeout: 3_000 }).toBe('reloadAll,layout,sound,arrange');
+    await expect.poll(ids, { timeout: 3_000 }).toBe('reloadAll,layout,sound,arrange,screens');
   });
   // Letting go was not a click.
   expect(site.hits('/match')).toBe(1);
   await button(mv.bar, 'sound').click({ button: 'right' });
-  await expect.poll(ids).toBe('reloadAll,layout,arrange');
+  await expect.poll(ids).toBe('reloadAll,layout,arrange,screens');
   await mv.restart();
-  await expect.poll(ids).toBe('reloadAll,layout,arrange');
+  await expect.poll(ids).toBe('reloadAll,layout,arrange,screens');
   await button(mv.bar, 'reloadAll').click();
   await expect.poll(() => site.hits('/match')).toBeGreaterThan(2);
+});
+
+test('greys out what cannot be used now, and says why', async ({ mv, site }) => {
+  const arrange = button(mv.bar, 'arrange');
+  const row = (id: string) => mv.bar.locator(`#controls [data-id="${id}"] button`).first();
+  await expect(arrange).toBeDisabled();
+  await expect(arrange).toHaveAttribute('title', /Add streams first/);
+  await mv.add(site.match);
+  await expect(arrange).toHaveAttribute('title', /Add another stream first/);
+  await arrange.click({ force: true });
+  await mv.bar.locator('#more').click();
+  await expect(row('reopen')).toBeDisabled();
+  await expect(row('reopen')).toHaveAttribute('title', /No stream was closed yet/);
+  await row('arrange').click({ force: true });
+  await expect(mv.bar.locator('#more-list')).toBeVisible();
+  expect((await mv.snapshot()).arranging).toBe(false);
+  await mv.bar.keyboard.press('Escape');
+
+  await mv.add(site.other);
+  await expect(arrange).toBeEnabled();
+  await closeTab(mv.bar, 1);
+  await expect(arrange).toBeDisabled();
+  await expect(row('reopen')).not.toHaveAttribute('aria-disabled');
+  // It can still be taken out of the toolbar.
+  await arrange.click({ button: 'right', force: true });
+  await expect(arrange).toHaveCount(0);
 });
 
 test('shows buttons on the stream under the pointer, and none on a page shown whole', async ({
@@ -413,7 +438,9 @@ test('goes back and forward in a stream, and only offers that once there is some
 
   await expect.poll(now).toBe('/,ready');
   await click('Reload');
-  await expect(corner.getByRole('button')).toHaveCount(3);
+  const step = (name: RegExp) => corner.getByRole('button', { name });
+  await expect(step(/^Back: there is no/)).toBeDisabled();
+  await expect(step(/^Forward: there is no/)).toBeDisabled();
   await expect.poll(now).toBe('/,ready');
 
   await follow('/scores');
@@ -422,8 +449,8 @@ test('goes back and forward in a stream, and only offers that once there is some
   await click('Reload');
   await expect.poll(() => site.hits('/scores')).toBe(2);
   await expect.poll(now).toBe('/scores,ready,back');
-  await expect(corner.getByRole('button')).toHaveCount(5);
-  await expect(corner.getByRole('button', { name: 'Forward' })).toBeDisabled();
+  await expect(step(/^Back$/)).toBeEnabled();
+  await expect(step(/^Forward/)).toBeDisabled();
   await click('Back');
   await expect.poll(now).toBe('/,ready,forward');
   await click('Reload');
@@ -682,7 +709,6 @@ const toColumn = (page: Page, id: string, to: 'left' | 'right' | null) =>
   page.evaluate((c) => window.multiview.send({ type: 'column', ...c }), { id, to });
 
 test('swaps two streams that are dragged onto each other', async ({ mv, site }) => {
-  await expect(mv.bar.getByRole('button', { name: 'Arrange' })).toBeHidden();
   for (const url of [site.match, site.other, site.other]) await mv.add(url);
   const before = await mv.snapshot();
   const [main, second, third] = before.state.streams.map((s) => s.id) as [string, string, string];
@@ -1162,8 +1188,9 @@ test('fills a second screen, trades streams with it, and copes without it', asyn
   await expect.poll(() => mv.inFrame('/player', VIDEO_BOX)).toBe('0,0,0,0');
   const screens = button(mv.bar, 'screens');
   await plug(false);
-  await expect(screens).toBeHidden();
+  await expect(screens).toBeDisabled();
   await plug(true);
+  await expect(screens).toBeEnabled();
   await expect(screens).toHaveAttribute('title', /^Screens: 1 of 2/);
   await pick('Second');
   await expect(screens).toHaveAttribute('title', /^Screens: 2 of 2/);

@@ -2,6 +2,18 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), plus a section on what is broken.
 
+## [0.6.0-alpha.5] - 2026-12-29
+
+### Changed
+
+- **Buttons that cannot do anything now are grey instead of missing**, and their tooltip says why: Arrange with a single
+  stream, Screens with a single screen, Reopen before a stream was closed, and back and forward in the corner of a stream
+  before you have followed a link.
+
+### Broken or limited
+
+- Nothing known.
+
 ## [0.6.0-alpha.4] - 2026-12-29
 
 ### Added
