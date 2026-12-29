@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import type { Rect } from '../../src/shared/layout';
-import { type App, barOf, expect, test } from './fixtures';
+import { type App, barOf, expect, test, untilDone } from './fixtures';
 
 const VIDEO_BOX = `(() => { const r = document.querySelector('video').getBoundingClientRect();
   return [r.x, r.y, r.width - innerWidth, r.height - innerHeight].map(Math.round).join(); })()`;
@@ -555,9 +555,6 @@ test('leaves a playing stream, and a page shown whole, alone', async ({ mv, site
 /** What dragging a stream there while arranging does. */
 const toColumn = (page: Page, id: string, to: 'left' | 'right' | null) =>
   page.evaluate((c) => window.multiview.send({ type: 'column', ...c }), { id, to });
-
-/** The real pointer of the test machine rests on the window, and now and then it breaks up a drag. */
-const untilDone = (attempt: () => Promise<void>) => expect(attempt).toPass({ timeout: 20_000 });
 
 test('swaps two streams that are dragged onto each other', async ({ mv, site }) => {
   await expect(mv.bar.getByRole('button', { name: 'Arrange' })).toBeHidden();
