@@ -62,6 +62,20 @@ test('enlarges a video in a frame from another site, and gives the page back', a
   );
 });
 
+test('keeps a video in the middle when its site sizes it again', async ({ mv, site }) => {
+  await mv.add(site.upright);
+  await mv.add(site.other);
+  await expect.poll(() => mv.inFrame('/upright', VIDEO_BOX)).toBe('0,0,0,0');
+  const width = () => mv.inFrame<number>('/upright', 'innerWidth');
+  const shared = await width();
+
+  await closeTab(mv.bar, 1);
+  await expect.poll(width).toBeGreaterThan(shared);
+  const own = `document.querySelector('video').style.left`;
+  await expect.poll(() => mv.inFrame('/upright', own)).toBe('0px');
+  await expect.poll(() => mv.inFrame('/upright', VIDEO_BOX)).toBe('0,0,0,0');
+});
+
 test('shows the video above adverts that insist on covering it', async ({ mv, site }) => {
   await mv.add(site.stubborn);
   const middle = () =>

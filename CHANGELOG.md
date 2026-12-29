@@ -2,6 +2,13 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), plus a section on what is broken.
 
+## [Unreleased]
+
+### Fixed
+
+- On YouTube, a video could jump to the left and shrink when its tile changed size, such as after closing the other
+  streams. It was easiest to see with Shorts.
+
 ## [0.6.0-alpha.1] - 2026-12-29
 
 ### Added
