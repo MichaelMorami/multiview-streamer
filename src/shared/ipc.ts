@@ -3,6 +3,7 @@ import type { Side } from './columns';
 import type { Rect } from './layout';
 import type { Edge } from './resize';
 import type { AppState, Layout, SoundMode } from './state';
+import type { Tour } from './tour';
 import type { UpdateInfo } from './update';
 
 export type TileStatus = 'loading' | 'ready' | 'reconnecting' | 'failed' | 'asking' | 'dangerous';
@@ -59,6 +60,8 @@ export interface Snapshot {
   fullScreen: boolean;
   /** A newer version of the app, if there is one. */
   update: UpdateInfo | null;
+  /** Only in the app's own window. */
+  tour: Tour | null;
   platform: string;
 }
 
@@ -88,7 +91,7 @@ export type Command =
   | { type: 'streamMenu'; id: string }
   | { type: 'openAdd' | 'reloadAll' | 'reopen' }
   /** The toolbar's page covers the window while it shows a list. */
-  | { type: 'barCover'; on: boolean }
+  | { type: 'barCover'; on: boolean; list?: 'add' | 'more' }
   | { type: 'barShow' }
   /** The user drags the window by the toolbar, until it is off again. */
   | { type: 'windowDrag'; on: boolean }
@@ -112,6 +115,10 @@ export type Command =
   /** While the user drags the edge of the panel, and at the end. */
   | { type: 'panelWidth'; width: number; done: boolean }
   | { type: 'panelShow' | 'panelHome' | 'panelBack' | 'panelReload' }
+  /** From the start, on to the next step, or out of it. */
+  | { type: 'tour'; to: 'start' | 'next' | 'skip' }
+  /** How high the bubble has to be for its text. */
+  | { type: 'tourSize'; height: number }
   | { type: 'layout'; layout: Layout }
   | { type: 'sound'; sound: SoundMode };
 

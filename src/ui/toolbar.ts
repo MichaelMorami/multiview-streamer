@@ -11,7 +11,7 @@ import {
 } from '../shared/state';
 import type { UpdateInfo } from '../shared/update';
 import { hostOf } from '../shared/url';
-import { byId, type Icon, icon, iconButton, setIcon, setLabel } from './dom';
+import { byId, type Icon, icon, iconButton, keys, setIcon, setLabel, showWanted } from './dom';
 
 const api = window.multiview;
 const send = (command: Command) => () => void api.send(command);
@@ -37,6 +37,8 @@ const controls = byId('controls');
 const DRAG_START = 5;
 
 let latest: Snapshot | undefined;
+/** The step of the tour that it was drawn for. */
+let tourStep = '';
 
 interface Control {
   icon: Icon;
@@ -106,10 +108,7 @@ function controlsOf(snapshot: Snapshot): Record<BarButton, Control> {
   };
 }
 
-function shortcut(key: string): string {
-  if (latest?.platform !== 'darwin') return `Ctrl+${key}`;
-  return key.startsWith('Shift+') ? `⇧⌘${key.slice(6)}` : `⌘${key}`;
-}
+const shortcut = (key: string) => keys(latest?.platform ?? '', key);
 
 /** Shows on the tab, without a need to look at the stream, what keeps it from playing. */
 function troubleSign(id: string, info: TileInfo | undefined): HTMLElement[] {
@@ -307,6 +306,12 @@ function showUpdate(update: UpdateInfo | null): void {
 
 function render(snapshot: Snapshot): void {
   latest = snapshot;
+  showWanted(snapshot);
+  const { tour } = snapshot;
+  const nowStep = tour?.phase === 'steps' ? tour.step : (tour?.phase ?? '');
+  // A list that the last step was about would lie over the next one.
+  if (nowStep !== tourStep) close();
+  tourStep = nowStep;
   const { state, tiles, bar } = snapshot;
   const view = viewOf(state, snapshot.screen);
   const side = bar.side === 'left';
@@ -330,6 +335,9 @@ function render(snapshot: Snapshot): void {
     () =>
       view.streams.map((s) => tab(s, tiles[s.id], state.streams.indexOf(s), s.id === state.mainId)),
   );
+  const subject = tour?.phase === 'steps' ? tour.stream : null;
+  for (const element of tabs.children)
+    element.classList.toggle('subject', (element as HTMLElement).dataset.id === subject);
   arranging.hidden = !snapshot.arranging;
   resetButton.hidden = !canReset(view);
   buttons.hidden = snapshot.arranging;
@@ -361,7 +369,7 @@ function place(): void {
 function open(list: HTMLElement): void {
   close();
   // The page is only as large as the toolbar until the app has made room, which calls place().
-  void api.send({ type: 'barCover', on: true });
+  void api.send({ type: 'barCover', on: true, list: list === addList ? 'add' : 'more' });
   shade.hidden = false;
   list.hidden = false;
   place();

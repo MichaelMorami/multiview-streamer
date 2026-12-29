@@ -17,7 +17,7 @@ const ITEMS = [
   ...['Reopen Closed Stream', 'Reload Main', 'Reload All', 'Video Only / Whole Page'],
   ...['Block or Allow Adverts in Main', 'Watch Stream 1', 'Watch Stream 3', 'Watch Stream 9'],
 ].map((item) => ['Streams', item] as [string, string]);
-ITEMS.push(['Sound', 'Mute Main'], ['Sound', 'Next Sound Mode']);
+ITEMS.push(['Help', 'Take the Tour'], ['Sound', 'Mute Main'], ['Sound', 'Next Sound Mode']);
 for (const item of ['One Large / Equal', 'Arrange Streams', 'Show or Hide Stats'])
   ITEMS.push(['View', item]);
 for (const item of ['Keep Stats Open or Hide Them', 'Keep Toolbar in View or Hide It'])
@@ -54,6 +54,7 @@ for (const seed of SEEDS) {
         { type: 'panelWidth', width: random(2_000), done: random(2) > 0 },
         { type: one(['panelShow', 'panelHome', 'panelBack', 'panelReload']) },
         { type: 'toggleFavourite', url: one(links) },
+        { type: 'tour', to: one(['start', 'next', 'skip']) },
       ];
       const what = random(10);
       if (state.streams.length < 3 || what < 1) await send({ type: 'add', input: one(links) });
@@ -75,6 +76,7 @@ for (const seed of SEEDS) {
           { what, n: random(100_000) },
         );
     }
+    await send({ type: 'tour', to: 'skip' });
     // Whatever happened, everything is in its place, and all of it is there after a restart.
     const settled = async () => {
       const { state, tiles, stage } = await mv.snapshot();

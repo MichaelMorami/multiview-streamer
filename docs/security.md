@@ -61,6 +61,12 @@ Each screen's page is locked down like a stream and shares their browser profile
 Stream pages cannot read it, because it belongs to another site. The bar above it and the mark at the edge are pages of
 the app's own, and commands are accepted from them.
 
+## The practice matches
+
+The tour's pages are part of the app, but are locked down like any stream. They have a browser profile of their own, in memory,
+which answers every request from the app's files (`practice.ts`). So they reach neither the internet nor the cookies of
+real streams, and work without a connection.
+
 ## Updates
 
 An updater is trusted to replace the app, so it accepts little (`update.ts`):

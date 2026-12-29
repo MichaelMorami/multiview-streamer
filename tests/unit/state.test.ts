@@ -352,7 +352,9 @@ describe('saved state', () => {
     expect(parseState(JSON.parse(JSON.stringify(s)))).toEqual(s);
   });
   it.each([null, 'x', 7, [], {}, { streams: 'no' }])('falls back to empty for %j', (raw) => {
-    expect(parseState(raw)).toEqual(EMPTY_STATE);
+    // Without a file, somebody is new. A file that says nothing is from an older version.
+    const welcome = typeof raw !== 'object' || raw === null;
+    expect(parseState(raw)).toEqual({ ...EMPTY_STATE, welcome });
   });
   it('drops unsafe and duplicate streams and unknown settings', () => {
     const s = parseState({

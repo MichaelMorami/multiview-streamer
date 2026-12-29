@@ -46,6 +46,13 @@ button.top.near::after {
   width: 60px;
   height: 6px;
 }
+/* What the tour points at. */
+[data-wanted~="stats"] button::after {
+  width: 8px;
+  height: 60px;
+  background: #4fd18b;
+  box-shadow: 0 0 0 1px #0b0d10;
+}
 @media (prefers-reduced-motion: reduce) {
   button::after {
     transition: none;

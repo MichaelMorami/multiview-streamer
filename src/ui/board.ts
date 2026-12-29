@@ -7,7 +7,7 @@ import type { Rect } from '../shared/layout';
 import type { Edge } from '../shared/resize';
 import { type Action, screenOf, viewOf } from '../shared/state';
 import { hostOf } from '../shared/url';
-import { byId, setPlace } from './dom';
+import { byId, setPlace, showWanted } from './dom';
 
 const api = window.multiview;
 const board = byId('board');
@@ -192,8 +192,26 @@ function createBox(id: string): HTMLElement {
   return box;
 }
 
+/** For the tour: a stream to drag, and the edge between the main one and the others. */
+function showSubjects({ state, tiles }: Snapshot): void {
+  const wanted = document.body.dataset.wanted ?? '';
+  const others = state.streams.filter((s) => s.id !== state.mainId);
+  const example = others[1] ?? others[0];
+  const main = state.mainId ? tiles[state.mainId]?.rect : undefined;
+  const beside = others.some((s) => main && (tiles[s.id]?.rect.x ?? 0) >= main.x + main.width);
+  for (const [id, box] of boxes) {
+    const isExample = wanted === 'tile' && id === example?.id;
+    box.classList.toggle('subject', isExample);
+    box.classList.toggle('subject-right', wanted === 'edge' && id === state.mainId && beside);
+    box.classList.toggle('subject-bottom', wanted === 'edge' && id === state.mainId && !beside);
+    const label = box.querySelector('span');
+    if (isExample && label) label.textContent = 'Drag me onto another match';
+  }
+}
+
 function render(snapshot: Snapshot): void {
   latest = snapshot;
+  showWanted(snapshot);
   const here = new Set(
     snapshot.state.streams
       .filter((s) => snapshot.tiles[s.id] && screenOf(snapshot.state, s) === snapshot.screen)
@@ -217,6 +235,7 @@ function render(snapshot: Snapshot): void {
     const label = box.querySelector('span');
     if (label) label.textContent = info.title || hostOf(url);
   }
+  if (snapshot.tour) showSubjects(snapshot);
   renderDividers(
     dividersOf(viewOf(snapshot.state, snapshot.screen), { ...snapshot.stage, x: 0, y: 0 }),
   );

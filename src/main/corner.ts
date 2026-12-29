@@ -31,15 +31,19 @@ export class Corner {
 
   /**
    * Looks again, with where the pointer is in the window and the stream there, if there is one that
-   * can have buttons now. Says whether they are for another stream than before.
+   * can have buttons now. With `stay` they do not wait for the pointer. Says whether they are for another stream than before.
    */
-  follow(at: { x: number; y: number }, under: { id: string; rect: Rect } | null): boolean {
+  follow(
+    at: { x: number; y: number },
+    under: { id: string; rect: Rect } | null,
+    stay = false,
+  ): boolean {
     const now = Date.now();
     if (at.x !== this.at.x || at.y !== this.at.y) this.movedAt = now;
     this.at = at;
     const { rect } = this;
     const onButtons = this.stream !== null && contains(rect, at.x, at.y);
-    const wanted = under && (onButtons || now - this.movedAt < IDLE_MS) ? under : null;
+    const wanted = under && (stay || onButtons || now - this.movedAt < IDLE_MS) ? under : null;
     if (wanted) {
       const { x, y, width } = wanted.rect;
       const next = { ...SIZE, x: x + width - SIZE.width - GAP, y: y + GAP };

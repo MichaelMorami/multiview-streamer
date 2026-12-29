@@ -100,6 +100,16 @@ svg {
   justify-content: center;
   text-align: center;
 }
+#empty-picture {
+  width: 260px;
+  height: auto;
+  margin-bottom: 26px;
+  stroke-width: 1;
+}
+#empty-actions {
+  display: flex;
+  gap: 8px;
+}
 #empty h1 {
   margin: 0;
   font-size: 20px;
