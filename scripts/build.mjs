@@ -1,6 +1,8 @@
 import { cp, mkdir, rm } from 'node:fs/promises';
 import { build } from 'esbuild';
 
+const pages = ['toolbar', 'corner', 'board', 'panel', 'hint'];
+
 await rm('dist', { recursive: true, force: true });
 await mkdir('dist', { recursive: true });
 
@@ -29,15 +31,12 @@ await Promise.all([
   build({
     ...common,
     platform: 'browser',
-    entryPoints: ['src/ui/ui.ts', 'src/ui/board.ts', 'src/ui/panel.ts', 'src/ui/hint.ts'],
+    entryPoints: ['ui', ...pages].map((name) => `src/ui/${name}.ts`),
     outdir: 'dist',
   }),
   cp('src/ui/index.html', 'dist/index.html'),
   cp('src/ui/style.css', 'dist/style.css'),
-  cp('src/ui/board.html', 'dist/board.html'),
-  cp('src/ui/board.css', 'dist/board.css'),
-  cp('src/ui/hint.html', 'dist/hint.html'),
-  cp('src/ui/hint.css', 'dist/hint.css'),
-  cp('src/ui/panel.html', 'dist/panel.html'),
-  cp('src/ui/panel.css', 'dist/panel.css'),
+  ...pages.flatMap((name) =>
+    ['html', 'css'].map((type) => cp(`src/ui/${name}.${type}`, `dist/${name}.${type}`)),
+  ),
 ]);

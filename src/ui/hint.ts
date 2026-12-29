@@ -1,7 +1,15 @@
-// The mark at the edge of a screen that shows where the stats panel is hidden.
-const show = document.getElementById('show') as HTMLElement;
-show.addEventListener('click', () => void window.multiview.send({ type: 'panelShow' }));
-window.multiview.onSnapshot(({ panel, platform }) => {
-  show.classList.toggle('near', panel.near);
-  show.title = `Stats (${platform === 'darwin' ? 'Cmd' : 'Ctrl'}+I)`;
+// The mark at the edge of a screen that shows where the stats panel or the toolbar is hidden.
+import { byId, setLabel } from './dom';
+
+const show = byId('show');
+const forToolbar = new URLSearchParams(location.search).get('for') === 'toolbar';
+show.addEventListener(
+  'click',
+  () => void window.multiview.send({ type: forToolbar ? 'barShow' : 'panelShow' }),
+);
+window.multiview.onSnapshot(({ panel, bar, platform }) => {
+  const key = platform === 'darwin' ? 'Cmd' : 'Ctrl';
+  show.className = forToolbar ? bar.side : '';
+  show.classList.toggle('near', (forToolbar ? bar : panel).near);
+  setLabel(show, forToolbar ? 'Show the toolbar' : `Stats (${key}+I)`);
 });

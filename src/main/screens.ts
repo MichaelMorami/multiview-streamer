@@ -1,4 +1,10 @@
-import { BrowserWindow, type Display, Menu, screen, type WebPreferences } from 'electron';
+import {
+  BrowserWindow,
+  type Display,
+  type MenuItemConstructorOptions,
+  screen,
+  type WebPreferences,
+} from 'electron';
 
 /** macOS slides a window into full screen, and can drop a second request that comes meanwhile. */
 const TRANSITION_LIMIT_MS = 3_000;
@@ -85,17 +91,15 @@ export function retire(window: BrowserWindow): void {
   window.setFullScreen(false);
 }
 
-/** A menu of the system's own, because the streams would cover one in the page. */
-export function showScreensMenu(
-  window: BrowserWindow,
+export function screensMenu(
   home: string,
   chosen: readonly string[],
   choose: (names: string[]) => void,
-): void {
+): MenuItemConstructorOptions[] {
   const others = [...namedDisplays().keys()].filter((name) => name !== home);
   const toggled = (name: string) =>
     chosen.includes(name) ? chosen.filter((n) => n !== name) : [...chosen, name];
-  Menu.buildFromTemplate([
+  return [
     { label: 'Use These Screens', enabled: false },
     { label: `${home} (main window)`, type: 'checkbox', checked: true, enabled: false },
     ...others.map((name) => ({
@@ -111,5 +115,5 @@ export function showScreensMenu(
       click: () => choose([...chosen, ...others]),
     },
     { label: 'Only the Main Window', enabled: chosen.length > 0, click: () => choose([]) },
-  ]).popup({ window });
+  ];
 }

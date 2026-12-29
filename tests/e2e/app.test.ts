@@ -1,28 +1,36 @@
 import type { Page } from '@playwright/test';
 import type { Rect } from '../../src/shared/layout';
-import { type App, expect, test } from './fixtures';
+import { type App, barOf, expect, test } from './fixtures';
 
 const VIDEO_BOX = `(() => { const r = document.querySelector('video').getBoundingClientRect();
   return [r.x, r.y, r.width - innerWidth, r.height - innerHeight].map(Math.round).join(); })()`;
 const FRAME_BOX = VIDEO_BOX.replace("'video'", "'iframe'");
 
+const button = (bar: Page, id: string) => bar.locator(`#buttons [data-id="${id}"]`);
+
+async function closeTab(bar: Page, index: number): Promise<void> {
+  await bar.locator('.tab').nth(index).hover();
+  await bar.locator('.tab .close').nth(index).click();
+}
+
 test('adds streams, tells bad links apart, and remembers everything', async ({ mv, site }) => {
   await expect(mv.ui.getByText('Nothing playing yet')).toBeVisible();
   await mv.ui.locator('#empty-add').click();
-  await mv.ui.locator('#add-input').fill('not a link');
-  await mv.ui.locator('#add-input').press('Enter');
-  await expect(mv.ui.getByRole('alert')).toHaveText('That is not a web link.');
-  await mv.ui.locator('#add-cancel').click();
+  await mv.bar.locator('#add-input').fill('not a link');
+  await mv.bar.locator('#add-input').press('Enter');
+  await expect(mv.bar.getByRole('alert')).toHaveText('That is not a web link.');
+  await mv.bar.locator('#add-input').press('Escape');
+  await expect(mv.bar.locator('#add-list')).toBeHidden();
 
   await mv.add(site.match);
   await mv.add(site.other);
-  await expect(mv.ui.locator('.chip')).toHaveCount(2);
+  await expect(mv.bar.locator('.tab')).toHaveCount(2);
   await expect(mv.ui.getByText('Nothing playing yet')).toBeHidden();
-  await mv.ui.locator('#sound').click();
+  await mv.pick(() => button(mv.bar, 'sound').click(), 'Main only');
 
   await mv.restart();
-  await expect(mv.ui.locator('.chip')).toHaveCount(2);
-  await expect(mv.ui.locator('#sound')).toHaveText('Sound: main only');
+  await expect(mv.bar.locator('.tab')).toHaveCount(2);
+  await expect(button(mv.bar, 'sound')).toHaveAttribute('title', /^Sound: main only/);
 });
 
 test('never covers the toolbar or another stream', async ({ mv, site }) => {
@@ -30,12 +38,11 @@ test('never covers the toolbar or another stream', async ({ mv, site }) => {
   const { tiles } = await mv.snapshot();
   const rects = Object.values(tiles).map((t) => t.rect);
   expect(rects).toHaveLength(5);
-  for (const r of rects) expect(r.y).toBeGreaterThanOrEqual(40);
+  for (const r of rects) expect(r.y).toBeGreaterThanOrEqual(30);
 
-  await mv.ui.locator('#hide').click();
-  await expect(mv.ui.locator('#toolbar')).toBeHidden();
+  await mv.menu('View', 'Keep Toolbar in View or Hide It');
   const grown = Object.values((await mv.snapshot()).tiles).map((t) => t.rect);
-  expect(Math.min(...grown.map((r) => r.y))).toBeLessThan(40);
+  expect(Math.min(...grown.map((r) => r.y))).toBeLessThan(30);
 });
 
 test('enlarges a video in a frame from another site, and gives the page back', async ({
@@ -48,7 +55,7 @@ test('enlarges a video in a frame from another site, and gives the page back', a
   const ad = `getComputedStyle(document.getElementById('player-ad')).visibility`;
   expect(await mv.inFrame('/player', ad)).toBe('hidden');
 
-  await mv.ui.getByRole('button', { name: 'Show the whole page' }).click();
+  await mv.inTab(0, 'Show the Whole Page');
   await expect.poll(() => mv.inFrame('/player', ad)).toBe('visible');
   const width = `document.querySelector('iframe').getBoundingClientRect().width`;
   await expect.poll(() => mv.inFrame('/match', width)).toBeLessThan(510);
@@ -72,7 +79,7 @@ test('shows the video above adverts that insist on covering it', async ({ mv, si
     });
   await expect.poll(middle).toBe('video');
 
-  await mv.ui.getByRole('button', { name: 'Show the whole page' }).click();
+  await mv.inTab(0, 'Show the Whole Page');
   await expect.poll(middle).toBe('advert');
 });
 
@@ -86,40 +93,269 @@ test('refuses requests to advert addresses, unless they are allowed', async ({ m
 
   await mv.menu('Streams', 'Block or Allow Adverts in Main');
   await expect.poll(() => site.hits('/ad.js')).toBe(1);
-  const block = mv.ui.getByRole('button', { name: /Adverts are allowed here/ });
-  await block.click();
-  await expect(block).toBeHidden();
+  await mv.inTab(0, 'Block Adverts');
   await expect.poll(() => site.hits('/fine.js')).toBe(3);
   expect(site.hits('/ad.js')).toBe(1);
 });
 
-test('brings a hidden toolbar back when the pointer goes to the top', async ({ mv, site }) => {
+for (const side of ['top', 'left'] as const) {
+  test(`hides the toolbar at the ${side}, and brings it out when the pointer rests there`, async ({
+    mv,
+    site,
+  }) => {
+    const at = (depth: number) =>
+      side === 'top' ? pointAt(mv, 300, depth) : pointAt(mv, depth, 300);
+    const isOut = async () => (await mv.snapshot()).bar.out;
+    const places = async () => Object.values((await mv.snapshot()).tiles).map((t) => t.rect);
+    if (side === 'left') await mv.menu('View', 'Tabs at the Top / at the Side');
+    await mv.add(site.match);
+    await at(400);
+    await mv.bar.locator('#more').click();
+    await mv.bar.getByRole('button', { name: /^Hide the toolbar/ }).click();
+    await expect.poll(isOut).toBe(false);
+    const whole = await places();
+    expect((await mv.snapshot()).stage).toMatchObject({ x: 0, y: 0 });
+
+    const isHint = (p: Page) => p.url().includes('/hint.html?for=toolbar');
+    const hint = mv.app.windows().find(isHint) as Page;
+    await expect(hint.locator('.near')).toHaveCount(0);
+    await at(40);
+    await expect(hint.locator('.near')).toHaveCount(1);
+    await at(1);
+    await expect.poll(isOut).toBe(true);
+    await at(25);
+    await mv.ui.waitForTimeout(400);
+    expect(await isOut()).toBe(true);
+    // It lies over the streams, which stay as they are.
+    expect(await places()).toEqual(whole);
+    await at(400);
+    await expect.poll(isOut).toBe(false);
+
+    // The key brings it out to add a stream, and it stays while the list is open.
+    await mv.menu('Streams', 'Add Stream…');
+    await expect(mv.bar.locator('#add-input')).toBeFocused();
+    await mv.ui.waitForTimeout(400);
+    expect(await isOut()).toBe(true);
+    await mv.bar.locator('#add-input').press('Escape');
+    await expect.poll(isOut).toBe(false);
+
+    // Its buttons are needed while arranging, so then it stays.
+    await mv.menu('Streams', 'Add Stream…');
+    await mv.bar.locator('#add-input').fill(site.other);
+    await mv.bar.locator('#add-input').press('Enter');
+    await expect.poll(isOut).toBe(false);
+    await mv.menu('View', 'Arrange Streams');
+    await expect.poll(isOut).toBe(true);
+    await mv.bar.getByRole('button', { name: 'Done' }).click();
+    await expect.poll(isOut).toBe(false);
+
+    await mv.menu('View', 'Keep Toolbar in View or Hide It');
+    await expect.poll(isOut).toBe(true);
+    await mv.ui.waitForTimeout(400);
+    expect(await isOut()).toBe(true);
+    await mv.restart();
+    expect((await mv.snapshot()).bar).toMatchObject({ side, hiding: false });
+  });
+}
+
+test('brings the hidden toolbar out below the menu bar in full screen on a Mac', async ({
+  mv,
+  site,
+}) => {
+  await mv.add(site.match);
+  // A MacBook with a camera in its screen: the window starts at 33, and the menu bar is above that.
+  const point = (y: number) =>
+    mv.app.evaluate(({ screen }, y) => {
+      screen.getCursorScreenPoint = () => ({ x: 400, y });
+    }, y);
+  await point(500);
+  await mv.app.evaluate(({ BrowserWindow, screen }) => {
+    const window = BrowserWindow.getAllWindows()[0] as Electron.BrowserWindow;
+    const [width = 0, height = 0] = window.getContentSize();
+    Object.defineProperty(process, 'platform', { value: 'darwin' });
+    window.setWindowButtonVisibility = () => {};
+    window.isFullScreen = () => true;
+    window.getContentBounds = () => ({ x: 0, y: 33, width, height });
+    const real = screen.getPrimaryDisplay();
+    const bounds = { x: 0, y: 0, width, height: height + 33 };
+    const workArea = { ...bounds, y: 32, height: height + 1 };
+    screen.getDisplayMatching = () => ({ ...real, bounds, workArea });
+  });
+  /** Where the toolbar is in the window. */
+  const top = () =>
+    mv.app.evaluate(({ BrowserWindow }) => {
+      const views = BrowserWindow.getAllWindows()[0]?.contentView.children ?? [];
+      const bar = views.find((v) =>
+        (v as Electron.WebContentsView).webContents?.getURL().endsWith('/toolbar.html'),
+      );
+      return bar?.getVisible() ? bar.getBounds().y : null;
+    });
+  await mv.menu('View', 'Keep Toolbar in View or Hide It');
+  await expect.poll(top).toBe(null);
+  await point(0);
+  await expect.poll(top).toBe(32);
+  // Still there while the pointer is on the menu bar.
+  await point(15);
+  await mv.ui.waitForTimeout(400);
+  expect(await top()).toBe(32);
+  // When the pointer goes on, the menu bar leaves. The toolbar moves up with it, and stays out.
+  await point(33 + 32 + 15);
+  await expect.poll(top).toBe(0);
+  await mv.ui.waitForTimeout(400);
+  expect(await top()).toBe(0);
+  await point(33 + 15);
+  await mv.ui.waitForTimeout(400);
+  expect(await top()).toBe(0);
+  await point(0);
+  await expect.poll(top).toBe(32);
+  await point(500);
+  await expect.poll(top).toBe(null);
+});
+
+test('moves the window by an empty part of the toolbar, and not by a tab', async ({ mv, site }) => {
+  await mv.add(site.match);
+  /** Where the window went, because a window manager could refuse, and a test machine has none. */
+  const moves = await mv.app.evaluateHandle(({ BrowserWindow }) => {
+    const window = BrowserWindow.getAllWindows()[0] as Electron.BrowserWindow;
+    const moves: number[][] = [];
+    window.getPosition = () => [100, 200];
+    window.setPosition = (x, y) => void moves.push([x, y]);
+    return moves;
+  });
+  const last = () => moves.evaluate((all) => all.at(-1)?.join());
   const point = (x: number, y: number) =>
     mv.app.evaluate(
-      ({ screen, BrowserWindow }, p) => {
-        const area = BrowserWindow.getAllWindows()[0]?.getContentBounds() ?? { x: 0, y: 0 };
-        screen.getCursorScreenPoint = () => ({ x: area.x + p.x, y: area.y + p.y });
+      ({ screen }, p) => {
+        screen.getCursorScreenPoint = () => p;
       },
       { x, y },
     );
-  const bar = mv.ui.locator('#toolbar');
-  await mv.add(site.match);
-  await point(300, 300);
-  await mv.ui.locator('#hide').click();
-  await expect(bar).toBeHidden();
-  await point(300, 2);
-  await expect(bar).toBeVisible();
-  await point(300, 25);
-  await mv.ui.waitForTimeout(400);
-  await expect(bar).toBeVisible();
-  await point(300, 200);
-  await expect(bar).toBeHidden();
+  await point(500, 300);
+  const press = (selector: string, type: string) =>
+    mv.bar.locator(selector).evaluate((element, type) => {
+      const bar = document.getElementById('toolbar') as HTMLElement;
+      bar.setPointerCapture = () => {};
+      element.dispatchEvent(new PointerEvent(type, { button: 0, pointerId: 1, bubbles: true }));
+    }, type);
+  await press('.tab .name', 'pointerdown');
+  await mv.ui.waitForTimeout(200);
+  expect(await last()).toBeUndefined();
+  await press('#tools', 'pointerdown');
+  await point(540, 290);
+  await expect.poll(last).toBe('140,190');
+  await press('#toolbar', 'lostpointercapture');
+  await point(900, 900);
+  await mv.ui.waitForTimeout(200);
+  expect(await last()).toBe('140,190');
+});
 
-  await point(300, 2);
-  await mv.ui.getByRole('button', { name: 'Keep' }).click();
-  await point(300, 200);
-  await mv.ui.waitForTimeout(400);
-  await expect(bar).toBeVisible();
+test('keeps tabs at the side at the width that the user drags', async ({ mv, site }) => {
+  await mv.add(site.match);
+  await mv.menu('View', 'Tabs at the Top / at the Side');
+  const left = async () => (await mv.snapshot()).stage.x;
+  await expect.poll(left).toBe(196);
+  await expect(mv.bar.locator('.tab .host')).toHaveText('127.0.0.1');
+  const drag = (type: string, screenX: number) =>
+    mv.bar.locator('#edge').dispatchEvent(type, { button: 0, pointerId: 1, screenX });
+  await mv.bar.locator('#edge').evaluate((e) => {
+    e.setPointerCapture = () => {};
+  });
+  await drag('pointerdown', 500);
+  await drag('pointermove', 560);
+  await expect.poll(left).toBe(256);
+  // Too narrow for names, so only the numbers stay.
+  await drag('pointermove', 400);
+  await expect.poll(left).toBe(72);
+  await drag('lostpointercapture', 400);
+  await expect(mv.bar.locator('.tab .title')).toBeHidden();
+  await expect(mv.bar.locator('.tab .number')).toBeVisible();
+  await mv.restart();
+  await expect.poll(left).toBe(72);
+});
+
+test('lets the user choose and order the buttons of the toolbar', async ({ mv, site }) => {
+  for (const url of [site.match, site.other]) await mv.add(url);
+  // The one for screens shows only on a computer that has several.
+  const ids = () =>
+    mv.bar
+      .locator('#buttons button:not([data-id="screens"])')
+      .evaluateAll((all) => all.map((b) => (b as HTMLElement).dataset.id).join());
+  await expect.poll(ids).toBe('layout,sound,arrange');
+  await mv.bar.locator('#more').click();
+  const row = mv.bar.locator('#controls [data-id="reloadAll"]');
+  await row.getByRole('button', { name: 'Put in the toolbar' }).click();
+  await expect.poll(ids).toBe('layout,sound,arrange,reloadAll');
+  await expect(row.getByRole('button', { name: 'Take out of the toolbar' })).toBeVisible();
+  await mv.bar.keyboard.press('Escape');
+  await expect(mv.bar.locator('#more-list')).toBeHidden();
+
+  await untilDone(async () => {
+    if ((await ids()).startsWith('reloadAll')) return;
+    const [from, to] = [
+      await button(mv.bar, 'reloadAll').boundingBox(),
+      await button(mv.bar, 'layout').boundingBox(),
+    ];
+    if (!from || !to) throw new Error('No button');
+    await mv.bar.mouse.move(from.x + 10, from.y + 10);
+    await mv.bar.mouse.down();
+    await mv.bar.mouse.move(to.x + 4, to.y + 10, { steps: 4 });
+    await mv.bar.mouse.up();
+    await expect.poll(ids, { timeout: 3_000 }).toBe('reloadAll,layout,sound,arrange');
+  });
+  // Letting go was not a click.
+  expect(site.hits('/match')).toBe(1);
+  await button(mv.bar, 'sound').click({ button: 'right' });
+  await expect.poll(ids).toBe('reloadAll,layout,arrange');
+  await mv.restart();
+  await expect.poll(ids).toBe('reloadAll,layout,arrange');
+  await button(mv.bar, 'reloadAll').click();
+  await expect.poll(() => site.hits('/match')).toBeGreaterThan(2);
+});
+
+test('shows buttons on the stream under the pointer, and none on a page shown whole', async ({
+  mv,
+  site,
+}) => {
+  for (const url of [site.match, site.other]) await mv.add(url);
+  const [first, second] = (await mv.snapshot()).state.streams.map((s) => s.id) as [string, string];
+  const onto = async (id: string, moved = 0) => {
+    const { x = 0, y = 0, width = 0, height = 0 } = (await mv.snapshot()).tiles[id]?.rect ?? {};
+    await pointAt(mv, Math.round(x + width / 2) + moved, Math.round(y + height / 2));
+  };
+  const shown = async () => (await mv.snapshot()).corner;
+  await onto(first);
+  await expect.poll(shown).toBe(first);
+  await onto(second);
+  await expect.poll(shown).toBe(second);
+  const corner = mv.app.windows().find((p) => p.url().endsWith('/corner.html')) as Page;
+  await corner.getByRole('button', { name: 'Mute' }).click();
+  await expect(corner.getByRole('button', { name: 'Unmute' })).toBeVisible();
+  await expect(mv.bar.getByRole('button', { name: /^Muted/ })).toHaveCount(1);
+  // They go when the pointer has been still for a while, and come back with it.
+  await expect.poll(shown).toBe(null);
+  await onto(second, 5);
+  await expect.poll(shown).toBe(second);
+
+  await mv.inTab(0, 'Show the Whole Page');
+  await onto(first);
+  await expect.poll(shown).toBe(null);
+  await onto(first, 5);
+  await mv.ui.waitForTimeout(300);
+  expect(await shown()).toBe(null);
+});
+
+test('says on the tab that a stream is dead, and reloads it from there', async ({ mv, site }) => {
+  await mv.add(site.match);
+  await expect.poll(() => site.hits('/match')).toBe(1);
+  await expect(mv.bar.getByRole('button', { name: /Click to reload/ })).toHaveCount(0);
+  await mv.add(site.gone);
+  const sign = mv.bar.getByRole('button', { name: /Click to reload/ });
+  await expect(sign).toHaveCount(1);
+  await expect.poll(() => site.hits('/gone')).toBeGreaterThan(2);
+  const before = site.hits('/gone');
+  await sign.click();
+  await expect.poll(() => site.hits('/gone')).toBeGreaterThan(before);
+  expect(site.hits('/match')).toBe(1);
 });
 
 test('blocks pop-ups, hijacks and dialogs, and lets the user follow a link', async ({
@@ -130,7 +366,7 @@ test('blocks pop-ups, hijacks and dialogs, and lets the user follow a link', asy
   await expect.poll(() => mv.inFrame('/match', '1')).toBe(1);
   await mv.inFrame('/match', `window.open('${site.other}'); alert('x'); 1`);
   await mv.inFrame('/match', `location.href = '${site.other}'; 1`);
-  const follow = mv.ui.getByRole('button', { name: /tried to go to localhost/ });
+  const follow = mv.bar.getByRole('button', { name: /tried to go to localhost/ });
   await expect(follow).toBeVisible();
   expect(site.hits('/elsewhere')).toBe(0);
   expect(await mv.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(
@@ -168,12 +404,12 @@ test('plays the main stream in full and the others quietly', async ({ mv, site }
   expect(await mv.inFrame('/player', volume)).toBe(1);
 
   await mv.add(site.other);
-  await mv.ui.locator('.chip .name').nth(1).click();
+  await mv.bar.locator('.tab .name').nth(1).click();
   await expect.poll(() => mv.inFrame<number>('/player', volume)).toBeCloseTo(0.15);
-  await mv.ui.locator('.chip .name').nth(1).click();
+  await mv.bar.locator('.tab .name').nth(1).click();
   await expect.poll(() => mv.inFrame('/player', volume)).toBe(1);
 
-  await mv.ui.getByRole('button', { name: 'Mute', exact: true }).first().click();
+  await mv.inTab(0, 'Mute');
   const silent = () =>
     mv.app.evaluate(({ webContents }) =>
       webContents
@@ -244,11 +480,11 @@ test('reopens removed streams from the menu', async ({ mv, site }) => {
   for (const url of [site.match, site.other]) await mv.add(url);
   // Removed any sooner, its page may never have been asked for.
   await expect.poll(() => site.hits('/match')).toBe(1);
-  await mv.ui.getByRole('button', { name: 'Remove', exact: true }).first().click();
-  await expect(mv.ui.locator('.chip')).toHaveCount(1);
+  await closeTab(mv.bar, 0);
+  await expect(mv.bar.locator('.tab')).toHaveCount(1);
   await mv.menu('Streams', 'Reopen Closed Stream');
-  await expect(mv.ui.locator('.chip')).toHaveCount(2);
-  await expect(mv.ui.locator('.chip').first()).toHaveClass(/main/);
+  await expect(mv.bar.locator('.tab')).toHaveCount(2);
+  await expect(mv.bar.locator('.tab').first()).toHaveClass(/main/);
   await expect.poll(() => site.hits('/match')).toBe(2);
 });
 
@@ -258,21 +494,24 @@ test('obeys its keyboard shortcuts while a stream has the focus', async ({ mv, s
     'macOS is expected to pass only real key presses to the menu.',
   );
   for (const url of [site.match, site.other]) await mv.add(url);
-  const chips = mv.ui.locator('.chip');
+  const tabs = mv.bar.locator('.tab');
   await expect.poll(() => mv.inFrame('/player', VIDEO_BOX)).toBe('0,0,0,0');
 
   // The new main stream takes the first place.
-  const second = (await chips.nth(1).getAttribute('data-id')) ?? '';
+  const second = (await tabs.nth(1).getAttribute('data-id')) ?? '';
   await mv.press('/match', '2');
-  await expect(chips.first()).toHaveAttribute('data-id', second);
+  await expect(tabs.first()).toHaveAttribute('data-id', second);
   await mv.press('/match', '2');
-  await expect(chips.nth(1)).toHaveAttribute('data-id', second);
+  await expect(tabs.nth(1)).toHaveAttribute('data-id', second);
   await mv.press('/match', 'E');
-  await expect(mv.ui.getByRole('button', { name: 'Show only the video' })).toHaveCount(1);
+  await expect
+    .poll(async () => (await mv.snapshot()).state.streams.filter((x) => !x.fill).length)
+    .toBe(1);
   await mv.press('/match', 'B');
-  await expect(mv.ui.locator('#toolbar')).toBeHidden();
+  const hiding = async () => (await mv.snapshot()).bar.hiding;
+  await expect.poll(hiding).toBe(true);
   await mv.press('/match', 'B');
-  await expect(mv.ui.locator('#toolbar')).toBeVisible();
+  await expect.poll(hiding).toBe(false);
 
   const board = mv.app.waitForEvent('window', {
     predicate: (p) => p.url().endsWith('/board.html'),
@@ -282,27 +521,31 @@ test('obeys its keyboard shortcuts while a stream has the focus', async ({ mv, s
   await mv.press('/board.html', 'D');
   await expect.poll(async () => (await mv.snapshot()).arranging).toBe(false);
 
-  await mv.ui.getByRole('button', { name: 'Remove', exact: true }).nth(1).click();
-  await expect(chips).toHaveCount(1);
+  await closeTab(mv.bar, 1);
+  await expect(tabs).toHaveCount(1);
   await mv.press('/match', 'T', 'shift');
-  await expect(chips).toHaveCount(2);
+  await expect(tabs).toHaveCount(2);
 });
 
 test('leaves a playing stream, and a page shown whole, alone', async ({ mv, site }) => {
   await mv.add(site.match);
   await mv.add(site.errors);
-  await mv.ui.getByRole('button', { name: 'Show the whole page' }).nth(1).click();
+  await mv.inTab(1, 'Show the Whole Page');
   await expect.poll(() => mv.inFrame('/player', VIDEO_BOX)).toBe('0,0,0,0');
   await mv.ui.waitForTimeout(11_000);
   expect(site.hits('/match')).toBe(1);
   expect(site.hits('/errors')).toBe(1);
 });
 
+/** What dragging a stream there while arranging does. */
+const toColumn = (page: Page, id: string, to: 'left' | 'right' | null) =>
+  page.evaluate((c) => window.multiview.send({ type: 'column', ...c }), { id, to });
+
 /** The real pointer of the test machine rests on the window, and now and then it breaks up a drag. */
 const untilDone = (attempt: () => Promise<void>) => expect(attempt).toPass({ timeout: 20_000 });
 
 test('swaps two streams that are dragged onto each other', async ({ mv, site }) => {
-  await expect(mv.ui.getByRole('button', { name: 'Arrange' })).toBeHidden();
+  await expect(mv.bar.getByRole('button', { name: 'Arrange' })).toBeHidden();
   for (const url of [site.match, site.other, site.other]) await mv.add(url);
   const before = await mv.snapshot();
   const [main, second, third] = before.state.streams.map((s) => s.id) as [string, string, string];
@@ -329,7 +572,7 @@ test('swaps two streams that are dragged onto each other', async ({ mv, site }) 
 
   // The page closes while the key is still being pressed.
   await board.keyboard.press('Escape').catch(() => {});
-  await expect(mv.ui.getByRole('button', { name: 'Arrange' })).toBeVisible();
+  await expect(mv.bar.getByRole('button', { name: 'Arrange' })).toBeVisible();
   expect((await mv.snapshot()).arranging).toBe(false);
 });
 
@@ -376,7 +619,7 @@ test('resizes streams by dragging their edges, remembers it and resets it', asyn
   await mv.restart();
   await expect.poll(width).toBe(after);
   await mv.arrange();
-  await mv.ui.getByRole('button', { name: 'Reset sizes' }).click();
+  await mv.bar.getByRole('button', { name: 'Reset sizes' }).click();
   await expect.poll(width).toBe(before);
 });
 
@@ -409,20 +652,17 @@ test('gives pages the full height in columns, and stacks and resizes them there'
   const { width } = (await mv.snapshot()).stage;
   const before = await shares(last);
 
-  await mv.ui
-    .locator(`.chip[data-id="${last}"]`)
-    .getByRole('button', { name: 'Use the full height' })
-    .click();
-  await expect.poll(() => rect(last)).toMatchObject({ y: 40, right: width });
+  await toColumn(mv.bar, last, 'right');
+  await expect.poll(() => rect(last)).toMatchObject({ y: 30, right: width });
   await expect.poll(async () => (await shares(last))[0]?.[3]).toBe(50);
   expect((await rect(main)).right).toBeLessThanOrEqual((await rect(last)).x);
 
   const board = await mv.arrange();
   const drag = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
-    await board.mouse.move(from.x, from.y - 40);
+    await board.mouse.move(from.x, from.y - 30);
     await board.mouse.down();
     // In few steps, which leaves the real pointer little time to get in the way.
-    await board.mouse.move(to.x, to.y - 40, { steps: 3 });
+    await board.mouse.move(to.x, to.y - 30, { steps: 3 });
     await board.mouse.up();
   };
   const middle = async (id: string) => {
@@ -463,18 +703,17 @@ test('gives pages the full height in columns, and stacks and resizes them there'
   await mv.restart();
   await expect.poll(places).toEqual(kept);
   for (const id of [second, third, last]) {
-    await mv.ui
-      .locator(`.chip[data-id="${id}"]`)
-      .getByRole('button', { name: 'Put back among the streams' })
-      .click();
+    await toColumn(mv.bar, id, null);
   }
   await expect.poll(() => shares(last)).toEqual(before);
 });
 
 test('keeps favourite sites, and follows their links to a match', async ({ mv, site }) => {
   await mv.add(site.match);
-  await mv.ui.getByRole('button', { name: 'Add 127.0.0.1 to favourites' }).click();
-  await mv.ui.getByRole('button', { name: 'Remove', exact: true }).click();
+  await mv.bar.locator('#add').click();
+  await mv.bar.getByRole('button', { name: 'Add 127.0.0.1 to favourites' }).click();
+  await mv.bar.keyboard.press('Escape');
+  await closeTab(mv.bar, 0);
 
   await mv.restart();
   await expect(mv.ui.getByText('Nothing playing yet')).toBeVisible();
@@ -492,12 +731,12 @@ test('keeps favourite sites, and follows their links to a match', async ({ mv, s
     .poll(async () => Object.values((await mv.snapshot()).tiles)[0]?.blockedPopups)
     .toBe(1);
 
-  await mv.ui.locator('#add').click();
-  await mv.ui
-    .locator('#add-form')
-    .getByRole('button', { name: 'Remove 127.0.0.1 from favourites' })
-    .click();
-  await expect(mv.ui.locator('#add-form .favourite')).toHaveCount(0);
+  await mv.bar.locator('#add').click();
+  await mv.bar.getByRole('button', { name: 'Remove 127.0.0.1 from favourites' }).click();
+  await expect.poll(async () => (await mv.snapshot()).state.favourites).toEqual([]);
+  // Sites used lately stay in the list, and open with a click too.
+  await mv.bar.locator('#sites').getByText('127.0.0.1').click();
+  await expect(mv.bar.locator('.tab')).toHaveCount(2);
 });
 
 const isPanel = (p: Page) => p.url().endsWith('/panel.html');
@@ -606,7 +845,7 @@ test('keeps the stats open beside the streams, at the width the user drags', asy
   // Arranging works beside it.
   await mv.arrange();
   expect((await mv.snapshot()).panel.out).toBe(true);
-  await mv.ui.getByRole('button', { name: 'Done' }).click();
+  await mv.bar.getByRole('button', { name: 'Done' }).click();
 
   const drag = (type: string, screenX: number) =>
     panel.locator('#handle').dispatchEvent(type, { button: 0, pointerId: 1, screenX });
@@ -621,7 +860,7 @@ test('keeps the stats open beside the streams, at the width the user drags', asy
 
   // A full-height column stands beside it.
   const { id = '' } = (await mv.snapshot()).state.streams[1] ?? {};
-  await mv.ui.evaluate((id) => window.multiview.send({ type: 'column', id, to: 'right' }), id);
+  await toColumn(mv.bar, id, 'right');
   const columnEnd = async () => {
     const { x = 0, width = 0 } = (await mv.snapshot()).tiles[id]?.rect ?? {};
     return x + width;
@@ -676,19 +915,7 @@ test('fills a second screen, trades streams with it, and copes without it', asyn
         connected ? 'display-added' : 'display-removed',
       );
     }, connected);
-  /** Opens the menu of screens and picks one item, which a test cannot do with the real menu. */
-  const pick = async (label: string) => {
-    await mv.app.evaluate(({ Menu }) => {
-      Menu.prototype.popup = function () {
-        (globalThis as unknown as { menu: unknown }).menu = this;
-      };
-    });
-    await mv.ui.locator('#screens').click();
-    await mv.app.evaluate((_, label) => {
-      const { menu } = globalThis as unknown as { menu: Electron.Menu };
-      menu.items.find((i) => i.label === label)?.click();
-    }, label);
-  };
+  const pick = (label: string) => mv.pick(() => button(mv.bar, 'screens').click(), label);
   const windows = () =>
     mv.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length);
   const where = async () => {
@@ -696,22 +923,15 @@ test('fills a second screen, trades streams with it, and copes without it', asyn
     return state.streams.map(({ id }) => tiles[id]?.screen).join('');
   };
   const isBoard = (p: Page) => p.url().endsWith('/board.html');
-  /** The app's page on the second screen, which has a toolbar of its own. */
-  const other = async () => {
-    const found = () => mv.app.windows().find((p) => p.url().includes('?screen='));
-    await expect.poll(() => !!found()).toBe(true);
-    return found() as Page;
-  };
-
   for (const url of [site.match, site.other, site.other]) await mv.add(url);
   await expect.poll(() => mv.inFrame('/player', VIDEO_BOX)).toBe('0,0,0,0');
-  const button = mv.ui.locator('#screens');
+  const screens = button(mv.bar, 'screens');
   await plug(false);
-  await expect(button).toBeHidden();
+  await expect(screens).toBeHidden();
   await plug(true);
-  await expect(button).toHaveText('Screens: 1 of 2');
+  await expect(screens).toHaveAttribute('title', /^Screens: 1 of 2/);
   await pick('Second');
-  await expect(button).toHaveText('Screens: 2 of 2');
+  await expect(screens).toHaveAttribute('title', /^Screens: 2 of 2/);
   await expect.poll(windows).toBe(2);
   await expect.poll(where).toBe('011');
 
@@ -725,15 +945,15 @@ test('fills a second screen, trades streams with it, and copes without it', asyn
 
   // The page that plays goes to the other window and back without loading again.
   const [main, second] = (await mv.snapshot()).state.streams.map((s) => s.id) as [string, string];
-  const there = await other();
-  await expect(mv.ui.locator('.chip')).toHaveCount(1);
-  await expect(there.locator('.chip')).toHaveCount(2);
-  await there.locator(`.chip[data-id="${second}"] .name`).click();
+  const there = await barOf(mv.app, 1);
+  await expect(mv.bar.locator('.tab')).toHaveCount(1);
+  await expect(there.locator('.tab')).toHaveCount(2);
+  await there.locator(`.tab[data-id="${second}"] .name`).click();
   await expect.poll(async () => (await mv.snapshot()).tiles[main]?.screen).toBe(1);
   await expect.poll(() => mv.inFrame('/player', VIDEO_BOX)).toBe('0,0,0,0');
 
   // Drag the stream in the app's window onto the one it traded places with.
-  await mv.ui.getByRole('button', { name: 'Arrange' }).click();
+  await mv.bar.getByRole('button', { name: 'Arrange' }).click();
   await expect.poll(() => mv.app.windows().filter(isBoard).length).toBe(2);
   const boards = mv.app.windows().filter(isBoard);
   const ofApp = async () => {
@@ -747,7 +967,7 @@ test('fills a second screen, trades streams with it, and copes without it', asyn
     const [a, b] = BrowserWindow.getAllWindows()
       .map((w) => w.getContentBounds())
       .sort((x, y) => x.x - y.x) as [Electron.Rectangle, Electron.Rectangle];
-    return { left: b.x - a.x, top: b.y - a.y - 40, width: b.width, height: b.height };
+    return { left: b.x - a.x, top: b.y - a.y - 30, width: b.width, height: b.height };
   });
   const rect = (await mv.snapshot()).tiles[main]?.rect;
   if (!rect) throw new Error('No tile');
@@ -766,22 +986,21 @@ test('fills a second screen, trades streams with it, and copes without it', asyn
     await expect.poll(async () => (await mv.snapshot()).goal?.id).toBe(goal);
     await box.dispatchEvent('pointerup', { ...pointer, clientX: x, clientY: y });
   };
-  const chip = mv.ui.locator(`.chip[data-id="${second}"]`);
-  const thereChip = there.locator(`.chip[data-id="${second}"]`);
+  const thereTab = there.locator(`.tab[data-id="${second}"]`);
   // At the side of the other screen it becomes a column there.
   await drag(point.left + 20, point.top + 200, null);
   await expect
     .poll(async () => (await mv.snapshot()).tiles[second])
-    .toMatchObject({ screen: 1, rect: { x: 0, y: 40, height: point.height - 40 } });
-  await thereChip.getByRole('button', { name: 'Put back among the streams' }).click();
-  await thereChip.getByRole('button', { name: /^Move to/ }).click();
-  await chip.locator('.name').click();
+    .toMatchObject({ screen: 1, rect: { x: 0, y: 30, height: point.height - 30 } });
+  await toColumn(there, second, null);
+  await thereTab.locator('.name').click();
   await expect.poll(async () => (await mv.snapshot()).state.mainId).toBe(second);
+  await mv.menu('View', 'Move Main to Next Screen');
   await box.waitFor();
   // On the edge of a stream it joins that screen, although streams fill all of it.
   await drag(point.left + rect.x + 100, point.top + rect.y + 20, null);
   await expect.poll(where).toBe('111');
-  await thereChip.getByRole('button', { name: /^Move to/ }).click();
+  await mv.menu('View', 'Move Main to Next Screen');
   await expect.poll(async () => (await mv.snapshot()).tiles[second]?.screen).toBe(0);
   const now = (await mv.snapshot()).tiles[main]?.rect ?? rect;
   await drag(point.left + now.x + now.width / 2, point.top + now.y + now.height / 2, main);
@@ -790,21 +1009,22 @@ test('fills a second screen, trades streams with it, and copes without it', asyn
   expect(site.hits('/match')).toBe(1);
 
   // What a toolbar does counts for its own screen, except for the sound.
-  await there.getByRole('button', { name: 'Layout: equal' }).click();
-  await expect(there.locator('#layout')).toHaveText('Layout: one large');
-  expect((await mv.snapshot()).state.layout).toBe('focus');
-  await there.locator('#sound').click();
-  await expect(mv.ui.locator('#sound')).toHaveText('Sound: main only');
   await there.getByRole('button', { name: 'Done' }).click();
+  await there.getByRole('button', { name: 'Layout: all equal' }).click();
+  await expect(button(there, 'layout')).toHaveAttribute('title', /^Layout: one large/);
+  expect((await mv.snapshot()).state.layout).toBe('focus');
+  await mv.pick(() => button(there, 'sound').click(), 'Main only');
+  await expect(button(mv.bar, 'sound')).toHaveAttribute('title', /^Sound: main only/);
   await there.locator('#add').click();
   await there.locator('#add-input').fill(site.other);
   await there.locator('#add-input').press('Enter');
-  await expect(there.locator('.chip')).toHaveCount(3);
-  await there.getByRole('button', { name: 'Remove', exact: true }).last().click();
-  await expect(there.locator('.chip')).toHaveCount(2);
-  await there.locator('#hide').click();
-  await expect(there.locator('#toolbar')).toBeHidden();
-  await expect(mv.ui.locator('#toolbar')).toBeVisible();
+  await expect(there.locator('.tab')).toHaveCount(3);
+  await closeTab(there, 2);
+  await expect(there.locator('.tab')).toHaveCount(2);
+  await there.locator('#more').click();
+  await there.getByRole('button', { name: 'Tabs at the side' }).click();
+  await expect(there.locator('body')).toHaveClass(/left/);
+  await expect(mv.bar.locator('body')).toHaveClass(/top/);
 
   const settled = await where();
   // Without the screen everything is in one window, and with it everything returns.
@@ -827,15 +1047,15 @@ test('offers a newer version in the toolbar, and says when it could not be insta
   site,
   mv,
 }) => {
-  const button = mv.ui.locator('#update');
+  const button = mv.bar.locator('#update');
   await expect(button).toBeHidden();
   site.updates.publish('99.0.0');
   await mv.restart();
-  await expect(mv.ui.locator('#update')).toHaveText('Update');
-  await expect(mv.ui.locator('#update')).toHaveAttribute('title', /99\.0\.0/);
+  await expect(mv.bar.locator('#update')).toHaveText('Update');
+  await expect(mv.bar.locator('#update')).toHaveAttribute('title', /99\.0\.0/);
   // It has the right signature and checksum, but it is not an app.
-  await mv.ui.locator('#update').click();
-  await expect(mv.ui.locator('#update')).toHaveText('Update failed');
+  await mv.bar.locator('#update').click();
+  await expect(mv.bar.locator('#update')).toHaveText('Update failed');
   expect(site.hits(`/download/v99.0.0/MultiView-Streamer-99.0.0-${process.arch}.zip`)).toBe(1);
 });
 
@@ -848,7 +1068,7 @@ test('does not offer a version whose signature is wrong', async ({ site, mv }) =
   await mv.restart();
   await expect.poll(() => site.hits(path)).toBe(1);
   await mv.add(site.scores);
-  await expect(mv.ui.locator('#update')).toBeHidden();
+  await expect(mv.bar.locator('#update')).toBeHidden();
 });
 
 test('asks before a site forwards the tile to another one', async ({ mv, site }) => {
@@ -863,15 +1083,15 @@ test('asks before a site forwards the tile to another one', async ({ mv, site })
     const before = site.hits('/hop');
     await mv.inFrame('/match', `${code}; 1`);
     await expect.poll(() => site.hits('/hop')).toBe(before + 1);
-    await expect(mv.ui.getByRole('button', { name: /tried to go to localhost/ })).toBeVisible();
+    await expect(mv.bar.getByRole('button', { name: /tried to go to localhost/ })).toBeVisible();
     await mv.ui.waitForTimeout(500);
     expect(site.hits('/elsewhere')).toBe(0);
     expect((await mv.snapshot()).state.streams[0]?.url).toBe(site.match);
-    await mv.ui.getByRole('button', { name: 'Reload' }).click();
+    await mv.inTab(0, 'Reload');
     // The old page is on its way out, and never answers once it has gone.
     await expect.poll(() => site.hits('/match')).toBe(++visits);
     await mv.ui.waitForTimeout(700);
-    await expect(mv.ui.getByRole('button', { name: /tried to go/ })).toBeHidden();
+    await expect(mv.bar.getByRole('button', { name: /tried to go/ })).toBeHidden();
   }
 });
 
@@ -881,7 +1101,7 @@ test('follows a short link that the user typed, but asks when it changes later',
 }) => {
   await mv.add(site.hop);
   await expect.poll(async () => (await mv.snapshot()).state.streams[0]?.url).toBe(site.other);
-  await mv.ui.getByRole('button', { name: 'Remove', exact: true }).click();
+  await closeTab(mv.bar, 0);
 
   // A site that used to be fine and forwards its visitors now, when the app opens it again.
   await mv.add(site.match);
@@ -889,7 +1109,7 @@ test('follows a short link that the user typed, but asks when it changes later',
   await mv.inFrame('/match', `history.replaceState(0, '', '/hop'); 1`);
   await expect.poll(async () => (await mv.snapshot()).state.streams[0]?.url).toBe(site.hop);
   const seen = site.hits('/elsewhere');
-  await mv.ui.getByRole('button', { name: 'Reload' }).click();
+  await mv.inTab(0, 'Reload');
   const go = mv.ui.getByRole('button', { name: 'Go to localhost', exact: true });
   await expect(go).toBeVisible();
   expect(site.hits('/elsewhere')).toBe(seen);
@@ -901,7 +1121,7 @@ test('goes only where the user agreed to go', async ({ mv, site }) => {
   await mv.add(site.match);
   await expect.poll(() => mv.inFrame('/match', '1')).toBe(1);
   await mv.inFrame('/match', `location.href = '${site.other}'; 1`);
-  await expect(mv.ui.getByRole('button', { name: /tried to go/ })).toBeVisible();
+  await expect(mv.bar.getByRole('button', { name: /tried to go/ })).toBeVisible();
   const id = (await mv.snapshot()).state.streams[0]?.id ?? '';
   await mv.ui.evaluate(
     (id) => window.multiview.send({ type: 'followBlocked', id, url: 'http://nice.test/' }),
@@ -938,7 +1158,7 @@ test('keeps clicks in a stream from reaching the clipboard, dialogs and other wi
   }
   expect(await mv.app.evaluate(({ clipboard }) => clipboard.readText())).toBe('mine');
   // The user's own copying goes past the page.
-  await mv.ui.getByRole('button', { name: 'Show the whole page' }).click();
+  await mv.inTab(0, 'Show the Whole Page');
   await mv.ui.waitForTimeout(500);
   await mv.inFrame(
     '/match',
@@ -1058,7 +1278,7 @@ test('takes no password until the user trusts the site', async ({ mv, site }) =>
   await read(`document.querySelector('#user').style.webkitTextSecurity = 'disc'; 1`);
   await input(mv, '/login', 'me', { y: 60 });
   expect((await asked()).length).toBeGreaterThan(before);
-  await mv.ui.getByRole('button', { name: 'Reload' }).click();
+  await mv.inTab(0, 'Reload');
   await mv.ui.waitForTimeout(1_000);
 
   // A name is no secret.
@@ -1071,7 +1291,7 @@ test('takes no password until the user trusts the site', async ({ mv, site }) =>
   expect(await read(`document.querySelector('#p').value`)).toBe('abc');
 
   // Allowed this time covers a second try on the same site, and not the next start.
-  await mv.ui.getByRole('button', { name: 'Reload' }).click();
+  await mv.inTab(0, 'Reload');
   await mv.ui.waitForTimeout(1_000);
   await input(mv, '/login', 'abc', { y: 20 });
   expect(await asked()).toHaveLength(1);
@@ -1089,7 +1309,7 @@ test('takes no password until the user trusts the site', async ({ mv, site }) =>
   expect(await read(`document.querySelector('#p').value`)).toBe('abc');
 
   await mv.menu('Streams', 'Ask About Passwords Again');
-  await mv.ui.getByRole('button', { name: 'Reload' }).click();
+  await mv.inTab(0, 'Reload');
   await mv.ui.waitForTimeout(1_000);
   await input(mv, '/login', 'abc', { y: 20 });
   expect(await asked()).toHaveLength(1);

@@ -7,7 +7,38 @@ The format follows [Keep a Changelog](https://keepachangelog.com), plus a sectio
 ### Changed
 
 - **The license is now the GNU GPL, version 3**, instead of MIT. The app stays free and open source, and
-  copies that others pass on must stay so too. Versions up to 0.5.0-alpha.8 remain under MIT.
+  copies that others pass on must stay so too. Versions up to 0.5.0-alpha.8, and source code that was public
+  before this change, remain under MIT.
+
+## [0.5.0-alpha.9] - 2026-12-28
+
+### Changed
+
+- **A new toolbar**, slimmer than before, with small buttons that say what they do when the pointer rests on them.
+- **Tabs at the top or at the side**, chosen for each screen. Tabs at the side also show the site's address, and shrink
+  to numbers when you drag them narrow.
+- **Hiding works like the Dock.** A hidden toolbar takes no room and slides over the streams when the pointer rests at
+  its edge. The videos no longer change size for it. Cmd+B turns hiding on and off.
+- **Tabs are calm.** They show the name, a sign when a stream is muted, and a round arrow when it is dead, which reloads it.
+  Everything else is in the stream's menu: right-click the tab, or use the three dots on it.
+- **Mute, reload and the menu appear in the corner of a stream** while the pointer moves over it.
+- **Choose your buttons.** The three dots at the end of the toolbar list every control. Pins put them in the toolbar or
+  take them out, and dragging reorders them.
+- **+** lists your favourite sites first, and then sites you used lately.
+- **Reset sizes** shows only while you arrange.
+
+### Removed
+
+- The buttons on tabs for the full height and for moving to the next screen. Use **Arrange** and drag the stream to a
+  side, or to the other screen.
+
+### Broken or limited
+
+- No buttons appear on a stream that shows its whole page, because sites have their own there. Use its tab.
+- In full screen on macOS, touching the top edge also brings down the system's menu bar. A toolbar hidden there comes out
+  below it, and moves up when the menu bar leaves.
+- Dragging the window by the toolbar does not snap it to the sides of the screen, as dragging its title bar can.
+- Everything listed under 0.5.0-alpha.8 still applies.
 
 ## [0.5.0-alpha.8] - 2026-12-28
 

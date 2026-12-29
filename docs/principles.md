@@ -7,9 +7,10 @@ tab with the sound, and reloading pages that die.
 When two ideas conflict, the one higher on this list wins.
 
 1. **The picture comes first.** Every pixel that is not video needs a reason. Controls live in one
-   bar that never covers a stream and can be hidden. Only while you arrange the
-   streams, or bring out the stats panel for a quick look, does
-   anything lie over them, apart from a faint mark at the edge that shows where that panel is.
+   slim bar beside the streams, or out of sight until the pointer goes to its edge. What lies over a
+   stream is there because you are using it, and leaves by itself: the hidden bar and the stats panel
+   while they are out, an open list, the layer for arranging, and three small buttons in the corner of
+   the stream under a moving pointer. Only a faint mark stays, at an edge where something is hidden.
 2. **Any host.** The app works on what every player has in common, a video in a web page. Support
    for a particular site may add convenience, but no feature may depend on one.
 3. **Switching is instant.** Attention moves between matches all the time, so changing the main

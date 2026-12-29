@@ -1,4 +1,12 @@
 import {
+  type BarButton,
+  type BarSettings,
+  DEFAULT_BAR,
+  DEFAULT_BUTTONS,
+  parseBar,
+  parseButtons,
+} from './bar';
+import {
   type Column,
   isTiled,
   leastWidths,
@@ -17,6 +25,7 @@ import { isWebUrl, siteOf } from './url';
 export const MAX_STREAMS = 16;
 export const MAX_FAVOURITES = 50;
 export const MAX_CLOSED = 20;
+export const MAX_RECENT = 6;
 /** The app's window and the other screens together. */
 export const MAX_SCREENS = 8;
 /** Layouts are kept for this many screens that were used at some time. */
@@ -30,6 +39,11 @@ export const LAYOUTS = ['focus', 'grid'] as const;
 export const SOUND_MODES = ['quiet', 'main', 'all'] as const;
 export type Layout = (typeof LAYOUTS)[number];
 export type SoundMode = (typeof SOUND_MODES)[number];
+export const SOUND_NAMES: Record<SoundMode, string> = {
+  quiet: 'Main loud, others quiet',
+  main: 'Main only',
+  all: 'All at full volume',
+};
 
 export interface Stream {
   id: string;
@@ -55,6 +69,8 @@ export interface ScreenLayout {
   sizes: Record<string, Rect[]>;
   /** Missing until the user has changed something about it. */
   panel?: PanelSettings;
+  /** Missing until the user has changed something about it. */
+  bar?: BarSettings;
 }
 
 /** A stream that was removed, with what it takes to put it back as it was. */
@@ -71,6 +87,10 @@ export interface AppState extends ScreenLayout {
   sound: SoundMode;
   /** Front pages of the sites that the user likes, oldest first. */
   favourites: string[];
+  /** Front pages of the sites that streams were added from, the latest first. */
+  recent: string[];
+  /** What the toolbars have besides tabs, in this order. */
+  buttons: BarButton[];
   /** Removed streams, the latest last. */
   closed: ClosedStream[];
   /** Whether to offer alphas and betas. Null until the user or a preview version decided. */
@@ -111,6 +131,8 @@ export type Action =
   | { type: 'resetSizes'; screen?: number }
   | { type: 'toggleFavourite'; url: string }
   | { type: 'panel'; change: Partial<PanelSettings>; screen: number }
+  | { type: 'bar'; change: Partial<BarSettings>; screen: number }
+  | { type: 'buttons'; buttons: BarButton[] }
   | { type: 'layout'; layout: Layout; screen?: number }
   | { type: 'previews'; on: boolean }
   | { type: 'trust'; site: string }
@@ -129,6 +151,8 @@ export const EMPTY_STATE: AppState = {
   sound: 'quiet',
   sizes: {},
   favourites: [],
+  recent: [],
+  buttons: DEFAULT_BUTTONS,
   closed: [],
   previews: null,
   trusted: [],
@@ -171,6 +195,12 @@ function setLayout(state: AppState, screen: number, change: Partial<ScreenLayout
 export function panelOf(state: AppState, screen: number): PanelSettings {
   const own = screen === 0 ? state.panel : state.screens[nameOf(state, screen)]?.panel;
   return own ?? { ...DEFAULT_PANEL, url: state.panel?.url ?? null };
+}
+
+/** The toolbar of a screen. One that the user never changed is like that of the app's window. */
+export function barOf(state: AppState, screen: number): BarSettings {
+  const own = screen === 0 ? state.bar : state.screens[nameOf(state, screen)]?.bar;
+  return own ?? state.bar ?? DEFAULT_BAR;
 }
 
 /** Whether there is anything to drag, or anywhere to drag it to. */
@@ -256,6 +286,11 @@ function setColumn(state: AppState, action: Extract<Action, { type: 'column' }>)
   return { ...state, streams: to === 'left' ? [moved, ...others] : [...others, moved] };
 }
 
+function withRecent(recent: string[], url: string): string[] {
+  const site = siteOf(url);
+  return site ? [site, ...recent.filter((r) => r !== site)].slice(0, MAX_RECENT) : recent;
+}
+
 function edit(state: AppState, id: string, change: (s: Stream) => Stream): AppState {
   return { ...state, streams: state.streams.map((s) => (s.id === id ? change(s) : s)) };
 }
@@ -309,6 +344,7 @@ function change(state: AppState, action: Action): AppState {
         ...state,
         streams: [...state.streams, stream],
         mainId: state.mainId ?? action.id,
+        recent: withRecent(state.recent, action.url),
       };
     }
     case 'remove': {
@@ -434,6 +470,12 @@ function change(state: AppState, action: Action): AppState {
       const { screen, change } = action;
       return setLayout(state, screen, { panel: { ...panelOf(state, screen), ...change } });
     }
+    case 'bar': {
+      const { screen, change } = action;
+      return setLayout(state, screen, { bar: parseBar({ ...barOf(state, screen), ...change }) });
+    }
+    case 'buttons':
+      return { ...state, buttons: parseButtons(action.buttons) };
     case 'layout':
       return setLayout(state, action.screen ?? 0, { layout: action.layout });
     case 'trust':
@@ -612,11 +654,11 @@ function parseClosed(raw: unknown): ClosedStream[] {
   return closed.slice(-MAX_CLOSED);
 }
 
-function parseFavourites(raw: unknown): string[] {
+function parseSites(raw: unknown, most: number): string[] {
   const sites = (Array.isArray(raw) ? raw : []).map((f) =>
     typeof f === 'string' ? siteOf(f) : null,
   );
-  return [...new Set(sites.filter((site) => site !== null))].slice(0, MAX_FAVOURITES);
+  return [...new Set(sites.filter((site) => site !== null))].slice(0, most);
 }
 
 function parseSizes(raw: unknown): AppState['sizes'] {
@@ -633,11 +675,12 @@ function parseSizes(raw: unknown): AppState['sizes'] {
 }
 
 function parseLayout(raw: unknown, fallback: Layout): ScreenLayout {
-  const { layout, sizes, panel } = (raw ?? {}) as Record<string, unknown>;
+  const { layout, sizes, panel, bar } = (raw ?? {}) as Record<string, unknown>;
   return {
     layout: oneOf(LAYOUTS, layout, fallback),
     sizes: parseSizes(sizes),
     ...(panel ? { panel: parsePanel(panel) } : {}),
+    ...(bar ? { bar: parseBar(bar) } : {}),
   };
 }
 
@@ -681,7 +724,9 @@ export function parseState(raw: unknown): AppState {
     streams: agreed(streams),
     mainId,
     ...parseLayout(data, EMPTY_STATE.layout),
-    favourites: parseFavourites(data.favourites),
+    favourites: parseSites(data.favourites, MAX_FAVOURITES),
+    recent: parseSites(data.recent, MAX_RECENT),
+    buttons: parseButtons(data.buttons),
     closed: parseClosed(data.closed),
     trusted: parseTrusted(data.trusted),
     previews: typeof data.previews === 'boolean' ? data.previews : null,
