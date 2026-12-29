@@ -83,6 +83,8 @@ interface ClosedStream extends Omit<Stream, 'id'> {
 export interface AppState extends ScreenLayout {
   version: 1;
   streams: Stream[];
+  /** Nobody has used the app yet, so it offers the tour. */
+  welcome: boolean;
   mainId: string | null;
   sound: SoundMode;
   /** Front pages of the sites that the user likes, oldest first. */
@@ -135,6 +137,7 @@ export type Action =
   | { type: 'buttons'; buttons: BarButton[] }
   | { type: 'layout'; layout: Layout; screen?: number }
   | { type: 'previews'; on: boolean }
+  | { type: 'welcomed' }
   | { type: 'trust'; site: string }
   | { type: 'distrustAll' }
   | { type: 'home'; name: string }
@@ -147,6 +150,7 @@ export type Action =
 export const EMPTY_STATE: AppState = {
   version: 1,
   streams: [],
+  welcome: true,
   mainId: null,
   layout: 'focus',
   sound: 'quiet',
@@ -344,6 +348,7 @@ function change(state: AppState, action: Action): AppState {
       return {
         ...state,
         streams: [...state.streams, stream],
+        welcome: false,
         mainId: state.mainId ?? action.id,
         recent: withRecent(state.recent, action.url),
       };
@@ -487,6 +492,8 @@ function change(state: AppState, action: Action): AppState {
       return state.trusted.length > 0 ? { ...state, trusted: [] } : state;
     case 'previews':
       return state.previews === action.on ? state : { ...state, previews: action.on };
+    case 'welcomed':
+      return state.welcome ? { ...state, welcome: false } : state;
     case 'home': {
       const { name } = action;
       const old = state.home;
@@ -726,6 +733,8 @@ export function parseState(raw: unknown): AppState {
   return withMain({
     version: 1,
     streams: agreed(streams),
+    // Files of versions before the tour do not say, and belong to people who know the app.
+    welcome: data.welcome === true,
     mainId,
     ...parseLayout(data, EMPTY_STATE.layout),
     favourites: parseSites(data.favourites, MAX_FAVOURITES),

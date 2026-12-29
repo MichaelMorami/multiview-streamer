@@ -1,0 +1,101 @@
+/* A site as sites are, for the tour. */
+body {
+  margin: 0;
+  background: #fff;
+  color: #1c1f24;
+  font:
+    15px / 1.45 system-ui,
+    sans-serif;
+}
+header {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  height: 48px;
+  padding: 0 28px;
+  background: #7a1f3d;
+  color: #fff;
+}
+header strong {
+  font-size: 18px;
+}
+#login {
+  margin-left: auto;
+}
+main {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 28px;
+  padding: 20px 28px 40px;
+}
+article {
+  flex: 1 1 420px;
+  max-width: 640px;
+}
+aside {
+  flex: 0 1 200px;
+}
+section {
+  padding: 8px 28px;
+}
+h1 {
+  margin: 0 0 6px;
+  font-size: 26px;
+  line-height: 1.15;
+}
+h2 {
+  margin: 20px 0 6px;
+  font-size: 18px;
+}
+aside h2:first-child {
+  margin-top: 0;
+}
+p {
+  margin: 0 0 12px;
+  color: #4b5563;
+}
+#player {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: #1c1f24;
+}
+#video {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  border: 0;
+  background: rgb(11 13 16 / 35%);
+  cursor: pointer;
+}
+#play[hidden] {
+  display: none;
+}
+#play svg {
+  width: 40px;
+  padding: 22px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 4px #4fd18b;
+  fill: #7a1f3d;
+}
+dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  margin: 12px 0 16px;
+}
+dt,
+dd {
+  margin: 0;
+  padding: 12px 0;
+  border-bottom: 1px solid #d1d5db;
+}
+dd {
+  font-weight: 600;
+}

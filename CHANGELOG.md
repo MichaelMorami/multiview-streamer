@@ -2,12 +2,32 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), plus a section on what is broken.
 
-## [Unreleased]
+## [0.6.0-alpha.2] - 2026-12-29
+
+### Added
+
+- **A tour for new users.** A new installation offers to show you around: four drawn practice matches, on which you switch,
+  change the sound, show the whole page, arrange, and look at the scores. It ends with your own first link, and you can skip
+  it at any time.
+- **Help → Take the Tour** starts it again, on every system. Your own streams step aside and come back at the end.
+
+### Changed
+
+- The first window of a new installation shows what the app is for.
+- On a Mac, the menu bar has **Help** too.
 
 ### Fixed
 
 - On YouTube, a video could jump to the left and shrink when its tile changed size, such as after closing the other
   streams. It was easiest to see with Shorts.
+
+### Broken or limited
+
+- The practice matches are drawings without sound, so the tour cannot let you hear the difference between the sound options.
+- During the tour, practice matches cannot be closed, and the app uses one screen only. Your own streams load
+  again afterwards.
+- People who update are not offered the tour. It is in the Help menu.
+- The tour was tested by machines on Linux, not yet by people or on a Mac.
 
 ## [0.6.0-alpha.1] - 2026-12-29
 

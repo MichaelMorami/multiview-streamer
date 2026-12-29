@@ -194,3 +194,12 @@ body.goal::after {
 .tile.column .grip {
   display: none;
 }
+/* What the tour points at. */
+.tile.subject {
+  border: 4px solid var(--accent);
+  background: rgb(79 209 139 / 30%);
+}
+.subject-right .grip.right:not(.top, .bottom),
+.subject-bottom .grip.bottom:not(.left, .right) {
+  background: rgb(79 209 139 / 80%);
+}

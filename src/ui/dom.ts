@@ -1,6 +1,7 @@
 // What the app's own pages share.
-import type { UiApi } from '../shared/ipc';
+import type { Snapshot, UiApi } from '../shared/ipc';
 import type { Rect } from '../shared/layout';
+import { partOf } from '../shared/tour';
 
 declare global {
   interface Window {
@@ -12,6 +13,17 @@ export function byId<T extends HTMLElement>(id: string): T {
   const element = document.getElementById(id);
   if (!element) throw new Error(`Missing #${id}`);
   return element as T;
+}
+
+/** A shortcut with Cmd or Ctrl, as the system writes it. `key` can start with "Shift+". */
+export function keys(platform: string, key: string): string {
+  if (platform !== 'darwin') return `Ctrl+${key}`;
+  return key.startsWith('Shift+') ? `⇧⌘${key.slice(6)}` : `⌘${key}`;
+}
+
+/** Style sheets highlight what the tour is about by these words on the body. */
+export function showWanted({ tour }: Snapshot): void {
+  document.body.dataset.wanted = (tour && partOf(tour)?.wanted?.join(' ')) ?? '';
 }
 
 export function setPlace(element: HTMLElement, { x, y, width, height }: Rect): void {

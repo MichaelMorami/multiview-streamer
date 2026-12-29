@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'"
+    />
+    <title>Tour</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="tour.css" />
+  </head>
+  <body>
+    <section id="welcome" class="card large" hidden>
+      <h1>Welcome to MultiView Streamer</h1>
+      <p>Follow several matches at once, from any site that plays video, without juggling windows and tabs.</p>
+      <p>One match is large and loud. The others stay small and quiet beside it until you switch. The app fits them to your screen and brings back streams that drop.</p>
+      <div class="actions">
+        <button id="begin" type="button" class="primary">Start the tour</button>
+        <button id="skip-welcome" type="button">Skip</button>
+      </div>
+    </section>
+    <section id="step" class="card" role="status" hidden>
+      <div class="top"><span id="progress"></span><button id="skip" type="button">Skip the tour</button></div>
+      <h1 id="title">Tour</h1>
+      <p id="text"></p>
+      <button id="next" type="button" class="primary" hidden>Next</button>
+    </section>
+    <section id="own" class="card large" hidden>
+      <h1>Now add your own</h1>
+      <p id="own-text"></p>
+      <form id="own-form">
+        <input
+          id="own-input"
+          type="text"
+          placeholder="Paste a link"
+          aria-label="Link of a page that plays video"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <button type="submit" class="primary">Add</button>
+      </form>
+      <p id="own-error" role="alert"></p>
+      <button id="later" type="button">Later</button>
+    </section>
+    <script src="tour.js"></script>
+  </body>
+</html>

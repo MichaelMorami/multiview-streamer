@@ -14,7 +14,7 @@ async function closeTab(bar: Page, index: number): Promise<void> {
 }
 
 test('adds streams, tells bad links apart, and remembers everything', async ({ mv, site }) => {
-  await expect(mv.ui.getByText('Nothing playing yet')).toBeVisible();
+  await expect(mv.ui.getByText('Watch every match at once')).toBeVisible();
   await mv.ui.locator('#empty-add').click();
   await mv.bar.locator('#add-input').fill('not a link');
   await mv.bar.locator('#add-input').press('Enter');
@@ -25,7 +25,7 @@ test('adds streams, tells bad links apart, and remembers everything', async ({ m
   await mv.add(site.match);
   await mv.add(site.other);
   await expect(mv.bar.locator('.tab')).toHaveCount(2);
-  await expect(mv.ui.getByText('Nothing playing yet')).toBeHidden();
+  await expect(mv.ui.getByText('Watch every match at once')).toBeHidden();
   await mv.pick(() => button(mv.bar, 'sound').click(), 'Main only');
 
   await mv.restart();
@@ -1122,6 +1122,13 @@ test('fills a second screen, trades streams with it, and copes without it', asyn
   await expect(mv.bar.locator('body')).toHaveClass(/top/);
 
   const settled = await where();
+  // The tour needs one window, and gives the others back.
+  await mv.menu('Help', 'Take the Tour');
+  await expect.poll(windows).toBe(1);
+  await expect.poll(where).toBe('0000');
+  await mv.ui.evaluate(() => window.multiview.send({ type: 'tour', to: 'skip' }));
+  await expect.poll(windows).toBe(2);
+  await expect.poll(where).toBe(settled);
   // Without the screen everything is in one window, and with it everything returns.
   await plug(false);
   await expect.poll(windows).toBe(1);

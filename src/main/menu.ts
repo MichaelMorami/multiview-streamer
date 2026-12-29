@@ -21,6 +21,7 @@ export interface MenuActions {
   toggleBarHiding(): void;
   toggleBarSide(): void;
   distrustAll(): void;
+  tour(): void;
   /** Left out when this copy cannot update itself. */
   updates?: { check(): void; previews: boolean; setPreviews(on: boolean): void };
 }
@@ -137,12 +138,21 @@ export function buildMenu(actions: MenuActions): Menu {
       ],
     },
     { role: 'windowMenu' },
-    // Where Windows and Linux have what the app's own menu has on macOS.
-    ...(mac
-      ? []
-      : [
-          { label: 'Help', submenu: [...updateItems(actions.updates), { role: 'about' } as const] },
-        ]),
+    {
+      role: 'help',
+      label: 'Help',
+      submenu: [
+        { label: 'Take the Tour', click: actions.tour },
+        // Where Windows and Linux have what the app's own menu has on macOS.
+        ...(mac
+          ? []
+          : [
+              { type: 'separator' } as const,
+              ...updateItems(actions.updates),
+              { role: 'about' } as const,
+            ]),
+      ],
+    },
   ];
   return Menu.buildFromTemplate(template);
 }
