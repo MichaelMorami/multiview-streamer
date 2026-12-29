@@ -5,7 +5,8 @@ import {
   type WebContents,
   type WebFrameMain,
 } from 'electron';
-import { hostname, isWebUrl, siteName } from '../shared/url';
+import { siteName } from '../shared/site';
+import { hostname, isWebUrl } from '../shared/url';
 
 export interface PasswordHost {
   /** Whether the user never wants to be asked about this site. */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { isSameSite, parseStreamUrl } from '../../src/shared/url';
+import { isSameSite } from '../../src/shared/site';
+import { parseStreamUrl } from '../../src/shared/url';
 
 describe('parseStreamUrl', () => {
   it.each([

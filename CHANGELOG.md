@@ -4,6 +4,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com), plus a sectio
 
 ## [Unreleased]
 
+### Changed
+
+- The app no longer stops for a moment, up to a second in all, while it reads the lists of adverts and dangerous sites.
+  That happened shortly after the start and once a day.
+
 ### Fixed
 
 - Streams that you had all moved back to the main window were spread over the other screens again at the next start.

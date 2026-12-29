@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import {
   app,
@@ -980,10 +981,12 @@ function createStreamSession(): Session {
   );
   void adBlocker.start();
   dangers = new DangerList(
-    join(app.getPath('userData'), 'dangerous-sites.txt'),
+    join(app.getPath('userData'), 'dangerous-sites.bin'),
     process.env.MV_DANGER_LIST,
   );
   void dangers.start();
+  // Versions up to 0.5.0 kept that list as text.
+  void rm(join(app.getPath('userData'), 'dangerous-sites.txt'), { force: true }).catch(() => {});
   const home = new HomeGuard(s);
   s.webRequest.onBeforeRequest((details, done) => {
     if (dangers.blocks(details.url)) {

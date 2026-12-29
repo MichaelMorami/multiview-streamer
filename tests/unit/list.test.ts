@@ -26,14 +26,10 @@ describe('a list that is fetched once a day', () => {
       name: 'list',
       file: to,
       urls: ['https://a.example/1', 'https://a.example/2'],
-      load: (saved) => {
-        if (saved.toString() === 'damaged') throw new Error('No good');
-        used.push(`saved ${saved}`);
-      },
-      use: (texts) => {
-        if (texts.includes('wrong')) throw new Error('No good');
-        used.push(texts.join('+'));
-        return texts.join('+');
+      compile: async (texts) => Buffer.from(texts.join('+')),
+      load: (compiled) => {
+        if (/damaged|wrong/.test(compiled.toString())) throw new Error('No good');
+        used.push(compiled.toString());
       },
     });
 
@@ -66,13 +62,13 @@ describe('a list that is fetched once a day', () => {
   it('comes from the file until that is a day old', async () => {
     writeFileSync(file, 'old');
     await start();
-    expect(used).toEqual(['saved old']);
+    expect(used).toEqual(['old']);
     expect(delays()).toHaveLength(1);
     expect(delays()[0]).toBeGreaterThan(DAY - MINUTE);
     const yesterday = new Date(Date.now() - DAY - MINUTE);
     utimesSync(file, yesterday, yesterday);
     await start();
-    expect(used).toEqual(['saved old', 'saved old', 'new+new']);
+    expect(used).toEqual(['old', 'old', 'new+new']);
   });
 
   it('is fetched at once when the file is damaged', async () => {
