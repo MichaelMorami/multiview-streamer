@@ -10,6 +10,10 @@ export type TileStatus = 'loading' | 'ready' | 'reconnecting' | 'failed' | 'aski
 
 export interface TileInfo {
   title: string;
+  /** The registrable domain, which stands for the site when it has no icon. */
+  site: string;
+  /** The site's own icon, as a data address. */
+  icon: string | null;
   status: TileStatus;
   blockedPopups: number;
   /** An address on another site that the page tried to take the tile to. */

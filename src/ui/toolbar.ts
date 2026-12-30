@@ -1,5 +1,6 @@
 // The toolbar of a screen: a tab for each stream, and buttons that the user chose.
 import { type BarButton, NARROW } from '../shared/bar';
+import { hueOf, letterOf } from '../shared/icon';
 import type { Command, Snapshot, TileInfo } from '../shared/ipc';
 import {
   canArrange,
@@ -150,6 +151,26 @@ function span(className: string, text: string): HTMLElement {
   return element;
 }
 
+/** The site's own icon, or else its first letter in a colour of its own. */
+function siteSign(info: TileInfo | undefined): HTMLElement {
+  if (info?.icon) {
+    const image = document.createElement('img');
+    image.className = 'site';
+    image.alt = '';
+    image.draggable = false;
+    image.src = info.icon;
+    return image;
+  }
+  const site = info?.site ?? '';
+  const letter = letterOf(site);
+  const sign = span('site letter', letter ?? '');
+  // The name of the tab says it better to a screen reader.
+  sign.setAttribute('aria-hidden', 'true');
+  if (letter) sign.style.backgroundColor = `hsl(${hueOf(site)} 42% 40%)`;
+  else sign.append(icon('globe'));
+  return sign;
+}
+
 function tab(stream: Stream, info: TileInfo | undefined, index: number, isMain: boolean) {
   const { id } = stream;
   const host = hostOf(stream.url);
@@ -170,7 +191,7 @@ function tab(stream: Stream, info: TileInfo | undefined, index: number, isMain: 
   const words = span('words', '');
   words.append(span('title', title));
   if (title !== host) words.append(span('host', host));
-  name.append(span('number', `${index + 1}`), words);
+  name.append(span('number', `${index + 1}`), siteSign(info), words);
   name.addEventListener('click', send({ type: 'promote', id }));
   element.append(
     name,
@@ -371,9 +392,10 @@ function render(snapshot: Snapshot): void {
   redraw(
     tabs,
     view.streams.map((s) => {
-      const { title, status, blockedUrl, blockedPopups } = tiles[s.id] ?? {};
+      const { title, site, icon, status, blockedUrl, blockedPopups } = tiles[s.id] ?? {};
       const isMain = s.id === state.mainId;
-      return [s, isMain, state.streams.indexOf(s), title, status, blockedUrl, blockedPopups];
+      const own = [title, site, icon, status, blockedUrl, blockedPopups];
+      return [s, isMain, state.streams.indexOf(s), ...own];
     }),
     () =>
       view.streams.map((s) => tab(s, tiles[s.id], state.streams.indexOf(s), s.id === state.mainId)),

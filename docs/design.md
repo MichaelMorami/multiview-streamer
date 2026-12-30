@@ -35,6 +35,7 @@ main process (src/main)         owns the state, the windows and the streams
  ├─ panel.ts   the stats panel of a screen, which holds one more tile
  ├─ drawer.ts  how both of those hide behind an edge
  ├─ corner.ts  the buttons on the stream under the pointer
+ ├─ icon.ts    the icon of the site that a stream is on
  ├─ tile.ts    one stream: its view, what its page may do, when to reload it
  ├─ update.ts  finds, checks and installs newer versions of the app
  └─ store.ts   streams.json in the app's data folder
@@ -109,6 +110,9 @@ view of its own above the streams, because it can lie over them.
 - **Tabs** show a name, and signs only when something is up: muted, reconnecting or failed (a click reloads), or the
   page wants to go elsewhere. The rest is in the stream's menu, behind the three dots on the tab under the pointer, a
   right click, or the corner of the stream. That menu starts with the real address, because pages choose their names.
+- **Icons** (`icon.ts`) come from the page, never from an icon service, which would learn what is watched. The first one that
+  works stays until the tile goes to another site, because some sites blink with theirs. Without one, the tab shows the first
+  letter of the site. [security.md](security.md#icons-of-sites) says how they are read.
 - **Buttons.** The list behind the three dots has every control and a pin for each. `buttons` in the state holds the
   pinned ones in order, for all screens. A control that can do nothing now is grey, and its tooltip says why. It does not
   disappear, because then nobody would know that it exists or where to look for it. A grey one can still be dragged,

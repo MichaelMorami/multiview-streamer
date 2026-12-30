@@ -27,6 +27,7 @@ import { contains, type Rect } from '../shared/layout';
 import { panelRect } from '../shared/panel';
 import { isPlaying, practiceState, waitingPage } from '../shared/practice';
 import { dragEdge, type Edge, toShares } from '../shared/resize';
+import { siteName } from '../shared/site';
 import {
   type Action,
   type AppState,
@@ -56,6 +57,7 @@ import { Corner } from './corner';
 import { DangerList } from './danger';
 import { Guide } from './guide';
 import { HomeGuard } from './home';
+import { pageOfIcon, SiteIcon } from './icon';
 import { buildMenu, soundMenu, streamMenu } from './menu';
 import { appPage, type PageHost } from './page';
 import { StatsPanel } from './panel';
@@ -139,6 +141,7 @@ let restarting = false;
 let distrustAll = () => {};
 let dangers: DangerList;
 const tiles = new Map<string, Tile>();
+const icons = new WeakMap<Tile, SiteIcon>();
 const scrolling = new Scrolling();
 /** The window that each tile is in now. */
 const hosts = new Map<string, BrowserWindow>();
@@ -230,11 +233,12 @@ function sync(): void {
     const config = configFor(stream);
     const existing = tiles.get(stream.id);
     existing?.configure(config);
+    const profile = aside ? practiceSession() : streamSession;
     const tile =
       existing ??
       new Tile(
         stream.url,
-        aside ? practiceSession() : streamSession,
+        profile,
         config,
         {
           changed: publish,
@@ -243,6 +247,7 @@ function sync(): void {
         },
         stream.id === added,
       );
+    if (!existing) icons.set(tile, new SiteIcon(tile.contents, profile, publish));
     tiles.set(stream.id, tile);
     house(stream.id, tile, panes[screenOf(state, stream)] ?? (panes[0] as Pane));
   }
@@ -443,6 +448,7 @@ function arrange(): void {
 function publish(): void {
   if (!win || win.isDestroyed()) return;
   const screens = new Map(state.streams.map((s) => [s.id, screenOf(state, s)]));
+  const sites = new Map(state.streams.map((s) => [s.id, siteName(s.url)]));
   const common = {
     state,
     tiles: Object.fromEntries(
@@ -450,6 +456,8 @@ function publish(): void {
         id,
         {
           title: t.title,
+          site: sites.get(id) ?? '',
+          icon: icons.get(t)?.image ?? null,
           status: t.status,
           blockedPopups: t.blockedPopups,
           blockedUrl: t.blockedUrl,
@@ -1183,6 +1191,10 @@ function registerIpc(): void {
   };
   ipcMain.handle('tile:trusted', (event) => passwords.knows(event));
   ipcMain.handle('tile:ask-password', (event) => passwords.ask(event));
+  ipcMain.on('tile:icon', (event, id: unknown, pixels: unknown) => {
+    const tile = tileOf(event.sender.id);
+    if (tile && event.senderFrame === event.sender.mainFrame) icons.get(tile)?.onRead(id, pixels);
+  });
   ipcMain.on('tile:scroll', (event, pixels: unknown) => scrolledOn(event.sender.id, pixels));
   ipcMain.on('tile:health', (event, health: unknown) => {
     if (health === 'playing' || health === 'stalled' || health === 'still')
@@ -1240,7 +1252,12 @@ function createStreamSession(): Session {
       done({ cancel: true });
       return;
     }
-    const page = details.webContents?.isDestroyed() ? undefined : details.webContents?.getURL();
+    const { webContents: contents, url } = details;
+    const page = contents
+      ? contents.isDestroyed()
+        ? undefined
+        : contents.getURL()
+      : pageOfIcon(url);
     home.blocks(details, page).then(
       (cancel) => done({ cancel }),
       () => done({ cancel: true }),
