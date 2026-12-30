@@ -5,12 +5,15 @@ import {
   type AppState,
   EMPTY_STATE,
   heard,
+  isCustom,
   MAX_STREAMS,
   panelOf,
   parseState,
   placeStreams,
   QUIET_VOLUME,
   reduce,
+  SOUND_MODES,
+  type SoundMode,
   type Stream,
   screenOf,
   soundFor,
@@ -380,6 +383,31 @@ describe('volume of a stream', () => {
     const only = reduce(s, { type: 'sound', sound: 'main' });
     expect(set(only, 'b', 0.5)).toBe(only);
     expect(all(set(only, 'a', 0.5))).toEqual([0.5, 0, 0]);
+  });
+  it('goes back to what the choice for all streams says, once one is picked', () => {
+    const own = set(set(reduce(s, { type: 'sound', sound: 'all' }), 'a', 0.5), 'b', 0.5);
+    expect(all(own)).toEqual([0.5, 0.5, 1]);
+    const pick = (sound: SoundMode) => all(reduce(own, { type: 'sound', sound }));
+    expect(pick('all')).toEqual([1, 1, 1]);
+    expect(pick('quiet')).toEqual([1, QUIET_VOLUME, QUIET_VOLUME]);
+    expect(pick('main')).toEqual([1, 0, 0]);
+    // A stream that returns later should not bring its old volume back.
+    const closed = reduce(reduce(own, { type: 'remove', id: 'b' }), {
+      type: 'sound',
+      sound: 'all',
+    });
+    expect(all(reduce(closed, { type: 'reopen', id: 'b' }))).toEqual([1, 1, 1]);
+  });
+  it('counts as custom while something that plays differs from the choice', () => {
+    expect(isCustom(s)).toBe(false);
+    const own = set(s, 'b', 0.4);
+    expect(isCustom(own)).toBe(true);
+    expect(isCustom(set(own, 'b', QUIET_VOLUME))).toBe(false);
+    expect(isCustom(set(own, 'b', 0))).toBe(false);
+    for (const sound of SOUND_MODES) {
+      expect(isCustom(reduce(own, { type: 'sound', sound }))).toBe(false);
+    }
+    expect(isCustom(reduce(own, { type: 'quiet', volume: 0.25 }))).toBe(false);
   });
   it('can be set for all of the quiet others at once', () => {
     const quieter = reduce(set(s, 'b', 0.4), { type: 'quiet', volume: 0.05 });

@@ -5,6 +5,7 @@ import { byId, iconButton, setIcon, setLabel, showWanted } from './dom';
 
 const api = window.multiview;
 const volume = byId<HTMLInputElement>('volume');
+const number = byId('percent');
 let id = '';
 let last = '';
 let held = false;
@@ -15,7 +16,7 @@ const back = iconButton('back', 'Back', button('back'));
 const forward = iconButton('forward', 'Forward', button('forward'));
 const mute = iconButton('sound', 'Mute', button('toggleMute'));
 volume.before(back, forward, mute);
-volume.after(
+number.after(
   iconButton('reload', 'Reload', button('reload')),
   iconButton('more', 'More for this stream', button('streamMenu')),
 );
@@ -63,6 +64,7 @@ api.onSnapshot((snapshot) => {
   // The bar is already where the user drags it, and this answer to an earlier position would pull it back.
   if (!held) volume.value = `${Math.round(level * 100)}`;
   volume.style.setProperty('--level', percent(level));
+  number.textContent = percent(level);
   volume.setAttribute('aria-valuetext', percent(level));
   volume.title = silenced
     ? 'Volume: silent, because only the main stream is chosen under Sound'

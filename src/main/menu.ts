@@ -2,6 +2,7 @@ import { app, Menu, type MenuItemConstructorOptions } from 'electron';
 import {
   type AppState,
   heard,
+  isCustom,
   isSilenced,
   SOUND_MODES,
   SOUND_NAMES,
@@ -228,17 +229,21 @@ const volumes = (options: number[], current: number, choose: (volume: number) =>
   }));
 
 export function soundMenu(
-  { sound, quiet }: AppState,
+  state: AppState,
   choose: (sound: SoundMode) => void,
   setQuiet: (volume: number) => void,
 ): MenuItemConstructorOptions[] {
+  const { sound, quiet } = state;
+  const custom = isCustom(state);
   return [
     ...SOUND_MODES.map((mode) => ({
       label: SOUND_NAMES[mode],
       type: 'checkbox' as const,
-      checked: mode === sound,
+      checked: mode === sound && !custom,
       click: () => choose(mode),
     })),
+    // Only a sign. Volumes set by hand are what makes it so.
+    { label: 'Custom, Set by Hand', type: 'checkbox', checked: custom, enabled: false },
     { type: 'separator' },
     {
       label: `Quiet Others Play at ${percent(quiet)}`,

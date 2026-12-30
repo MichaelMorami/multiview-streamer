@@ -11,22 +11,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com), plus a sectio
 
 ### Added
 
-- **A volume for each stream.** Scroll up or down on a stream that shows only its video, or drag the bar in its corner. The bar
-  comes with the other buttons there and leaves by itself. The stream's menu has steps from 5% to 100%, also for pages
+- **A volume for each stream.** Scroll up or down on a stream that shows only its video, or drag the bar in its corner, which
+  also shows the volume in percent. The bar comes with the other buttons there and leaves by itself. The stream's menu has steps from 5% to 100%, also for pages
   shown whole, where scrolling still moves the page.
 - **Two volumes that stay with the stream:** one for when it is the main stream, and one for when it is a quiet one. So
   a second match can be louder than the rest, and a new main stream still plays in full.
 - **How loud the quiet ones are:** 5% to 40% for all of them at once, in the menu under **Sound**. Before, it was always 15%.
 
+- **The Sound button says "custom"**, with a sign of its own, while a stream plays at a volume that you set by hand.
+
 ### Changed
 
+- Picking one of the choices under Sound gives every stream the volume that it says, and forgets those set by hand. Muted
+  streams stay muted.
 - Turning a stream down to nothing mutes it. When you unmute it, it is back at its usual volume.
 
 ### Broken or limited
 
 - Sound that a page makes without a video or audio element does not follow the volume, only muting.
-- Small streams have no room for the bar. Scrolling and the menu work there too.
-- Scrolling was tested with simulated wheels on Linux, not yet with a real touchpad or on a Mac.
+- Small streams have no room for the bar, and the smallest none for the percentage. Scrolling and the menu work there too.
+- Scrolling was tested with simulated wheels on Linux, and tried on a Mac, not yet on Windows.
 
 ## [0.7.0-alpha.1] - 2026-12-30
 

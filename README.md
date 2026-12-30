@@ -111,7 +111,8 @@ stream. The corner has buttons and a volume bar while the pointer moves over a s
 arrow when its stream is dead. Click that to reload it at once.
 
 **Volume.** Each stream keeps two volumes, one as the main stream and one as a quiet one beside it. How loud the quiet ones
-usually are is under **Sound**. On a page shown whole, scrolling moves the page, so use **Volume** in the stream's menu.
+usually are is under **Sound**. The Sound button then says that it is
+custom, and picking a choice there sets all streams back. On a page shown whole, scrolling moves the page, so use **Volume** in the stream's menu.
 
 **The toolbar** has the buttons you want. The three dots at its end list them all: the pin puts one in the toolbar or
 takes it out, and you can drag those in the toolbar to reorder them. Tabs at the side can be made wider or narrower at

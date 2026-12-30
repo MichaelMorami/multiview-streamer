@@ -629,6 +629,8 @@ test('changes the volume of one stream with the bar, the wheel and the menu', as
   const corner = mv.app.windows().find((p) => p.url().endsWith('/corner.html')) as Page;
   const bar = corner.getByRole('slider', { name: 'Volume' });
   await expect(bar).toHaveValue('30');
+  await expect(corner.locator('#percent')).toHaveText('30%');
+  await expect(button(mv.bar, 'sound')).toHaveAttribute('title', /^Sound: custom/);
   await expect.poll(async () => (await mv.snapshot()).corner).toBe(id);
 
   // A page that claims a wheel turn while the pointer is on another stream changes nothing.
@@ -670,6 +672,11 @@ test('changes the volume of one stream with the bar, the wheel and the menu', as
   await expect.poll(volume).toBeCloseTo(0.5);
   await mv.restart();
   await expect.poll(volume).toBeCloseTo(0.5);
+
+  await expect(button(mv.bar, 'sound')).toHaveAttribute('title', /^Sound: custom/);
+  await mv.pick(() => button(mv.bar, 'sound').click(), 'Main loud, others quiet');
+  await expect.poll(volume).toBeCloseTo(0.25);
+  await expect(button(mv.bar, 'sound')).toHaveAttribute('title', /^Sound: main loud/);
 
   await mv.pick(() => button(mv.bar, 'sound').click(), 'Main only');
   const again = mv.app.windows().find((p) => p.url().endsWith('/corner.html')) as Page;

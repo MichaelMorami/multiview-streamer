@@ -243,7 +243,8 @@ start can use at once. For the dangerous sites that is a sorted row of numbers, 
 
 These are the usual volumes. The user can change the 15% for all streams at once, and the volume of each stream
 in the role that it has now. A stream keeps one for each role (`volume` and `quiet`), so the bar always says what is
-heard, and a quiet stream that was turned up does not change how loud it is as the main one. Silence by "Main only"
+heard, and a quiet stream that was turned up does not change how loud it is as the main one. Picking a choice under Sound clears
+both for every stream, so that it does what its name says, and until then the button says "custom". Silence by "Main only"
 cannot be overruled for one stream, so the bar is grey then.
 
 **Scrolling** on a stream changes its volume while only the video shows, because there is nothing to scroll. The page

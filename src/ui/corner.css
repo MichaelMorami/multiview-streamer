@@ -19,7 +19,7 @@ body {
   flex: 1;
   min-width: 0;
   height: 24px;
-  margin: 0 7px 0 3px;
+  margin: 0 4px 0 3px;
   appearance: none;
   background: none;
 }
@@ -42,9 +42,22 @@ body {
 #volume:disabled::-webkit-slider-thumb {
   background: #525b68;
 }
-/* A small stream has room for the buttons only. */
-@media (max-width: 200px) {
+#percent {
+  align-self: center;
+  width: 32px;
+  color: #aab3c0;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+/* Smaller streams have no room for the bar, and the smallest none for the number. */
+@media (max-width: 220px) {
   #volume {
+    display: none;
+  }
+}
+@media (max-width: 170px) {
+  #percent {
     display: none;
   }
 }

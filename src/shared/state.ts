@@ -156,6 +156,7 @@ export type Action =
   /** `share` when the user has just chosen one: streams go there if nobody has put any there yet. */
   | { type: 'openScreens'; others: string[]; share?: boolean }
   | { type: 'move'; id: string; screen: number }
+  /** Every stream gets the volume that this choice says, also those that had one of their own. */
   | { type: 'sound'; sound: SoundMode };
 
 export const EMPTY_STATE: AppState = {
@@ -339,6 +340,15 @@ function viewAround(state: AppState, id: string): AppState | undefined {
   return stream && viewOf(state, screenOf(state, stream));
 }
 
+/** Takes back what the user set for single streams. Removed ones count too, because they can return. */
+function withVolumes(state: AppState, usual: Partial<Pick<Stream, 'volume' | 'quiet'>>): AppState {
+  return {
+    ...state,
+    streams: state.streams.map((s) => ({ ...s, ...usual })),
+    closed: state.closed.map((s) => ({ ...s, ...usual })),
+  };
+}
+
 function setVolume(state: AppState, id: string, wanted: number): AppState {
   const stream = state.streams.find((s) => s.id === id);
   if (!stream || !Number.isFinite(wanted) || isSilenced(state, stream)) return state;
@@ -469,9 +479,7 @@ function change(state: AppState, action: Action): AppState {
       return setVolume(state, action.id, action.volume);
     case 'quiet': {
       const quiet = toVolume(action.volume);
-      if (!isVolume(quiet)) return state;
-      const streams = state.streams.map((s) => (s.quiet === null ? s : { ...s, quiet: null }));
-      return { ...state, quiet, streams };
+      return isVolume(quiet) ? { ...withVolumes(state, { quiet: null }), quiet } : state;
     }
     case 'toggleAds':
       return edit(state, action.id, (s) => ({ ...s, blockAds: !s.blockAds }));
@@ -582,7 +590,7 @@ function change(state: AppState, action: Action): AppState {
       return { ...state, streams: [...others, { ...stream, screen: name, column: own }] };
     }
     case 'sound':
-      return { ...state, sound: action.sound };
+      return { ...withVolumes(state, { volume: 1, quiet: null }), sound: action.sound };
   }
 }
 
@@ -598,6 +606,16 @@ const isQuiet = (state: AppState, stream: Stream) =>
 /** Whether the choice under "Sound" silences a stream, whatever its own volume is. */
 export const isSilenced = (state: AppState, stream: Stream) =>
   state.sound === 'main' && stream.id !== state.mainId;
+
+/**
+ * Whether something plays at another volume than the choice under "Sound" says. A muted stream does not
+ * count, because its tab shows that already.
+ */
+export const isCustom = (state: AppState) =>
+  state.streams.some((s) => {
+    const { muted, volume } = soundFor(state, s);
+    return !muted && volume !== (isQuiet(state, s) ? state.quiet : 1);
+  });
 
 /** How loud a stream is now, from 0 to 1. */
 export function heard(state: AppState, stream: Stream): number {

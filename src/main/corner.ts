@@ -2,9 +2,9 @@ import type { BrowserWindow, WebContents, WebContentsView } from 'electron';
 import { contains, type Rect } from '../shared/layout';
 import { appPage, type PageHost } from './page';
 
-/** With the volume bar, which small streams have no room for. src/ui/corner.css leaves it out below this width. */
-const SIZE = { width: 226, height: 30 };
-const SMALL = { ...SIZE, width: 152 };
+const HEIGHT = 30;
+/** With the volume bar and its number, with only the number, and with neither. src/ui/corner.css does the same. */
+const WIDTHS = [260, 186, 152] as const;
 const GAP = 8;
 /** They leave when the pointer has not moved for this long, as the controls of players do. */
 const IDLE_MS = 2_000;
@@ -12,7 +12,7 @@ const IDLE_MS = 2_000;
 /** The buttons in the corner of the stream that the pointer is on. */
 export class Corner {
   private readonly view: WebContentsView;
-  private rect: Rect = { x: 0, y: 0, ...SIZE };
+  private rect: Rect = { x: 0, y: 0, width: WIDTHS[0], height: HEIGHT };
   private at = { x: 0, y: 0 };
   private movedAt = 0;
   /** The user is dragging the volume bar. */
@@ -51,8 +51,8 @@ export class Corner {
       under && (stay || this.held || onButtons || now - this.movedAt < IDLE_MS) ? under : null;
     if (wanted) {
       const { x, y, width } = wanted.rect;
-      const size = width < SIZE.width + 2 * GAP ? SMALL : SIZE;
-      const next = { ...size, x: x + width - size.width - GAP, y: y + GAP };
+      const own = WIDTHS.find((w) => w + 2 * GAP <= width) ?? WIDTHS[2];
+      const next = { x: x + width - own - GAP, y: y + GAP, width: own, height: HEIGHT };
       if (next.x !== rect.x || next.y !== rect.y || next.width !== rect.width || !this.stream)
         this.view.setBounds(next);
       this.rect = next;
