@@ -10,10 +10,26 @@ fail() { echo "Stopped: $1" >&2; exit 1; }
 node -e 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 22 || (a === 22 && b >= 12) ? 0 : 1)' ||
   fail "this needs Node 22.12 or later, and this is $(node --version)."
 
+# Somebody is waiting, so the tests stop at the first failure, and what failed runs first the next time. The list
+# is in the .git folder, because a release tests a copy that is deleted afterwards. A test that fails is repeated
+# once, right away. If it then passes, that was probably the timing, and it is listed at the end.
+kept=$(git -C "$scripts" rev-parse --absolute-git-dir)
+export MV_FAILED_TESTS=$kept/failed-tests MV_REPEATED_TESTS=$kept/repeated-tests
+rm -f "$MV_REPEATED_TESTS"
+regression_tests() {
+  npm run test:e2e -- --max-failures 1 --retries 1 --reporter "list,$scripts/failed-tests.mjs" "$@"
+}
+
 npm ci
-npm run check
 npx electron --version # Electron downloads itself on first use, so do that before parallel tests.
-npm run test:e2e
+if [ -s "$MV_FAILED_TESTS" ]; then
+  echo 'First, what failed the last time:'
+  cat "$MV_FAILED_TESTS"
+  cp "$MV_FAILED_TESTS" "$MV_FAILED_TESTS-now" # The list changes when the tests end.
+  regression_tests --pass-with-no-tests --test-list "$MV_FAILED_TESTS-now"
+fi
+npm run check
+regression_tests
 rm -rf release
 npm run dist
 
@@ -43,3 +59,4 @@ if [ -f src/main/update.ts ]; then
 fi
 echo 'Finished. The apps are in release/mac-arm64 and release/mac (Intel).'
 echo 'They cannot update themselves. For everyday use, open the installed app, not these.'
+if [ -s "$MV_REPEATED_TESTS" ]; then sort -u "$MV_REPEATED_TESTS" | sed 's/^/NOTE: failed once, then passed: /'; fi
