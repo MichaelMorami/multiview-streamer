@@ -22,6 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com), plus a sectio
 
 ### Changed
 
+- The **i** that shows what is new is inside the **Update** button, at its end.
 - Picking one of the choices under Sound gives every stream the volume that it says, and forgets those set by hand. Muted
   streams stay muted.
 - Turning a stream down to nothing mutes it. When you unmute it, it is back at its usual volume.
@@ -36,12 +37,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com), plus a sectio
 
 ### In short
 
-- New: The "i" in the Update button shows what is new in a version, before you get it
+- New: The "i" beside Update shows what is new in a version, before you get it
 - New: If you hide the toolbar, its mark at the edge turns green while a new version waits
 
 ### Added
 
-- **What is new in a version, before you get it.** Rest the pointer on the **i** in the **Update** button and a list opens. It closes
+- **What is new in a version, before you get it.** Rest the pointer on the **i** beside **Update** and a list opens. It closes
   when you move away. A click on the **i** keeps it open until you click elsewhere. Nothing pops up by itself.
 - **The mark of a hidden toolbar turns green** while a new version waits, because the Update button is out of sight there.
 
