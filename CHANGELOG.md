@@ -2,6 +2,26 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), plus a section on what is broken.
 
+## [0.7.0-alpha.1] - 2026-12-30
+
+### In short
+
+- The app tells you once, when it starts, that a new version is out and what is in it.
+- If you hide the toolbar, its mark at the edge turns green while a new version waits.
+
+### Added
+
+- **A notice about a new version**, with the two or three most important changes, **Update** and **Later**. It comes only
+  when the app starts, and once for each version. Someone who is already watching is not interrupted.
+- **The mark of a hidden toolbar turns green** while a new version waits, because the Update button is out of sight there.
+- The tooltip of the Update button and **Check for Updates…** also say what is new.
+
+### Broken or limited
+
+- The notice and its text start with the update after this one, because the version that you have now does not know them.
+- Copies older than 0.5.0 do not look for new versions, so they cannot tell their users either.
+- The notice was tested by machines on Linux, not yet on a Mac or Windows.
+
 ## [0.6.0] - 2026-12-29
 
 Everything from the 0.6.0 alphas, now stable. The app is the same as 0.6.0-alpha.5. Compared with 0.5.0:

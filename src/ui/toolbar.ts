@@ -296,11 +296,11 @@ function drawControls(all: Record<BarButton, Control>, chosen: BarButton[]): HTM
   });
 }
 
-/** The only place where the app speaks of updates, besides its menu. Pages can never draw here. */
+/** Besides this, only the menu and windows of the system speak of updates. Pages can never draw here. */
 function showUpdate(update: UpdateInfo | null): void {
   updateButton.hidden = !update;
   if (!update) return;
-  const { version, status, percent } = update;
+  const { version, status, percent, news } = update;
   const [text, title] = {
     available: ['Update', `Get version ${version}. You can go on watching.`],
     blocked: ['Update', `Version ${version} is out. Click to see how to get it.`],
@@ -312,7 +312,7 @@ function showUpdate(update: UpdateInfo | null): void {
     failed: ['Update failed', `Version ${version} was not installed. Click to try again.`],
   }[status] as [string, string];
   if (updateButton.textContent !== text) updateButton.textContent = text;
-  updateButton.title = title;
+  updateButton.title = [title, ...news.map((line) => `• ${line}`)].join('\n');
 }
 
 function render(snapshot: Snapshot): void {

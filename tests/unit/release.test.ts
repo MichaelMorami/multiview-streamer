@@ -36,13 +36,24 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(folder, { recursive: true, force: true }));
 
+it('has something short to tell users about this version', () => {
+  const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
+  const news = execFileSync('node', ['scripts/release-notes.mjs', version, '--short'], {
+    encoding: 'utf8',
+  });
+  const points = news.trim().split('\n');
+  expect(points.length).toBeLessThanOrEqual(3);
+  // The app shows it as plain text, in a small window.
+  for (const point of points) expect(point).toMatch(/^[^*`[\]]{1,120}$/);
+});
+
 // It runs only on a Mac, and Linux is close enough.
 describe.skipIf(process.platform === 'win32')('publishing', { timeout: 60_000 }, () => {
   const git = (...args: string[]) =>
     execFileSync('git', args, { cwd: at('repo'), encoding: 'utf8', stdio: 'pipe' }).trim();
   const commit = (version: string, subject: string) => {
     write('repo/package.json', JSON.stringify({ version }));
-    write('repo/CHANGELOG.md', `## [${version}]\n\n${subject}\n`);
+    write('repo/CHANGELOG.md', `## [${version}]\n\n### In short\n\n- What\n  ${subject} does\n`);
     write(`repo/${subject}`, '');
     git('add', '--all');
     git('commit', '--quiet', '-m', subject);
@@ -121,6 +132,8 @@ describe.skipIf(process.platform === 'win32')('publishing', { timeout: 60_000 },
     expect(status).toBe(0);
     expect(published()).toContain(`v0.6.1 ${git('rev-parse', 'origin/stable/0.6')} `);
     expect(published()).not.toMatch(/v0\.6\.1 .*--(prerelease|latest)/);
+    const { signed } = JSON.parse(readFileSync(at('repo/release/v0.6.1/update.json'), 'utf8'));
+    expect(JSON.parse(signed).news).toEqual(['What urgent-fix does']);
   });
 
   it('publishes nothing from a fix branch unless its version is named', () => {

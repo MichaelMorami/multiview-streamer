@@ -356,6 +356,11 @@ describe('saved state', () => {
     const welcome = typeof raw !== 'object' || raw === null;
     expect(parseState(raw)).toEqual({ ...EMPTY_STATE, welcome });
   });
+  it('remembers which new version the user was told about', () => {
+    const s = reduce(EMPTY_STATE, { type: 'noticed', version: '0.7.0' });
+    expect(parseState(JSON.parse(JSON.stringify(s))).noticed).toBe('0.7.0');
+    expect(parseState({ noticed: '../x' }).noticed).toBe('');
+  });
   it('drops unsafe and duplicate streams and unknown settings', () => {
     const s = parseState({
       streams: [
