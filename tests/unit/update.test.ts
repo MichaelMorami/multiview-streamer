@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SWAP, Updater, type UpdaterOptions } from '../../src/main/update';
-import { newestRelease } from '../../src/shared/update';
+import { newestRelease, parseManifest } from '../../src/shared/update';
 import { compareVersions, isAtLeast, isVersion } from '../../src/shared/version';
 
 describe('versions', () => {
@@ -81,13 +81,13 @@ describe('getting an update', () => {
   const work = () => join(folder, 'Applications/.multiview-update');
 
   /** Publishes a version the way the release script does. */
-  function publish(version: string, system = '13.0', key = keyFile()): void {
+  function publish(version: string, system = '13.0', key = keyFile(), news = ''): void {
     for (const arch of ['arm64', 'x64'])
       writeFileSync(
         join(folder, `MultiView-Streamer-${version}-${arch}.zip`),
         `${version} ${arch}`,
       );
-    tool(key, 'sign', version, system, folder);
+    tool(key, 'sign', version, system, folder, news);
     served['/releases.json'] = JSON.stringify([release(version)]);
     served[`/download/v${version}/update.json`] = readFileSync(join(folder, 'update.json'), 'utf8');
     served[`/download/v${version}/MultiView-Streamer-${version}-x64.zip`] = `${version} x64`;
@@ -137,6 +137,25 @@ describe('getting an update', () => {
     await updater.download();
     expect(updater.info?.status).toBe('ready');
     expect(readFileSync(join(work(), 'new/content'), 'utf8')).toBe('0.6.0 x64');
+  });
+
+  it('says what is new, as it was signed', async () => {
+    publish('0.6.0', '13.0', keyFile(), 'Louder goals\nQuieter adverts');
+    const updater = new Updater(options);
+    await updater.check();
+    expect(updater.info?.news).toEqual(['Louder goals', 'Quieter adverts']);
+  });
+
+  it('offers a version that says nothing, or something odd, all the same', () => {
+    const file = { name: 'a.zip', size: 1, sha256: 'a'.repeat(64) };
+    const read = (news?: unknown) =>
+      parseManifest(
+        JSON.stringify({ version: '0.6.0', system: '13.0', files: { x64: file }, news }),
+      ).news;
+    expect(read()).toEqual([]);
+    expect(read('text')).toEqual([]);
+    expect(read([7, 'a\nb', 'x'.repeat(201), ' ', 'fine'])).toEqual(['fine']);
+    expect(read(['1', '2', '3', '4'])).toHaveLength(3);
   });
 
   it('prefers the smaller download, and leaves the zip to older versions', async () => {

@@ -1347,6 +1347,53 @@ test('offers a newer version in the toolbar, and says when it could not be insta
   expect(site.hits(`/download/v99.0.0/MultiView-Streamer-99.0.0-${process.arch}.zip`)).toBe(1);
 });
 
+test('says once, at the start, what is new in a version, and marks the edge of a hidden toolbar', async ({
+  site,
+  mv,
+}) => {
+  await mv.add(site.scores);
+  await mv.bar.locator('#more').click();
+  await mv.bar.getByRole('button', { name: /^Hide the toolbar/ }).click();
+  const mark = () =>
+    mv.app.windows().find((p) => p.url().includes('/hint.html?for=toolbar')) as Page;
+  await expect(mark().locator('#show')).toHaveAttribute('title', 'Show the toolbar');
+
+  /** Restarts, and answers the notice, if one comes, with a button of that number. */
+  const startWith = async (answer: number) => {
+    const list = site.updates.served.get('/releases.json') as string;
+    let found = () => {};
+    const wait = new Promise<string>((done) => {
+      found = () => done(list);
+    });
+    // The app must not find it before the test can see what it says.
+    site.updates.served.set('/releases.json', wait);
+    await mv.restart();
+    const asked = await answerWith(mv, answer);
+    found();
+    site.updates.served.set('/releases.json', list);
+    await expect(mark().locator('.waiting')).toHaveAttribute('title', /Version 99\.\d\.0 is out/);
+    return asked;
+  };
+  site.updates.publish('99.0.0', 'Louder goals\nQuieter adverts');
+  const first = await startWith(1);
+  await expect.poll(first).toHaveLength(1);
+  expect((await first())[0]).toMatch(
+    /^Version 99\.0\.0 is available • Louder goals\n• Quieter adverts\n\n/,
+  );
+  await expect(mv.bar.locator('#update')).toHaveAttribute('title', /• Louder goals/);
+
+  const second = await startWith(0);
+  await mv.ui.waitForTimeout(500);
+  expect(await second()).toEqual([]);
+  await expect(mv.bar.locator('#update')).toHaveText('Update');
+
+  // The next version is news again. This one is no real app, so getting it fails.
+  site.updates.publish('99.1.0', 'Even louder goals');
+  const third = await startWith(0);
+  await expect.poll(third).toHaveLength(1);
+  await expect(mv.bar.locator('#update')).toHaveText('Update failed');
+});
+
 test('does not offer a version whose signature is wrong', async ({ site, mv }) => {
   site.updates.publish('99.0.0');
   const path = '/download/v99.0.0/update.json';

@@ -1,6 +1,8 @@
 // The key that proves that an update is ours. It never leaves the computer that publishes releases.
 //   public [--new]                    print the public half; --new makes a key if there is none
-//   sign <version> <system> <folder>  write update.json for the files in the folder. <system> is the oldest macOS
+//   sign <version> <system> <folder> [news]
+//                                     write update.json for the files in the folder. <system> is the oldest macOS,
+//                                     and [news] is what the app says about the version, one thing on each line
 import {
   createHash,
   createPrivateKey,
@@ -30,7 +32,7 @@ if (command === 'public') {
   const key = createPublicKey(readFileSync(file));
   console.log(key.export({ type: 'spki', format: 'der' }).toString('base64'));
 } else if (command === 'sign') {
-  const [version, system, folder] = args;
+  const [version, system, folder, news = ''] = args;
   const describe = (name) => {
     const data = readFileSync(join(folder, name));
     return { name, size: data.length, sha256: createHash('sha256').update(data).digest('hex') };
@@ -59,11 +61,17 @@ if (command === 'public') {
   if (existsSync(join(folder, `MultiView-Streamer-${version}-arm64.tar.xz`)))
     systems.darwin = { system, files: forMac('tar.xz') };
   // Signed as text, so that the app checks exactly these bytes.
-  const signed = JSON.stringify({ version, system, files, systems });
+  const signed = JSON.stringify({
+    version,
+    system,
+    files,
+    news: news.split('\n').filter(Boolean),
+    systems,
+  });
   const signature = sign(null, Buffer.from(signed), createPrivateKey(readFileSync(file)));
   const manifest = { signed, signature: signature.toString('base64') };
   writeFileSync(join(folder, 'update.json'), JSON.stringify(manifest, null, 2));
 } else {
-  console.error('Usage: update-key.mjs public [--new] | sign <version> <system> <folder>');
+  console.error('Usage: update-key.mjs public [--new] | sign <version> <system> <folder> [news]');
   process.exit(1);
 }

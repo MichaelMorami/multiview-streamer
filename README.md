@@ -51,7 +51,8 @@ macOS does not ask anything. For one version, end the line with `| bash -s 0.6.0
 curl -fsSL https://raw.githubusercontent.com/MichaelMorami/multiview-streamer/main/scripts/install-mac.sh | bash
 ```
 
-**Updates.** The toolbar shows **Update** when a newer version is out. On Windows and the Mac, click it, go on
+**Updates.** When you start the app and a newer version is out, it tells you once what is new. After that, the toolbar shows
+**Update**, and if you hide the toolbar, its mark at the edge is green. On Windows and the Mac, click it, go on
 watching, and restart when it suits you, or let it happen the next time you quit. On Linux it opens the download page.
 To look for one yourself, choose **Check for Updates…**, in the **MultiView Streamer** menu on a Mac and in **Help** on
 Windows and Linux, where the Alt key shows the menus. The app never speaks of updates inside a stream, so an "update"

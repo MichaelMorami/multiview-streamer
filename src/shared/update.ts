@@ -7,6 +7,8 @@ export interface UpdateInfo {
   status: 'available' | 'blocked' | 'downloading' | 'ready' | 'failed';
   /** How much has been downloaded, in percent. */
   percent: number;
+  /** What is new, in a few lines for users. Empty if the version does not say. */
+  news: string[];
 }
 
 /** The file with a release's checksums and its signature. Releases without it are not offered. */
@@ -29,6 +31,8 @@ export interface Build {
 /** The signed part of the manifest. At the top are zips for macOS, the only thing that versions up to 0.5.0 accept. */
 export interface Manifest extends Build {
   version: string;
+  /** Since 0.7.0. */
+  news: string[];
   systems: { darwin?: Build; win32?: Build; linux?: Build };
 }
 
@@ -68,9 +72,19 @@ function isBuild({ system, files }: Build, names: RegExp): boolean {
   );
 }
 
+const MAX_NEWS = 3;
+const MAX_NEWS_LENGTH = 200;
+
+/** It fits in a small window. Odd news is left out, because it must not keep anyone from a fix. */
+const parseNews = (raw: unknown): string[] =>
+  (Array.isArray(raw) ? raw : [])
+    .filter((line) => typeof line === 'string' && line.length <= MAX_NEWS_LENGTH)
+    .filter((line) => line.trim() && !/\p{C}/u.test(line))
+    .slice(0, MAX_NEWS);
+
 /** Reads the signed part. Called only after its signature was found to be right. */
 export function parseManifest(text: string): Manifest {
-  const { version, system, files, systems = {} } = JSON.parse(text) as Manifest;
+  const { version, system, files, news, systems = {} } = JSON.parse(text) as Manifest;
   const { darwin, win32, linux } = systems;
   const fine =
     isVersion(version) &&
@@ -79,5 +93,5 @@ export function parseManifest(text: string): Manifest {
     (!win32 || isBuild(win32, /^[\w.-]+\.exe$/)) &&
     (!linux || isBuild(linux, /^[\w.-]+\.deb$/));
   if (!fine) throw new Error('The update description is malformed');
-  return { version, system, files, systems: { darwin, win32, linux } };
+  return { version, system, files, news: parseNews(news), systems: { darwin, win32, linux } };
 }

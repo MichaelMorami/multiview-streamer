@@ -79,11 +79,13 @@ others_work() {
 }
 
 release() {
-  local version=$1 commit=$2 tag="v$1" files=() file arch flags=() others=''
+  local version=$1 commit=$2 tag="v$1" files=() file arch flags=() others='' news
   echo "=== $tag"
   git worktree add --quiet --detach "$work/source" "$commit"
   cd "$work/source"
   node scripts/release-notes.mjs "$tag" > "$work/notes.md"
+  news=$(node "$here/scripts/release-notes.mjs" "$tag" --short)
+  [ -n "$news" ] || echo "NOTE: $tag has no \"In short\" in CHANGELOG.md, so apps will not say what is new in it."
   # Kept, so that a failure can be looked at afterwards.
   "$here/scripts/test-mac.sh" "$work/source" 2>&1 | tee "$here/release.log" ||
     fail "a check failed for $tag. The details are in release.log."
@@ -120,7 +122,7 @@ release() {
 
   # Signs what was tested here, not what GitHub hands out later.
   node "$here/scripts/update-key.mjs" sign "$version" "$(plutil -extract LSMinimumSystemVersion raw \
-    'release/mac-arm64/MultiView Streamer.app/Contents/Info.plist')" release
+    'release/mac-arm64/MultiView Streamer.app/Contents/Info.plist')" release "$news"
   mkdir -p "$here/release/$tag"
   cp release/update.json "$here/release/$tag/"
 

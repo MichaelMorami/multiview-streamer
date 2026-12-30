@@ -142,9 +142,9 @@ const page = (body: string) => `<!doctype html><title>Match page</title>
 interface Updates {
   key: string;
   /** What the server answers, by address. */
-  served: Map<string, string>;
+  served: Map<string, string | Promise<string>>;
   /** Offers a version signed with the right key. What it holds is not really an app. */
-  publish(version: string): void;
+  publish(version: string, news?: string): void;
 }
 
 function createUpdates(): Updates {
@@ -155,17 +155,17 @@ function createUpdates(): Updates {
       env: { ...process.env, MV_UPDATE_KEY_FILE: join(folder, 'key.pem') },
       stdio: ['ignore', 'pipe', 'ignore'],
     }).trim();
-  const served = new Map<string, string>();
+  const served: Updates['served'] = new Map();
   return {
     key: tool('public', '--new'),
     served,
-    publish(version) {
+    publish(version, news = '') {
       for (const arch of ['arm64', 'x64']) {
         const name = `MultiView-Streamer-${version}-${arch}.zip`;
         writeFileSync(join(folder, name), 'not an app');
         served.set(`/download/v${version}/${name}`, 'not an app');
       }
-      tool('sign', version, '1.0', folder);
+      tool('sign', version, '1.0', folder, news);
       const manifest = readFileSync(join(folder, 'update.json'), 'utf8');
       served.set(`/download/v${version}/update.json`, manifest);
       const release = { tag_name: `v${version}`, assets: [{ name: 'update.json' }] };
@@ -246,7 +246,7 @@ async function serve(): Promise<{ server: Server; site: Site }> {
     const hit = (counts.get(path) ?? 0) + 1;
     counts.set(path, hit);
     const update = updates.served.get(path);
-    if (update !== undefined) return void res.end(update);
+    if (update !== undefined) return void Promise.resolve(update).then((text) => res.end(text));
     const { port } = server.address() as AddressInfo;
     const other = `http://localhost:${port}`;
     const pages: Record<string, string> = {

@@ -183,7 +183,8 @@ export class Updater {
 
   private set(status: UpdateInfo['status'], percent = 0): void {
     if (!this.manifest) return;
-    this.info = { version: this.manifest.version, status, percent };
+    const { version, news } = this.manifest;
+    this.info = { version, status, percent, news };
     this.options.changed();
   }
 

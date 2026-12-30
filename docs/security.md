@@ -81,6 +81,8 @@ An updater is trusted to replace the app, so it accepts little (`update.ts`):
   then, on macOS, the app's own code signature. The addresses are fixed in the app, not taken from GitHub's answer.
 - **Out of reach of pages.** Updates show only in the app's toolbar and menu, and in windows of the system.
   A message about an update inside a stream is never from the app.
+- **Its words are signed too.** What the app says about a new version comes from `update.json`, not from the release's
+  page on GitHub, and is shown as plain text.
 - **Only when asked.** Nothing is downloaded or installed before the user clicks.
 - The old app comes back if the new one could not be put in place.
 

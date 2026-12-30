@@ -46,6 +46,10 @@ button.top.near::after {
   width: 60px;
   height: 6px;
 }
+/* The hidden toolbar has a newer version to offer. */
+button.waiting::after {
+  background: #4fd18b;
+}
 /* What the tour points at. */
 [data-wanted~="stats"] button::after {
   width: 8px;

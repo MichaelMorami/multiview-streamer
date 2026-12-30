@@ -179,6 +179,7 @@ describe('updates', () => {
         version: odd(version),
         system: odd(fc.constantFrom('13.0', '13', 'x', 13, ['13'])),
         files: odd(fc.dictionary(fc.constantFrom('arm64', 'x64'), odd(file))),
+        news: odd(fc.array(odd(fc.string({ unit: 'binary', maxLength: 300 })))),
       },
       { requiredKeys: [] },
     );
@@ -191,6 +192,8 @@ describe('updates', () => {
       }
       expect(isVersion(read.version)).toBe(true);
       expect(typeof isAtLeast('13.6.1', read.system)).toBe('boolean');
+      expect(read.news.length).toBeLessThanOrEqual(3);
+      for (const line of read.news) expect(line).toMatch(/^\P{C}{1,200}$/u);
       for (const { name, size, sha256 } of Object.values(read.files)) {
         expect(typeof name).toBe('string');
         expect(name).not.toMatch(/[/\\\s]/);
