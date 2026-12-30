@@ -14,6 +14,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com), plus a sectio
   A site without an icon gets its first letter, in a colour that stays the same.
 - Icons that are too dark for the toolbar get a light background.
 
+### Changed
+
+- The **i** that shows what is new is inside the **Update** button, at its end.
+
 ### Broken or limited
 
 - Several streams from one site have the same icon. Their numbers and names still tell them apart.
