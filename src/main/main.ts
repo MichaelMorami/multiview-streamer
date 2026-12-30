@@ -45,7 +45,6 @@ import {
   viewOf,
 } from '../shared/state';
 import { follow, onward, partOf, type Tour, type TourEvent } from '../shared/tour';
-import type { UpdateInfo } from '../shared/update';
 import { parseStreamUrl } from '../shared/url';
 import { isPreview } from '../shared/version';
 import { AdBlocker } from './adblock';
@@ -79,8 +78,6 @@ const STALL_MS = Number(process.env.MV_STALL_MS) || 8_000;
 const STILL_MS = Number(process.env.MV_STILL_MS) || 15_000;
 const POINTER_CHECK_MS = 100;
 const DRAG_MS = 10;
-/** What the start may take to find a new version. Later the user is watching, and only the toolbar tells. */
-const NOTICE_MS = 10_000;
 const DOWNLOAD_PAGE = 'https://github.com/MichaelMorami/multiview-streamer#install';
 const REPLACE_MS = 2_000;
 /** What a streaming page may use. Everything else (camera, location, notifications…) is refused. */
@@ -1035,43 +1032,22 @@ function update(): void {
     restarting = true;
     app.quit();
   } else if (updater?.info?.status === 'blocked') {
-    void offerUpdate(updater.info);
+    void explainBlocked(updater.info.version);
   } else {
     void updater?.download();
   }
 }
 
-/** Says what is new in a version, and gets it if the user wants. */
-async function offerUpdate({ version, status, news }: UpdateInfo): Promise<void> {
+async function explainBlocked(version: string): Promise<void> {
   const linux = process.platform === 'linux';
-  const [is, how, button] = {
-    blocked: [
-      'out',
-      linux
-        ? 'Download it and install it over this one. Your streams and settings are kept.'
-        : 'This copy cannot replace itself, because it is in a folder that your account cannot change. Install the app again as the download page says. That copy then updates itself.',
-      'Open Download Page',
-    ],
-    ready: ['ready', 'Otherwise it starts the next time.', 'Restart Now'],
-  }[status as string] ?? ['available', 'You can go on watching.', 'Update'];
-  const detail = [news.map((line) => `• ${line}`).join('\n'), how].filter(Boolean).join('\n\n');
-  if ((await tell(`Version ${version} is ${is}`, detail, [button as string, 'Later'])) !== 0)
-    return;
-  if (status === 'blocked') void shell.openExternal(DOWNLOAD_PAGE);
-  else update();
-}
-
-/** Looks for updates from now on. If there is one already, the user hears of it before the match, and only once. */
-async function startUpdates(): Promise<void> {
-  if (!updater) return;
-  const start = Date.now();
-  await updater.start();
-  const { info } = updater;
-  if (!info?.news.length || info.version === state.noticed) return;
-  // Someone new has other things to find out first.
-  if (!win || tour || state.welcome || Date.now() - start > NOTICE_MS) return;
-  dispatch({ type: 'noticed', version: info.version });
-  await offerUpdate(info);
+  const chosen = await tell(
+    `Version ${version} is out`,
+    linux
+      ? 'Download it and install it over this one. Your streams and settings are kept.'
+      : 'This copy cannot replace itself, because it is in a folder that your account cannot change. Install the app again as the download page says. That copy then updates itself.',
+    ['Open Download Page', 'Later'],
+  );
+  if (chosen === 0) void shell.openExternal(DOWNLOAD_PAGE);
 }
 
 /** Says something in a window of the system, which no stream page can draw. */
@@ -1094,10 +1070,22 @@ async function checkForUpdates(): Promise<void> {
     );
   } else if (!info) {
     await tell('You have the newest version', `MultiView Streamer ${app.getVersion()}`);
+  } else if (info.status === 'blocked') {
+    update();
   } else if (info.status === 'downloading') {
     await tell(`Version ${info.version} is being downloaded`);
   } else {
-    await offerUpdate(info);
+    const ready = info.status === 'ready';
+    const buttons = [ready ? 'Restart Now' : 'Update', 'Later'];
+    const detail = ready ? 'Otherwise it starts the next time.' : 'You can go on watching.';
+    if (
+      (await tell(
+        `Version ${info.version} is ${ready ? 'ready' : 'available'}`,
+        detail,
+        buttons,
+      )) === 0
+    )
+      update();
   }
 }
 
@@ -1340,7 +1328,7 @@ if (app.requestSingleInstanceLock()) {
       dispatch({ type: 'previews', on: true });
     installMenu();
     createWindow();
-    void startUpdates();
+    void updater?.start();
     screen.on('display-added', updateScreensSoon);
     screen.on('display-removed', updateScreensSoon);
     screen.on('display-metrics-changed', updateScreensSoon);

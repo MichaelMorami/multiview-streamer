@@ -51,8 +51,9 @@ Versions follow [Semantic Versioning](https://semver.org):
 
 1. In a pull request, set the version with `npm version <x.y.z> --no-git-tag-version` and move the
    notes in [CHANGELOG.md](CHANGELOG.md) under it. Every release has a **Broken or limited**
-   section, even if it says "nothing known". It starts with **In short**: one to three points in plain words, each up to 120
-   characters. Installed apps show them to say why to update, so write for people who watch, not for developers.
+   section, even if it says "nothing known". It starts with **In short**: points that
+   begin with `New:`, `Better:` or `Fixed:`, each up to 120 characters. Installed apps list them beside the Update button, so
+   write for people who watch, not for developers.
 2. Merge it.
 3. On a Mac with Apple silicon, run `git checkout main && git pull && npm run release`. It needs the
    [GitHub CLI](https://cli.github.com), signed in.

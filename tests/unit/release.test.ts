@@ -42,9 +42,9 @@ it('has something short to tell users about this version', () => {
     encoding: 'utf8',
   });
   const points = news.trim().split('\n');
-  expect(points.length).toBeLessThanOrEqual(3);
-  // The app shows it as plain text, in a small window.
-  for (const point of points) expect(point).toMatch(/^[^*`[\]]{1,120}$/);
+  expect(points.length).toBeLessThanOrEqual(40);
+  // The app shows it as plain text, in groups.
+  for (const point of points) expect(point).toMatch(/^(New|Better|Fixed): [^*`[\]]{1,120}$/);
 });
 
 // It runs only on a Mac, and Linux is close enough.

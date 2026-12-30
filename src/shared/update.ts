@@ -1,5 +1,12 @@
 import { compareVersions, isPreview, isVersion } from './version';
 
+export const NEWS_KINDS = ['New', 'Better', 'Fixed'] as const;
+
+interface News {
+  kind: (typeof NEWS_KINDS)[number];
+  text: string;
+}
+
 /** What the app's own pages show about a newer version. */
 export interface UpdateInfo {
   version: string;
@@ -7,8 +14,8 @@ export interface UpdateInfo {
   status: 'available' | 'blocked' | 'downloading' | 'ready' | 'failed';
   /** How much has been downloaded, in percent. */
   percent: number;
-  /** What is new, in a few lines for users. Empty if the version does not say. */
-  news: string[];
+  /** What is new, for users. Empty if the version does not say. */
+  news: News[];
 }
 
 /** The file with a release's checksums and its signature. Releases without it are not offered. */
@@ -32,7 +39,7 @@ export interface Build {
 export interface Manifest extends Build {
   version: string;
   /** Since 0.7.0. */
-  news: string[];
+  news: News[];
   systems: { darwin?: Build; win32?: Build; linux?: Build };
 }
 
@@ -72,15 +79,19 @@ function isBuild({ system, files }: Build, names: RegExp): boolean {
   );
 }
 
-const MAX_NEWS = 3;
-const MAX_NEWS_LENGTH = 200;
+const MAX_NEWS = 40;
+const NEWS_LINE = new RegExp(`^(${NEWS_KINDS.join('|')}): (\\P{C}{1,200})$`, 'u');
 
-/** It fits in a small window. Odd news is left out, because it must not keep anyone from a fix. */
-const parseNews = (raw: unknown): string[] =>
-  (Array.isArray(raw) ? raw : [])
-    .filter((line) => typeof line === 'string' && line.length <= MAX_NEWS_LENGTH)
-    .filter((line) => line.trim() && !/\p{C}/u.test(line))
+/** Reads lines like "Fixed: …". Odd ones are left out, because they must not keep anyone from an update. */
+function parseNews(raw: unknown): News[] {
+  const lines = Array.isArray(raw) ? raw : [];
+  return lines
+    .flatMap((line) => {
+      const [, kind, text] = (typeof line === 'string' && NEWS_LINE.exec(line)) || [];
+      return kind && text?.trim() ? [{ kind: kind as News['kind'], text }] : [];
+    })
     .slice(0, MAX_NEWS);
+}
 
 /** Reads the signed part. Called only after its signature was found to be right. */
 export function parseManifest(text: string): Manifest {
