@@ -11,7 +11,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { newestRelease } from '../../src/shared/update';
 
 let folder = '';
@@ -136,6 +136,19 @@ describe.skipIf(process.platform === 'win32')('publishing', { timeout: 60_000 },
     expect(JSON.parse(signed).news).toEqual(['What urgent-fix does']);
   });
 
+  it('names tests at the end that passed only when repeated', () => {
+    const checks = readFileSync(at('repo/scripts/test-mac.sh'), 'utf8');
+    commit('0.7.0-alpha.2', 'more');
+    expect(release().output).not.toContain('failed once');
+    fake('repo/scripts/test-mac.sh', `${checks}\necho 'NOTE: failed once, then passed: a.ts › b'`);
+    commit('0.7.0-alpha.3', 'even-more');
+    const { status, output } = release();
+    expect(status).toBe(0);
+    expect(output.trim()).toMatch(
+      /failed once and then passed.*\n {2}v0\.7\.0-alpha\.3: a\.ts › b$/,
+    );
+  });
+
   it('publishes nothing from a fix branch unless its version is named', () => {
     branchOff();
     expect(release().output).toContain('nothing to publish');
@@ -172,6 +185,35 @@ describe.skipIf(process.platform === 'win32')('publishing', { timeout: 60_000 },
     expect(release('0.6.1').status).toBe(0);
     expect(published()).toMatch(/v0\.6\.1 .*--latest=false/);
   });
+});
+
+it('remembers which tests failed, also across runs that stop early', async () => {
+  vi.stubEnv('MV_FAILED_TESTS', at('failed'));
+  vi.stubEnv('MV_REPEATED_TESTS', at('repeated'));
+  // @ts-expect-error A plain script, without types.
+  const { default: FailedTests } = await import('../../scripts/failed-tests.mjs');
+  /** One run, with the outcome of each test. The ones that an early stop left out are "skipped". */
+  const run = (outcomes: Record<string, string>) => {
+    const tests = Object.entries(outcomes).map(([title, outcome]) => ({
+      titlePath: () => ['', '', 'app.test.ts', 'group', title],
+      outcome: () => outcome,
+      expectedStatus: title === 'not here' ? 'skipped' : 'passed',
+    }));
+    const reporter = new FailedTests();
+    reporter.onBegin(null, { allTests: () => tests });
+    reporter.onEnd();
+    return readFileSync(at('failed'), 'utf8');
+  };
+  const line = (title: string) => `app.test.ts › group › ${title}\n`;
+  const rest = { 'not here': 'skipped' };
+
+  expect(run({ ...rest, a: 'unexpected', b: 'unexpected', c: 'skipped' })).toBe(
+    line('a') + line('b'),
+  );
+  expect(run({ a: 'unexpected', b: 'skipped' })).toBe(line('a') + line('b'));
+  expect(run({ a: 'expected', b: 'flaky' })).toBe('');
+  expect(readFileSync(at('repeated'), 'utf8')).toBe(line('b'));
+  vi.unstubAllEnvs();
 });
 
 describe('with a fix to the stable version beside alphas', () => {

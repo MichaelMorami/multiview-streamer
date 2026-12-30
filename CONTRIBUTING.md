@@ -69,6 +69,9 @@ For each version on `main` that is newer than the last one published, oldest fir
 
 - **If it stops**, the details are in `release.log`. If only step 3 or 4 fails, the version is already out: do not
   install it, and publish the fix under a new number.
+- **If a test fails**, it is repeated once, right away. If it fails again, everything stops there, and the next try starts
+  with that test. If it passes, the release goes on and names the test at the end. One that keeps coming back needs a
+  fix. `npm run test:mac` does the same. CI runs all tests to the end and repeats none.
 - `npm run release 0.3.0` publishes just that version, also if it was skipped before.
 - It refuses a version that lacks the fixes in the newest stable one.
 - `npm run test:install` repeats step 3, for the newest version or the one you name.

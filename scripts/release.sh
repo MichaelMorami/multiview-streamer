@@ -89,6 +89,7 @@ release() {
   # Kept, so that a failure can be looked at afterwards.
   "$here/scripts/test-mac.sh" "$work/source" 2>&1 | tee "$here/release.log" ||
     fail "a check failed for $tag. The details are in release.log."
+  repeated+=$(sed -n "s/^NOTE: failed once, then passed: /  $tag: /p" "$here/release.log")$'\n'
 
   # Engine fixes reach users only through a release, so do not miss one.
   npm outdated electron || echo "NOTE: $tag does not have the newest Electron."
@@ -209,5 +210,10 @@ if [ -t 0 ]; then
   [[ $answer = [yY]* ]] || fail 'nothing was published.'
 fi
 
+repeated=''
 for i in "${chosen[@]}"; do release "${versions[$i]}" "${commits[$i]}"; done
 echo "Published: ${#chosen[@]}"
+if [[ $repeated = *[!$'\n']* ]]; then
+  echo 'These tests failed once and then passed. If one keeps coming back, it needs a fix:'
+  grep . <<< "$repeated"
+fi
