@@ -107,7 +107,7 @@ On Windows and Linux, press Ctrl where this says Cmd.
 
 **A stream's menu** opens with a right click on its tab, or with the three dots on the tab or in the corner of the
 stream. The corner has buttons while the pointer moves over a stream that shows only its video. A tab shows a round
-arrow when its stream is dead. Click that to reload it at once.
+arrow when its stream is dead. Click that to reload it at once. Each tab has the icon of its site, or the site's first letter.
 
 **The toolbar** has the buttons you want. The three dots at its end list them all: the pin puts one in the toolbar or
 takes it out, and you can drag those in the toolbar to reorder them. Tabs at the side can be made wider or narrower at

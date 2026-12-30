@@ -38,7 +38,7 @@ browser, which it is not.
 | block the app with dialogs                                                   | dialogs and "leave this page?" prompts are off                                                                                                                                                                        | `tile.ts`                                  |
 | close its tile, or slow the app by changing its address                      | a closed page gets a new view, very long addresses are not saved, and saving waits for a pause                                                                                                                        | `main.ts`, `tile.ts`                       |
 
-The interface page has a strict content security policy, loads nothing from the network, and shows
+The interface pages have a strict content security policy, load nothing from the network, and show
 page titles as text, never as HTML. The packaged app cannot be started as plain Node, and it only
 runs code from its own integrity-checked archive.
 
@@ -50,10 +50,22 @@ this:
 - a request for its own tile's settings;
 - how its video is doing: "playing", "stalled" or "still";
 - whether the user already trusts this site with passwords, and a request to ask them. The app takes the site's address
-  from the browser engine, not from the message.
+  from the browser engine, not from the message;
+- the pixels of its site's icon, when the app asks for them.
 
 Frames tell their parent that they hold a video with `postMessage`. A page can fake that message or the health report.
 The worst result is a wrong element enlarged in its own tile, or its own tile reloading.
+
+## Icons of sites
+
+A tab shows the icon that the page names, or else `/favicon.ico` of its site. Either is a file from a stranger (`icon.ts` in `src/main` and `src/tile`).
+
+- The app fetches at most eight for each page that loads, each up to 512 KB. The rules for dangerous sites and the home network hold, also
+  when a server forwards the request, and no cookies are sent.
+- The app itself never reads the file, because a flaw in reading pictures would then be a way out of the sandbox. The page helper
+  does it, in the sandbox of the page that named it, and answers with 32 × 32 plain pixels. The app checks their number and makes
+  a picture of its own from them for the toolbar.
+- A page can still show the icon of another site, as in any browser. The real address is in the tab's tooltip and the stream's menu.
 
 ## The stats panel
 

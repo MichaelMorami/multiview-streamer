@@ -2,6 +2,7 @@
 // makes it fill the tile, sets its volume, and reports when it freezes.
 import { contextBridge, ipcRenderer, webFrame } from 'electron';
 import type { TileConfig, TileHealth } from '../shared/ipc';
+import { readIcons } from './icon';
 import { guardPasswords } from './password';
 
 const TICK_MS = 1_000;
@@ -390,6 +391,7 @@ document.addEventListener(
 
 ipcRenderer.on('tile:config', (_event, next: TileConfig) => apply(next));
 ipcRenderer.on('tile:unmute', unmute);
+if (window === window.top) readIcons();
 void ipcRenderer.invoke('tile:hello').then((initial: TileConfig | null) => {
   if (initial && !ready) apply(initial);
 });

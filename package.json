@@ -1,7 +1,7 @@
 {
   "name": "multiview-streamer",
   "productName": "MultiView Streamer",
-  "version": "0.7.0-alpha.1",
+  "version": "0.7.0-alpha.3",
   "description": "Watch several streams side by side in one window, from any host",
   "author": "MichaelMorami",
   "license": "GPL-3.0-only",
