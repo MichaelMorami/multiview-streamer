@@ -4,12 +4,16 @@ import { retryDelay, stillWait } from '../../src/shared/retry';
 import {
   type AppState,
   EMPTY_STATE,
+  heard,
+  isCustom,
   MAX_STREAMS,
   panelOf,
   parseState,
   placeStreams,
   QUIET_VOLUME,
   reduce,
+  SOUND_MODES,
+  type SoundMode,
   type Stream,
   screenOf,
   soundFor,
@@ -346,6 +350,85 @@ describe('sound', () => {
   });
 });
 
+describe('volume of a stream', () => {
+  const s = withStreams('a', 'b', 'c');
+  const set = (state: AppState, id: string, volume: number) =>
+    reduce(state, { type: 'volume', id, volume });
+  const all = (state: AppState) => state.streams.map((x) => heard(state, x));
+
+  it('is what the user hears, in either role, and each role keeps its own', () => {
+    const louder = set(s, 'b', 0.4);
+    expect(all(louder)).toEqual([1, 0.4, QUIET_VOLUME]);
+    const main = reduce(louder, { type: 'promote', id: 'b' });
+    expect(heard(main, get(main, 'b'))).toBe(1);
+    const lower = set(main, 'b', 0.7);
+    expect(heard(lower, get(lower, 'b'))).toBe(0.7);
+    const back = reduce(lower, { type: 'promote', id: 'a' });
+    expect(heard(back, get(back, 'b'))).toBe(0.4);
+  });
+  it('mutes at zero, and comes back at the usual volume', () => {
+    const silent = set(set(set(s, 'b', 0.4), 'b', 0.01), 'b', 0);
+    expect(get(silent, 'b')).toMatchObject({ muted: true, quiet: null });
+    const back = reduce(silent, { type: 'toggleMute', id: 'b' });
+    expect(all(back)).toEqual([1, QUIET_VOLUME, QUIET_VOLUME]);
+    expect(get(set(silent, 'b', 0.3), 'b')).toMatchObject({ muted: false, quiet: 0.3 });
+  });
+  it('stays between silent and full, and ignores what is not a volume', () => {
+    expect(all(set(s, 'b', 7))[1]).toBe(1);
+    expect(get(set(s, 'b', -7), 'b').muted).toBe(true);
+    for (const wrong of [Number.NaN, Number.POSITIVE_INFINITY]) expect(set(s, 'b', wrong)).toBe(s);
+    expect(set(s, 'gone', 0.5)).toBe(s);
+  });
+  it('cannot change while the choice for all streams silences this one', () => {
+    const only = reduce(s, { type: 'sound', sound: 'main' });
+    expect(set(only, 'b', 0.5)).toBe(only);
+    expect(all(set(only, 'a', 0.5))).toEqual([0.5, 0, 0]);
+  });
+  it('goes back to what the choice for all streams says, once one is picked', () => {
+    const own = set(set(reduce(s, { type: 'sound', sound: 'all' }), 'a', 0.5), 'b', 0.5);
+    expect(all(own)).toEqual([0.5, 0.5, 1]);
+    const pick = (sound: SoundMode) => all(reduce(own, { type: 'sound', sound }));
+    expect(pick('all')).toEqual([1, 1, 1]);
+    expect(pick('quiet')).toEqual([1, QUIET_VOLUME, QUIET_VOLUME]);
+    expect(pick('main')).toEqual([1, 0, 0]);
+    // A stream that returns later should not bring its old volume back.
+    const closed = reduce(reduce(own, { type: 'remove', id: 'b' }), {
+      type: 'sound',
+      sound: 'all',
+    });
+    expect(all(reduce(closed, { type: 'reopen', id: 'b' }))).toEqual([1, 1, 1]);
+  });
+  it('counts as custom while something that plays differs from the choice', () => {
+    expect(isCustom(s)).toBe(false);
+    const own = set(s, 'b', 0.4);
+    expect(isCustom(own)).toBe(true);
+    expect(isCustom(set(own, 'b', QUIET_VOLUME))).toBe(false);
+    expect(isCustom(set(own, 'b', 0))).toBe(false);
+    for (const sound of SOUND_MODES) {
+      expect(isCustom(reduce(own, { type: 'sound', sound }))).toBe(false);
+    }
+    expect(isCustom(reduce(own, { type: 'quiet', volume: 0.25 }))).toBe(false);
+  });
+  it('can be set for all of the quiet others at once', () => {
+    const quieter = reduce(set(s, 'b', 0.4), { type: 'quiet', volume: 0.05 });
+    expect(all(quieter)).toEqual([1, 0.05, 0.05]);
+    for (const volume of [0, 0.001, -1, Number.NaN])
+      expect(reduce(s, { type: 'quiet', volume })).toBe(s);
+  });
+  it('is kept in the file, and an older file has the usual volumes', () => {
+    const changed = reduce(set(set(s, 'a', 0.6), 'b', 0.4), { type: 'quiet', volume: 0.25 });
+    const own = set(changed, 'c', 0.1);
+    expect(all(parseState(JSON.parse(JSON.stringify(own))))).toEqual([0.6, 0.25, 0.1]);
+    const old = parseState({
+      streams: [
+        { id: 'a', url: url('a') },
+        { id: 'b', url: url('b') },
+      ],
+    });
+    expect(all(old)).toEqual([1, QUIET_VOLUME]);
+  });
+});
+
 describe('saved state', () => {
   it('survives a round trip', () => {
     const s = reduce(withStreams('a', 'b'), { type: 'toggleFill', id: 'b' });
@@ -374,6 +457,8 @@ describe('saved state', () => {
         url: url('b'),
         fill: true,
         muted: false,
+        volume: 1,
+        quiet: null,
         blockAds: true,
         screen: '',
         column: null,

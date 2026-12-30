@@ -1,6 +1,16 @@
 import { app, Menu, type MenuItemConstructorOptions } from 'electron';
-import { SOUND_MODES, SOUND_NAMES, type SoundMode, type Stream } from '../shared/state';
+import {
+  type AppState,
+  heard,
+  isCustom,
+  isSilenced,
+  SOUND_MODES,
+  SOUND_NAMES,
+  type SoundMode,
+  type Stream,
+} from '../shared/state';
 import { hostOf } from '../shared/url';
+import { percent, QUIET_VOLUMES, VOLUMES } from '../shared/volume';
 import type { Tile } from './tile';
 
 export interface MenuActions {
@@ -166,6 +176,7 @@ export interface StreamActions {
   back(): void;
   forward(): void;
   toggleMute(): void;
+  setVolume(volume: number): void;
   reload(): void;
   toggleFill(): void;
   toggleAds(): void;
@@ -176,6 +187,7 @@ const LONGEST_TITLE = 60;
 
 /** Everything about one stream. It starts with the real address, because pages write their own titles. */
 export function streamMenu(
+  state: AppState,
   stream: Stream,
   tile: Tile | undefined,
   actions: StreamActions,
@@ -194,6 +206,13 @@ export function streamMenu(
     { label: 'Forward', enabled: tile?.canStep(1) ?? false, click: actions.forward },
     { label: 'Reload', click: actions.reload },
     tick('Mute', stream.muted, actions.toggleMute),
+    {
+      label: isSilenced(state, stream)
+        ? 'Volume: Silent, as Chosen Under Sound'
+        : `Volume: ${stream.muted ? 'Muted' : percent(heard(state, stream))}`,
+      enabled: !isSilenced(state, stream),
+      submenu: volumes(VOLUMES, heard(state, stream), actions.setVolume),
+    },
     tick('Show the Whole Page', !stream.fill, actions.toggleFill),
     tick('Block Adverts', stream.blockAds, actions.toggleAds),
     { type: 'separator' },
@@ -201,14 +220,35 @@ export function streamMenu(
   ];
 }
 
-export function soundMenu(
-  current: SoundMode,
-  choose: (sound: SoundMode) => void,
-): MenuItemConstructorOptions[] {
-  return SOUND_MODES.map((mode) => ({
-    label: SOUND_NAMES[mode],
-    type: 'checkbox',
-    checked: mode === current,
-    click: () => choose(mode),
+const volumes = (options: number[], current: number, choose: (volume: number) => void) =>
+  options.map((volume) => ({
+    label: percent(volume),
+    type: 'checkbox' as const,
+    checked: volume === current,
+    click: () => choose(volume),
   }));
+
+export function soundMenu(
+  state: AppState,
+  choose: (sound: SoundMode) => void,
+  setQuiet: (volume: number) => void,
+): MenuItemConstructorOptions[] {
+  const { sound, quiet } = state;
+  const custom = isCustom(state);
+  return [
+    ...SOUND_MODES.map((mode) => ({
+      label: SOUND_NAMES[mode],
+      type: 'checkbox' as const,
+      checked: mode === sound && !custom,
+      click: () => choose(mode),
+    })),
+    // Only a sign. Volumes set by hand are what makes it so.
+    { label: 'Custom, Set by Hand', type: 'checkbox', checked: custom, enabled: false },
+    { type: 'separator' },
+    {
+      label: `Quiet Others Play at ${percent(quiet)}`,
+      enabled: sound === 'quiet',
+      submenu: volumes(QUIET_VOLUMES, quiet, setQuiet),
+    },
+  ];
 }
