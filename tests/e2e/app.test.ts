@@ -642,6 +642,8 @@ test('changes the volume of one stream with the bar, the wheel and the menu', as
   // Dragging: the bar stays, even when the pointer is on another stream meanwhile.
   await untilDone(async () => {
     await point();
+    // Before that, a press would go nowhere.
+    await expect.poll(async () => (await mv.snapshot()).corner, { timeout: 2_000 }).toBe(id);
     const box = await bar.boundingBox({ timeout: 1_000 });
     if (!box) throw new Error('No bar');
     const y = box.y + box.height / 2;
