@@ -139,6 +139,13 @@ const page = (body: string) => `<!doctype html><title>Match page</title>
 <body style="margin:0;background:#fff"><div style="height:900px">Header and ads</div>${body}
 <div style="height:2000px">Comments</div>`;
 
+/** Names the icons that are in its address, one after the other. */
+const ICONS = `<!doctype html><title>Icons</title><script>
+  document.cookie = 'who=me';
+  for (const at of new URLSearchParams(location.search).getAll('at'))
+    document.head.append(Object.assign(document.createElement('link'), { rel: 'icon', href: at }));
+</script>`;
+
 interface Updates {
   key: string;
   /** What the server answers, by address. */
@@ -203,6 +210,10 @@ export interface Site {
   danger: string;
   updates: Updates & { url: string };
   scores: string;
+  /** Names an icon for each `at` in the query that a test puts at its end. */
+  icons: string;
+  /** The cookies that came with the last request for /icon.svg. */
+  iconCookies(): string | undefined;
   /** A sign-in page. Its password field is at the top left, and below it one for a name. */
   login: string;
   /** The same, in a frame from another site. */
@@ -241,6 +252,7 @@ export interface App {
 async function serve(): Promise<{ server: Server; site: Site }> {
   const counts = new Map<string, number>();
   const updates = createUpdates();
+  let iconCookies: string | undefined;
   const server = createServer((req, res) => {
     const path = new URL(req.url ?? '/', 'http://x').pathname;
     const hit = (counts.get(path) ?? 0) + 1;
@@ -274,6 +286,7 @@ async function serve(): Promise<{ server: Server; site: Site }> {
       '/list.txt': `/ad.js$script\n${MISREAD}\n`,
       '/dangerous.txt': '! A list\n||danger.test^\n',
       '/elsewhere': page('Elsewhere'),
+      '/icons': ICONS,
       '/scores': page('Live scores'),
       '/lineups': page('Lineups'),
       '/login': `<!doctype html><title>Your Bank</title><body style="margin:0">
@@ -285,6 +298,16 @@ async function serve(): Promise<{ server: Server; site: Site }> {
       '/': page('<a href="/match" target="_blank" style="position:fixed;inset:0">Tonight</a>'),
       '/flaky': page('Recovered'),
     };
+    if (path === '/icon.svg') {
+      iconCookies = req.headers.cookie ?? '';
+      res.writeHead(200, { 'content-type': 'image/svg+xml' });
+      res.end(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><path fill="#f00" d="M0 0h9v9H0z"/></svg>',
+      );
+      return;
+    }
+    if (path === '/icon.png') return void res.end(readFileSync('build/icons/64x64.png'));
+    if (path === '/huge.png') return void res.end(Buffer.alloc(2_000_000));
     if (path === '/gone') {
       res.writeHead(503).end();
       return;
@@ -322,6 +345,8 @@ async function serve(): Promise<{ server: Server; site: Site }> {
       hostile: `${own}/hostile?seed=`,
       adverts: `${own}/adverts`,
       scores: `${own}/scores`,
+      icons: `${own}/icons`,
+      iconCookies: () => iconCookies,
       login: `${own}/login`,
       framed: `${own}/framed`,
       adLists: `${own}/list.txt`,

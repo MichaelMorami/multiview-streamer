@@ -2,6 +2,26 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), plus a section on what is broken.
 
+## [0.7.0-alpha.3] - 2026-12-30
+
+### In short
+
+- New: Each tab shows the icon of its site, so you find a stream without reading
+
+### Added
+
+- **The icon of the site on every tab**, beside its number, at the top and at the side. The narrow bar at the side shows them too.
+  A site without an icon gets its first letter, in a colour that stays the same.
+- Icons that are too dark for the toolbar get a light background.
+
+### Changed
+
+- The **i** that shows what is new is inside the **Update** button, at its end.
+
+### Broken or limited
+
+- Several streams from one site have the same icon. Their numbers and names still tell them apart.
+
 ## [0.7.0-alpha.2] - 2026-12-30
 
 ### In short
@@ -22,7 +42,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com), plus a sectio
 
 ### Changed
 
-- The **i** that shows what is new is inside the **Update** button, at its end.
 - Picking one of the choices under Sound gives every stream the volume that it says, and forgets those set by hand. Muted
   streams stay muted.
 - Turning a stream down to nothing mutes it. When you unmute it, it is back at its usual volume.

@@ -108,7 +108,7 @@ On Windows and Linux, press Ctrl where this says Cmd.
 
 **A stream's menu** opens with a right click on its tab, or with the three dots on the tab or in the corner of the
 stream. The corner has buttons and a volume bar while the pointer moves over a stream that shows only its video. A tab shows a round
-arrow when its stream is dead. Click that to reload it at once.
+arrow when its stream is dead. Click that to reload it at once. Each tab has the icon of its site, or the site's first letter.
 
 **Volume.** Each stream keeps two volumes, one as the main stream and one as a quiet one beside it. How loud the quiet ones
 usually are is under **Sound**. The Sound button then says that it is

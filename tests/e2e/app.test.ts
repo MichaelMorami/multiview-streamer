@@ -1652,9 +1652,9 @@ test('stays quick when a page keeps changing its address', async ({ mv, site }) 
   await expect.poll(() => mv.inFrame('/scores', '1')).toBe(1);
 });
 
-test('keeps pages from the internet away from servers at home', async ({ mv, site }) => {
-  // Every address in these tests is on this computer, so pretend that one of them is not.
-  await mv.app.evaluate(({ session }) => {
+/** Every address in these tests is on this computer, so this pretends that one of them is not. */
+const pretendInternet = (mv: App) =>
+  mv.app.evaluate(({ session }) => {
     const streams = session.fromPartition('persist:streams');
     const real = streams.resolveHost.bind(streams);
     streams.resolveHost = async (host, options) =>
@@ -1662,6 +1662,9 @@ test('keeps pages from the internet away from servers at home', async ({ mv, sit
         ? { endpoints: [{ address: '203.0.113.5', family: 'ipv4' }] }
         : real(host, options);
   });
+
+test('keeps pages from the internet away from servers at home', async ({ mv, site }) => {
+  await pretendInternet(mv);
   await mv.add(`${site.named}/scores`);
   await expect.poll(() => mv.inFrame('stream.test', '1')).toBe(1);
   const reach = (url: string) =>
@@ -1673,6 +1676,63 @@ test('keeps pages from the internet away from servers at home', async ({ mv, sit
   expect(await reach(site.other)).toBe('refused');
   expect(await reach(site.match)).toBe('refused');
   expect(site.hits('/elsewhere') + site.hits('/match')).toBe(0);
+});
+
+/** The colour in the middle of the icon on a tab, or null while it shows none. */
+const iconColour = (mv: App, index: number) =>
+  mv.bar
+    .locator('.tab')
+    .nth(index)
+    .evaluate(async (tab) => {
+      const image = tab.querySelector('img');
+      if (!image) return null;
+      await image.decode();
+      const context = new OffscreenCanvas(32, 32).getContext('2d');
+      context?.drawImage(image, 0, 0);
+      return [...(context?.getImageData(16, 16, 1, 1).data ?? [])];
+    });
+
+test('shows the icon of the site on its tab, or its letter', async ({ mv, site }) => {
+  await mv.add(`${site.icons}?at=/icon.svg`);
+  await expect.poll(() => iconColour(mv, 0)).toEqual([255, 0, 0, 255]);
+  // The app asks for it without telling the site who is there.
+  expect(site.iconCookies()).toBe('');
+
+  // The first one that works counts. None of the others is a picture of a sensible size.
+  const bad = ['/huge.png', '/scores', 'file:///etc/hostname', 'data:image/png,x'];
+  await mv.add(`${site.icons}?at=${[...bad, '/icon.png'].map(encodeURIComponent).join('&at=')}`);
+  await expect.poll(() => iconColour(mv, 1)).not.toBeNull();
+
+  await mv.add(`${site.named}/scores`);
+  await expect.poll(() => mv.inFrame('stream.test', '1')).toBe(1);
+  const letter = mv.bar.locator('.tab').nth(2).locator('.letter');
+  await expect(letter).toHaveText('S');
+
+  // Another site has another icon, and the narrow bar shows them too.
+  await mv.inFrame('/icons?at=/icon.svg', `location.href = '${site.other}'`);
+  await expect(mv.bar.locator('.tab').first().locator('.leave, [aria-label*="go to"]')).toHaveCount(
+    1,
+  );
+  await mv.bar.locator('.tab').first().getByRole('button', { name: 'tried to go to' }).click();
+  await expect(mv.bar.locator('.tab').first().locator('.letter')).toHaveText('L');
+  await mv.bar.evaluate(() => window.multiview.send({ type: 'barSide', side: 'left' }));
+  await mv.bar.evaluate(() => window.multiview.send({ type: 'barWidth', width: 10, done: true }));
+  await expect(mv.bar.locator('.tab').nth(1).locator('img')).toBeInViewport({ ratio: 1 });
+});
+
+test('does not fetch icons from servers at home for a page from the internet', async ({
+  mv,
+  site,
+}) => {
+  await pretendInternet(mv);
+  const local = site.icons.replace('/icons', '/icon.svg');
+  // The second one is on the page's own site, but its server sends the app on to one at home.
+  await mv.add(`${site.named}/icons?at=${encodeURIComponent(local)}&at=/hop&at=/icon.png`);
+  await expect.poll(() => iconColour(mv, 0)).not.toBeNull();
+  expect(site.hits('/icon.svg')).toBe(0);
+  expect(site.hits('/hop')).toBe(1);
+  expect(site.hits('/elsewhere')).toBe(0);
+  expect(site.hits('/icon.png')).toBe(1);
 });
 
 /** Answers the question about passwords with the button at `answer`, and keeps what was asked. */
