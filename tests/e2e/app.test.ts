@@ -1347,51 +1347,56 @@ test('offers a newer version in the toolbar, and says when it could not be insta
   expect(site.hits(`/download/v99.0.0/MultiView-Streamer-99.0.0-${process.arch}.zip`)).toBe(1);
 });
 
-test('says once, at the start, what is new in a version, and marks the edge of a hidden toolbar', async ({
+test('says what is new when the pointer rests on the sign beside Update, and marks a hidden toolbar', async ({
   site,
   mv,
 }) => {
   await mv.add(site.scores);
+  const more = Array.from({ length: 39 }, (_, i) => `Better: Thing ${i}`).join('\n');
+  site.updates.publish('99.0.0', `Fixed: Quieter adverts\n${more}`);
+  await mv.restart();
+  const [info, news] = [mv.bar.locator('#info'), mv.bar.locator('#news')];
+  await expect(info).toBeVisible();
+  await expect(news).toBeHidden();
+
+  await untilDone(async () => {
+    await mv.bar.mouse.move(100, 5);
+    await info.hover();
+    await expect(news).toBeVisible({ timeout: 1_000 });
+    await news.hover();
+    await mv.ui.waitForTimeout(500);
+    await expect(news).toBeVisible({ timeout: 100 });
+  });
+  await expect(news.getByRole('heading')).toHaveText(['New in 99.0.0', 'Better', 'Fixed']);
+  // It is long, so it scrolls inside of the window.
+  await expect
+    .poll(() => news.evaluate((e) => e.getBoundingClientRect().bottom <= innerHeight))
+    .toBe(true);
+  await mv.bar.mouse.move(100, 400);
+  await expect(news).toBeHidden();
+
+  // A click keeps it, until one elsewhere.
+  await info.click();
+  await expect(news).toBeVisible();
+  await mv.bar.mouse.move(100, 400);
+  await mv.ui.waitForTimeout(500);
+  await expect(news).toBeVisible();
+  await mv.bar.mouse.click(100, 400);
+  await expect(news).toBeHidden();
+
+  // A list that the user is typing in stays.
+  await mv.bar.locator('#add').click();
+  await info.hover();
+  await mv.ui.waitForTimeout(400);
+  await expect(mv.bar.locator('#add-list')).toBeVisible();
+  await expect(news).toBeHidden();
+  await mv.bar.keyboard.press('Escape');
+
   await mv.bar.locator('#more').click();
   await mv.bar.getByRole('button', { name: /^Hide the toolbar/ }).click();
-  const mark = () =>
-    mv.app.windows().find((p) => p.url().includes('/hint.html?for=toolbar')) as Page;
-  await expect(mark().locator('#show')).toHaveAttribute('title', 'Show the toolbar');
-
-  /** Restarts, and answers the notice, if one comes, with a button of that number. */
-  const startWith = async (answer: number) => {
-    const list = site.updates.served.get('/releases.json') as string;
-    let found = () => {};
-    const wait = new Promise<string>((done) => {
-      found = () => done(list);
-    });
-    // The app must not find it before the test can see what it says.
-    site.updates.served.set('/releases.json', wait);
-    await mv.restart();
-    const asked = await answerWith(mv, answer);
-    found();
-    site.updates.served.set('/releases.json', list);
-    await expect(mark().locator('.waiting')).toHaveAttribute('title', /Version 99\.\d\.0 is out/);
-    return asked;
-  };
-  site.updates.publish('99.0.0', 'Louder goals\nQuieter adverts');
-  const first = await startWith(1);
-  await expect.poll(first).toHaveLength(1);
-  expect((await first())[0]).toMatch(
-    /^Version 99\.0\.0 is available • Louder goals\n• Quieter adverts\n\n/,
-  );
-  await expect(mv.bar.locator('#update')).toHaveAttribute('title', /• Louder goals/);
-
-  const second = await startWith(0);
-  await mv.ui.waitForTimeout(500);
-  expect(await second()).toEqual([]);
-  await expect(mv.bar.locator('#update')).toHaveText('Update');
-
-  // The next version is news again. This one is no real app, so getting it fails.
-  site.updates.publish('99.1.0', 'Even louder goals');
-  const third = await startWith(0);
-  await expect.poll(third).toHaveLength(1);
-  await expect(mv.bar.locator('#update')).toHaveText('Update failed');
+  const isMark = (p: Page) => p.url().includes('/hint.html?for=toolbar');
+  const mark = mv.app.windows().find(isMark) as Page;
+  await expect(mark.locator('.waiting')).toHaveAttribute('title', /Version 99\.0\.0 is out/);
 });
 
 test('does not offer a version whose signature is wrong', async ({ site, mv }) => {

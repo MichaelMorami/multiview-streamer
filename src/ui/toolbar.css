@@ -170,6 +170,11 @@ input:focus-visible {
   display: flex;
   gap: 3px;
 }
+#updating {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
 #buttons .held {
   position: relative;
   z-index: 1;
@@ -228,14 +233,18 @@ input:focus-visible {
   font-size: 15px;
   font-weight: 600;
 }
-.narrow #tools > button:not(.icon),
+.narrow #updating {
+  flex-direction: column;
+  width: 100%;
+}
+.narrow #update,
 .narrow #arranging button {
   width: 100%;
   padding: 0 2px;
   font-size: 12px;
   white-space: normal;
 }
-.narrow #tools > button:not(.icon) {
+.narrow #update {
   height: auto;
   min-height: 24px;
 }
@@ -302,6 +311,25 @@ input:focus-visible {
 }
 #sites:not(:empty) {
   margin-top: 5px;
+}
+#news {
+  padding: 12px 14px 14px;
+}
+#news h2 {
+  margin: 0;
+  font-size: 14px;
+}
+#news h3 {
+  margin: 11px 0 3px;
+  color: var(--accent);
+  font-size: 12px;
+}
+#news ul {
+  margin: 0;
+  padding-left: 16px;
+}
+#news li {
+  margin: 3px 0;
 }
 .note {
   margin: 0;

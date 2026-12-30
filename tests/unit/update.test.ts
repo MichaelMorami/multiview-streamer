@@ -140,10 +140,13 @@ describe('getting an update', () => {
   });
 
   it('says what is new, as it was signed', async () => {
-    publish('0.6.0', '13.0', keyFile(), 'Louder goals\nQuieter adverts');
+    publish('0.6.0', '13.0', keyFile(), 'New: Louder goals\nFixed: Quieter adverts');
     const updater = new Updater(options);
     await updater.check();
-    expect(updater.info?.news).toEqual(['Louder goals', 'Quieter adverts']);
+    expect(updater.info?.news).toEqual([
+      { kind: 'New', text: 'Louder goals' },
+      { kind: 'Fixed', text: 'Quieter adverts' },
+    ]);
   });
 
   it('offers a version that says nothing, or something odd, all the same', () => {
@@ -154,8 +157,9 @@ describe('getting an update', () => {
       ).news;
     expect(read()).toEqual([]);
     expect(read('text')).toEqual([]);
-    expect(read([7, 'a\nb', 'x'.repeat(201), ' ', 'fine'])).toEqual(['fine']);
-    expect(read(['1', '2', '3', '4'])).toHaveLength(3);
+    const odd = [7, 'New: a\nb', `New: ${'x'.repeat(201)}`, 'New:  ', 'Old: x', 'fine'];
+    expect(read([...odd, 'Better: Fine'])).toEqual([{ kind: 'Better', text: 'Fine' }]);
+    expect(read(Array(99).fill('New: x'))).toHaveLength(40);
   });
 
   it('prefers the smaller download, and leaves the zip to older versions', async () => {

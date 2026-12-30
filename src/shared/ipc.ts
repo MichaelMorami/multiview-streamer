@@ -94,7 +94,7 @@ export type Command =
   | { type: 'streamMenu'; id: string }
   | { type: 'openAdd' | 'reloadAll' | 'reopen' }
   /** The toolbar's page covers the window while it shows a list. */
-  | { type: 'barCover'; on: boolean; list?: 'add' | 'more' }
+  | { type: 'barCover'; on: boolean; list?: 'more' | 'other' }
   | { type: 'barShow' }
   /** The user drags the window by the toolbar, until it is off again. */
   | { type: 'windowDrag'; on: boolean }
