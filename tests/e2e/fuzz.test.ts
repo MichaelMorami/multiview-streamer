@@ -56,8 +56,10 @@ for (const seed of SEEDS) {
         { type: 'barWidth', width: random(500), done: random(2) > 0 },
         { type: 'barCover', on: random(2) > 0 },
         { type: 'panelPage', input: one(links) },
+        { type: 'panelStart', on: random(2) > 0 },
+        { type: one(['togglePage', 'forgetPage']), url: one(links) },
         { type: 'panelWidth', width: random(2_000), done: random(2) > 0 },
-        { type: one(['panelShow', 'panelHome', 'panelBack', 'panelReload']) },
+        { type: one(['panelShow', 'panelBack', 'panelReload']) },
         { type: one(['toggleFavourite', 'forgetSite']), url: one(links) },
         { type: 'tour', to: one(['start', 'next', 'skip']) },
       ];

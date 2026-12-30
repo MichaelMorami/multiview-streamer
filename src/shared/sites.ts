@@ -37,19 +37,26 @@ export function pickSites({ favourites, visited }: OwnSites, across: number, dow
 
 const clean = (typed: string) => typed.trim().toLowerCase();
 
-/** The sites whose name has what the user typed in it. */
-export function findSites(sites: string[], typed: string): string[] {
+/** Those that have what the user typed in one of their names. */
+export function findNamed<T>(all: T[], typed: string, namesOf: (one: T) => string[]): T[] {
   const part = clean(typed);
-  return sites.filter((site) => hostOf(site).toLowerCase().includes(part));
+  return all.filter((one) => namesOf(one).some((name) => name.toLowerCase().includes(part)));
 }
 
-/** What Enter opens. A whole address means just that, and not a site whose name only ends the same way. */
-export function meantBy(sites: string[], typed: string): string {
+/** The one that Enter opens. A whole address means just that, and not a site whose name only ends the same way. */
+export function meantNamed<T>(all: T[], typed: string, namesOf: (one: T) => string[]) {
   const part = clean(typed);
-  if (!part) return typed;
-  const found = findSites(sites, typed);
-  const link = parseStreamUrl(typed) !== null;
-  const site =
-    found.find((s) => hostOf(s).toLowerCase().startsWith(part)) ?? (link ? null : found[0]);
-  return site ?? typed;
+  if (!part) return undefined;
+  const found = findNamed(all, typed, namesOf);
+  const starts = (one: T) => namesOf(one).some((name) => name.toLowerCase().startsWith(part));
+  return found.find(starts) ?? (parseStreamUrl(typed) === null ? found[0] : undefined);
 }
+
+const hostNames = (site: string) => [hostOf(site)];
+
+/** The sites whose name has what the user typed in it. */
+export const findSites = (sites: string[], typed: string) => findNamed(sites, typed, hostNames);
+
+/** What Enter opens: one of the sites, or else what the user typed. */
+export const meantBy = (sites: string[], typed: string) =>
+  meantNamed(sites, typed, hostNames) ?? typed;

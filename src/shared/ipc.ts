@@ -32,6 +32,8 @@ export interface PanelInfo {
   /** It is hidden, and the pointer is near the edge that it comes from. */
   near: boolean;
   pinned: boolean;
+  /** Shows the user's pages, also over the page that is open. */
+  start: boolean;
   page: {
     url: string;
     title: string;
@@ -123,11 +125,13 @@ export type Command =
   | { type: 'resize'; id: string; edges: { edge: Edge; to: number }[] }
   | { type: 'resetSizes' }
   | { type: 'toggleFavourite' | 'forgetSite'; url: string }
-  | { type: 'arranging' | 'panelPin' | 'panelHold'; on: boolean }
+  /** About the user's pages for the stats panel. */
+  | { type: 'togglePage' | 'forgetPage'; url: string }
+  | { type: 'arranging' | 'panelPin' | 'panelHold' | 'panelStart'; on: boolean }
   | { type: 'panelPage'; input: string }
   /** While the user drags the edge of the panel, and at the end. */
   | { type: 'panelWidth'; width: number; done: boolean }
-  | { type: 'panelShow' | 'panelHome' | 'panelBack' | 'panelReload' }
+  | { type: 'panelShow' | 'panelBack' | 'panelReload' }
   /** From the start, on to the next step, or out of it. */
   | { type: 'tour'; to: 'start' | 'next' | 'skip' }
   /** How high the bubble has to be for its text. */

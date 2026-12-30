@@ -178,7 +178,8 @@ function dispatch(action: Action): void {
   state = reduce(state, action);
   if (state === previous) return;
   noticeForTour(action);
-  if (state.favourites !== previous.favourites || state.recent !== previous.recent) publishLooks();
+  if ((['favourites', 'recent', 'pages'] as const).some((key) => state[key] !== previous[key]))
+    publishLooks();
   // Dragging an edge or the volume changes the state many times a second, so that is saved when it pauses.
   clearTimeout(saveTimer);
   // A page can change its address just as often.
@@ -250,13 +251,7 @@ function sync(): void {
         },
         stream.id === added,
       );
-    if (!existing) {
-      const icon = new SiteIcon(tile.contents, profile, () => {
-        keepIcon(icon);
-        publish();
-      });
-      icons.set(tile, icon);
-    }
+    if (!existing) watchIcon(tile, profile);
     tiles.set(stream.id, tile);
     house(stream.id, tile, panes[screenOf(state, stream)] ?? (panes[0] as Pane));
   }
@@ -266,13 +261,26 @@ function sync(): void {
   arrange();
 }
 
+function watchIcon(tile: Tile, profile: Session): void {
+  const icon = new SiteIcon(tile.contents, profile, () => {
+    keepIcon(icon);
+    publish();
+  });
+  icons.set(tile, icon);
+}
+
 /** Saves the icon of a site for the lists that the site is in. */
 function keepIcon({ site, image }: SiteIcon): void {
   if (!image || !mySites().some((front) => siteName(front) === site)) return;
   if (looks.set(site, { icon: image.large, hue: image.hue })) publishLooks();
 }
 
-const mySites = () => [...new Set([...state.favourites, ...state.recent])];
+function mySites(): string[] {
+  // The practice of the tour has no pages of the user, and their icons are needed again after it.
+  const { favourites, visited } = (aside ?? state).pages;
+  const pages = [...favourites, ...visited].map(({ url }) => url);
+  return [...new Set([...state.favourites, ...state.recent, ...pages])];
+}
 
 /** Apart from the snapshots, which are sent many times a second while the user drags something. */
 function publishLooks(): void {
@@ -377,15 +385,30 @@ function closePane({ board, panel, bar, corner, guide }: Pane): void {
 }
 
 function createPanel(window: BrowserWindow): StatsPanel {
+  const session = () => (aside ? practiceSession() : streamSession);
   return new StatsPanel(window, {
     ...pageHost(),
-    session: () => (aside ? practiceSession() : streamSession),
+    session,
     free: () => !arranging,
     changed: () => {
       if (panes[0]?.panel.isOut) tourSaw('statsOut');
       publish();
     },
+    made: (tile) => watchIcon(tile, session()),
+    named: (url, name) => dispatch({ type: 'namePage', url, name }),
   });
+}
+
+/** Stars a page of the stats panel, or takes the star away. */
+function togglePage(index: number, url: string): void {
+  const page = panes[index]?.panel.current;
+  const { favourites, visited } = state.pages;
+  const known = [...favourites, ...visited].find((p) => p.url === url)?.name;
+  const isOpen = page !== undefined && panes[index]?.panel.info.page?.url === url;
+  dispatch({ type: 'togglePage', url, name: known || (isOpen ? page.title : '') });
+  // Its icon came before anyone wanted to keep it.
+  const icon = isOpen && icons.get(page);
+  if (icon) keepIcon(icon);
 }
 
 /** Like the Dock, a panel that stays open goes away when it is told to hide. */
@@ -406,6 +429,7 @@ function setPanelPage(index: number, input: string): boolean {
   const url = parseStreamUrl(input);
   if (!url) return false;
   panes[index]?.panel.open(url, true);
+  dispatch({ type: 'visitPage', url });
   dispatch({ type: 'panel', change: { url }, screen: index });
   return true;
 }
@@ -1034,11 +1058,15 @@ function run(command: Command, from: number): boolean {
     case 'panelShow':
       panel?.show(false);
       return true;
-    case 'panelHome': {
-      const { url } = panelOf(state, from);
-      if (url) panel?.open(url);
+    case 'panelStart':
+      panel?.start(command.on === true);
       return true;
-    }
+    case 'togglePage':
+      togglePage(from, String(command.url));
+      return true;
+    case 'forgetPage':
+      dispatch({ type: 'forgetPage', url: String(command.url) });
+      return true;
     case 'panelBack':
       panel?.back();
       return true;
@@ -1218,7 +1246,8 @@ function registerIpc(): void {
   ipcMain.handle('tile:trusted', (event) => passwords.knows(event));
   ipcMain.handle('tile:ask-password', (event) => passwords.ask(event));
   ipcMain.on('tile:icon', (event, id: unknown, pixels: unknown) => {
-    const tile = tileOf(event.sender.id);
+    const inPanel = panes.find(({ panel }) => panel.holds(event.sender))?.panel.current;
+    const tile = tileOf(event.sender.id) ?? inPanel;
     if (tile && event.senderFrame === event.sender.mainFrame) icons.get(tile)?.onRead(id, pixels);
   });
   ipcMain.on('tile:scroll', (event, pixels: unknown) => scrolledOn(event.sender.id, pixels));

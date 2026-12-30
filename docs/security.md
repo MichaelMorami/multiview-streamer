@@ -124,9 +124,9 @@ A page made to look different from any sign-in form can avoid the question, so i
 
 ## Data
 
-`streams.json`, in the app's data folder, holds the links, the stats page, favourite and recent sites, sites trusted with
+`streams.json`, in the app's data folder, holds the links, the favourite and visited pages of the stats panel, favourite and recent sites, sites trusted with
 passwords, the last 20 removed links, the names of the screens, and the settings. On macOS and Linux only the user's
-account can read it, and on Windows it is in the user's own profile. The same goes for `site-icons.json` beside it, with the icons of favourite and visited sites. An icon
+account can read it, and on Windows it is in the user's own profile. The same goes for `site-icons.json` beside it, with the icons of favourite and visited sites and pages. An icon
 leaves that file when its site leaves the lists. A link can contain a personal
 token, so do not post that file in an issue. Cookies stay in the app's own profile, shared between
 stream tiles but not with your normal browser. The app sends nothing about you

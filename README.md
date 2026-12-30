@@ -104,12 +104,14 @@ there are more than fit, **Show all** lists them.
 
 **Stats page and toolbar**
 
-| To do this                                              | Click          | Or press    |
-| ------------------------------------------------------- | -------------- | ----------- |
-| Show a stats page, such as live scores                  | the right edge | Cmd+I       |
-| Keep the stats page open beside the streams, or hide it | its pin        | Cmd+Shift+I |
-| Put the tabs at the side or at the top                  | ⋯              | Cmd+Shift+B |
-| Hide the toolbar when not in use, or keep it in view    | ⋯              | Cmd+B       |
+| To do this                                              | Click                         | Or press    |
+| ------------------------------------------------------- | ----------------------------- | ----------- |
+| Show a stats page, such as live scores                  | the right edge                | Cmd+I       |
+| Go to another of your pages there                       | its icon, or the four squares |             |
+| Keep that page as a favourite, apart from the streams   | its star                      |             |
+| Keep the stats page open beside the streams, or hide it | its pin                       | Cmd+Shift+I |
+| Put the tabs at the side or at the top                  | ⋯                             | Cmd+Shift+B |
+| Hide the toolbar when not in use, or keep it in view    | ⋯                             | Cmd+B       |
 
 ![The same window with tabs at the side and a page with live scores kept open at the right](docs/pictures/side-tabs-stats.png)
 

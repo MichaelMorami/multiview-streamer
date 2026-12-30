@@ -1,51 +1,191 @@
-// The app's own page around the site in the stats panel.
+// The app's own page around the site in the stats panel, with the user's pages for it.
 import type { Command, PanelInfo } from '../shared/ipc';
-import { panelOf } from '../shared/state';
+import type { StatsPage, StatsPages } from '../shared/panel';
+import { findNamed, meantNamed, type SiteLooks } from '../shared/sites';
+import { MAX_FAVOURITES } from '../shared/state';
 import { hostOf } from '../shared/url';
-import { byId, DANGEROUS, setIcon, setLabel } from './dom';
+import { byId, DANGEROUS, redraw, setIcon, setLabel } from './dom';
+import { button, forgetButton, row, siteSign, span, starButton, tile } from './picker';
 
 const api = window.multiview;
 
 const handle = byId('handle');
+const pagesButton = byId('pages');
 const back = byId<HTMLButtonElement>('back');
-const home = byId('home');
+const quick = byId('quick');
 const name = byId('page-name');
-const input = byId<HTMLInputElement>('page-input');
 const follow = byId('follow');
+const star = byId<HTMLButtonElement>('star');
 const reload = byId<HTMLButtonElement>('reload');
 const pin = byId('pin');
+const start = byId('start');
+const input = byId<HTMLInputElement>('page-input');
+const error = byId('page-error');
+const ownPages = byId('own-pages');
+const site = byId('state');
 const message = byId('message');
 const again = byId('again');
+/** As many large icons as show at first. */
+const FIRST = 9;
+/** Favourites in the bar, if it is wide enough beside everything else in it. */
+const QUICK = { most: 5, width: 26, rest: 250 };
 let panel: PanelInfo | undefined;
-let homeUrl: string | null = null;
-let editing = false;
+let pages: StatsPages = { favourites: [], visited: [] };
+let looks: SiteLooks = {};
+/** All favourites show, and not only the first ones. */
+let all = false;
 
 setIcon(back, 'back', 'Back');
-setIcon(home, 'home', 'Back to the page of this panel');
 setIcon(follow, 'leave', '');
+setIcon(star, 'star', '');
 setIcon(reload, 'reload', 'Reload');
 setIcon(pin, 'pin', '');
+
+const nameOf = (page: StatsPage) => page.name || hostOf(page.url);
+const namesOf = (page: StatsPage) => [nameOf(page), hostOf(page.url)];
+
+function send(command: Command): void {
+  void api.send(command);
+}
+
+/** The favourites, then the visited pages that are not among them. */
+function everyPage(): StatsPage[] {
+  const { favourites, visited } = pages;
+  return [...favourites, ...visited.filter((v) => !favourites.some((f) => f.url === v.url))];
+}
+
+/** What the user is looking for. The link of the open page, which is there to be changed, is not a search. */
+function typed(): string {
+  const text = input.value.trim();
+  return text === panel?.page?.url ? '' : text;
+}
+
+async function open(link: string): Promise<void> {
+  if (await api.send({ type: 'panelPage', input: link })) {
+    leaveField();
+    return;
+  }
+  input.setAttribute('aria-invalid', 'true');
+  error.textContent = 'That is not a web link.';
+  input.select();
+}
+
+function leaveField(): void {
+  input.value = '';
+  clearError();
+  input.blur();
+  drawPages();
+}
+
+function clearError(): void {
+  input.removeAttribute('aria-invalid');
+  error.textContent = '';
+}
+
+const hint = (page: StatsPage) => `Open ${nameOf(page)}\n${page.url}`;
+
+function marks(page: StatsPage): HTMLElement[] {
+  const { url } = page;
+  const starred = pages.favourites.map((f) => f.url);
+  return [
+    forgetButton(nameOf(page), () => send({ type: 'forgetPage', url })),
+    starButton(nameOf(page), starred, url, () => send({ type: 'togglePage', url })),
+  ];
+}
+
+function rows(title: string, list: StatsPage[], meant?: StatsPage): HTMLElement[] {
+  const rows = list.map((page) => {
+    const content = [siteSign(looks[page.url]), span('title', nameOf(page))];
+    const [forget, star] = marks(page) as [HTMLElement, HTMLElement];
+    const { element } = row(hint(page), content, () => void open(page.url), star);
+    star.before(forget);
+    element.classList.toggle('meant', page === meant);
+    return element;
+  });
+  return rows.length > 0 ? [span('kind-name', title), ...rows] : [];
+}
+
+function drawPages(): void {
+  const text = typed();
+  redraw(ownPages, [pages, looks, all, text], () => {
+    const every = everyPage();
+    if (text) {
+      return rows('Found', findNamed(every, text, namesOf), meantNamed(every, text, namesOf));
+    }
+    const { favourites } = pages;
+    const shown = all ? favourites : favourites.slice(0, FIRST);
+    const grid = document.createElement('div');
+    grid.className = 'grid';
+    grid.append(
+      ...shown.map((page) =>
+        tile(looks[page.url], nameOf(page), hint(page), () => void open(page.url), marks(page)),
+      ),
+    );
+    const showAll = () => {
+      all = true;
+      drawPages();
+    };
+    return [
+      ...(shown.length > 0 ? [grid] : []),
+      ...(shown.length < favourites.length
+        ? [button('whole', showAll, `Show all ${favourites.length}`)]
+        : []),
+      ...rows('Visited last', every.slice(favourites.length)),
+      ...(every.length === 0
+        ? [
+            span(
+              'kind-name',
+              'Live scores, a score sheet, your bets: any page that you want beside the streams.',
+            ),
+          ]
+        : []),
+    ];
+  });
+}
+
+function drawQuick(): void {
+  const room = Math.floor((innerWidth - QUICK.rest) / QUICK.width) + 1;
+  const shown = pages.favourites.slice(0, Math.min(QUICK.most, Math.max(1, room)));
+  const here = panel?.start ? undefined : panel?.page?.url;
+  redraw(quick, [shown, looks, here], () =>
+    shown.map((page) => {
+      const go = button('go', () => void open(page.url), siteSign(looks[page.url]));
+      setLabel(go, nameOf(page));
+      if (page.url === here) go.setAttribute('aria-current', 'page');
+      return go;
+    }),
+  );
+}
 
 function render(): void {
   if (!panel) return;
   const { page, pinned } = panel;
-  const asking = editing || !page;
-  name.hidden = asking;
-  input.hidden = !asking;
-  name.textContent = page ? page.title || hostOf(page.url) : '';
-  back.disabled = !page?.canGoBack;
-  home.hidden = !page || page.url === homeUrl;
-  reload.disabled = !page;
-  follow.hidden = !page?.blockedUrl;
+  const wasStart = !start.hidden;
+  start.hidden = !panel.start;
+  site.hidden = panel.start;
+  if (wasStart && !panel.start) all = false;
+  setIcon(pagesButton, 'pages', page && panel.start ? 'Back to the page' : 'All your pages');
+  pagesButton.setAttribute('aria-pressed', String(panel.start));
+  name.textContent = page && !panel.start ? page.title || hostOf(page.url) : '';
+  back.disabled = panel.start || !page?.canGoBack;
+  reload.disabled = panel.start || !page;
+  follow.hidden = panel.start || !page?.blockedUrl;
   if (page?.blockedUrl) {
     setLabel(follow, `This page tried to go to ${hostOf(page.blockedUrl)}. Click to allow it.`);
   }
+  const starred = pages.favourites.some((f) => f.url === page?.url);
+  const isFull = !starred && pages.favourites.length >= MAX_FAVOURITES;
+  star.disabled = panel.start || !page || isFull;
+  star.setAttribute('aria-pressed', String(starred && !panel.start));
+  setLabel(star, starred ? 'Remove this page from favourites' : 'Add this page to favourites');
+  if (isFull) star.title += `\nThere are ${MAX_FAVOURITES} already, which is the most`;
   pin.setAttribute('aria-pressed', String(pinned));
   setLabel(pin, pinned ? 'Hide when the pointer leaves' : 'Keep open beside the streams');
-  again.hidden = page?.status !== 'failed';
-  if (!page) {
-    message.textContent = 'Paste the link of the page you want here, such as live scores.';
-  } else if (page.status === 'failed') {
+  drawPages();
+  drawQuick();
+  if (!page) return;
+  again.hidden = page.status !== 'failed';
+  if (page.status === 'failed') {
     message.textContent = `${hostOf(page.url)} did not load.`;
   } else if (page.status === 'dangerous') {
     message.textContent = DANGEROUS;
@@ -56,49 +196,48 @@ function render(): void {
   }
 }
 
-function edit(on: boolean): void {
-  editing = on;
-  render();
-  input.removeAttribute('aria-invalid');
-  if (!on) return;
-  input.value = panel?.page?.url ?? '';
-  input.focus();
-  input.select();
+back.addEventListener('click', () => send({ type: 'panelBack' }));
+for (const element of [reload, again]) {
+  element.addEventListener('click', () => send({ type: 'panelReload' }));
 }
-
-for (const [element, command] of [
-  [back, { type: 'panelBack' }],
-  [home, { type: 'panelHome' }],
-  [reload, { type: 'panelReload' }],
-  [again, { type: 'panelReload' }],
-] satisfies [HTMLElement, Command][]) {
-  element.addEventListener('click', () => void api.send(command));
-}
+pagesButton.addEventListener('click', () => {
+  if (panel?.page) send({ type: 'panelStart', on: !panel.start });
+});
+star.addEventListener('click', () => {
+  if (panel?.page) send({ type: 'togglePage', url: panel.page.url });
+});
 follow.addEventListener('click', () => {
   const url = panel?.page?.blockedUrl;
-  if (url) void api.send({ type: 'panelFollow', url });
+  if (url) send({ type: 'panelFollow', url });
 });
 pin.addEventListener('click', () => {
-  if (panel) void api.send({ type: 'panelPin', on: !panel.pinned });
+  if (panel) send({ type: 'panelPin', on: !panel.pinned });
+});
+name.addEventListener('click', async () => {
+  const url = panel?.page?.url;
+  if (!url || panel?.start) return;
+  await api.send({ type: 'panelStart', on: true });
+  // The field may not be there yet, and one that is hidden takes no focus.
+  start.hidden = false;
+  input.value = url;
+  input.focus();
+  input.select();
 });
 
-name.addEventListener('click', () => edit(true));
-input.addEventListener('focus', () => void api.send({ type: 'panelHold', on: true }));
-input.addEventListener('blur', () => {
-  void api.send({ type: 'panelHold', on: false });
-  edit(false);
+input.addEventListener('focus', () => send({ type: 'panelHold', on: true }));
+input.addEventListener('blur', () => send({ type: 'panelHold', on: false }));
+input.addEventListener('input', () => {
+  clearError();
+  drawPages();
 });
 input.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') input.blur();
+  if (event.key !== 'Escape') return;
+  leaveField();
+  if (panel?.page) send({ type: 'panelStart', on: false });
 });
-byId('page-form').addEventListener('submit', async (event) => {
+byId('page-form').addEventListener('submit', (event) => {
   event.preventDefault();
-  if (await api.send({ type: 'panelPage', input: input.value })) {
-    input.blur();
-  } else {
-    input.setAttribute('aria-invalid', 'true');
-    input.select();
-  }
+  void open(meantNamed(everyPage(), typed(), namesOf)?.url ?? input.value);
 });
 // Opened with the keyboard, and with nothing to show yet.
 window.addEventListener('focus', () => {
@@ -106,31 +245,35 @@ window.addEventListener('focus', () => {
 });
 
 // The panel moves with the pointer, so only the place on the screen says how far it went.
-let start: { x: number; width: number } | undefined;
-const widthAt = (event: PointerEvent) =>
-  start ? start.width + start.x - event.screenX : innerWidth;
+let held: { x: number; width: number } | undefined;
+const widthAt = (event: PointerEvent) => (held ? held.width + held.x - event.screenX : innerWidth);
 handle.addEventListener('pointerdown', (event) => {
   if (event.button !== 0) return;
-  start = { x: event.screenX, width: innerWidth };
+  held = { x: event.screenX, width: innerWidth };
   handle.setPointerCapture(event.pointerId);
   handle.classList.add('held');
 });
 handle.addEventListener('pointermove', (event) => {
-  if (start) void api.send({ type: 'panelWidth', width: widthAt(event), done: false });
+  if (held) void api.send({ type: 'panelWidth', width: widthAt(event), done: false });
 });
 function release(event: PointerEvent): void {
-  if (!start) return;
+  if (!held) return;
   void api.send({ type: 'panelWidth', width: widthAt(event), done: true });
-  start = undefined;
+  held = undefined;
   handle.classList.remove('held');
 }
 handle.addEventListener('pointerup', release);
 handle.addEventListener('pointercancel', release);
 
+api.onLooks((next) => {
+  looks = next;
+  drawPages();
+  drawQuick();
+});
 api.onSnapshot((snapshot) => {
   const first = !panel;
   panel = snapshot.panel;
-  homeUrl = panelOf(snapshot.state, snapshot.screen).url;
+  pages = snapshot.state.pages;
   render();
   if (first && !panel.page && document.hasFocus()) input.focus();
 });

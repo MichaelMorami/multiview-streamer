@@ -125,6 +125,11 @@ view of its own above the streams, because it can lie over them.
 - **Saved icons** (`looks.ts`) are those that a site's own page gave when it was last open, so showing the list asks no
   server for anything. A site that has never been open with an icon gets its letter. The icons travel to the app's pages
   apart from the state, which is sent too often to carry them.
+- **Pages for the stats panel** (`shared/panel.ts`) are lists of their own, because score sheets and betting sites have
+  nothing to do with the sites of streams. A star there keeps the exact page, and not the front page of its site. All screens
+  share the lists. The panel's start page (`panel.html`) lies over the open page, which stays loaded, so going back
+  is instant. Its bar has up to five favourites to switch with one click. A page gets its name from the first title
+  that it had when it was opened, because titles change with every goal.
 - **Buttons.** The list behind the three dots has every control and a pin for each. `buttons` in the state holds the
   pinned ones in order, for all screens. A control that can do nothing now is grey, and its tooltip says why. It does not
   disappear, because then nobody would know that it exists or where to look for it. A grey one can still be dragged,

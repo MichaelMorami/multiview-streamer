@@ -41,7 +41,7 @@ export function siteSign(look: Pick<SiteLook, 'site' | 'icon'> | undefined): HTM
   return sign;
 }
 
-function button(className: string, act: () => void, ...content: (Node | string)[]) {
+export function button(className: string, act: () => void, ...content: (Node | string)[]) {
   const element = document.createElement('button');
   element.type = 'button';
   element.className = className;
@@ -57,6 +57,38 @@ export function row(name: string, content: (Node | string)[], act: () => void, m
   go.title = name;
   element.append(go, mark);
   return { element, go };
+}
+
+/** A large icon with its name, and what else can be done with it in the corners. */
+export function tile(
+  look: SiteLook | undefined,
+  name: string,
+  label: string,
+  open: () => void,
+  marks: HTMLElement[],
+): HTMLElement {
+  const element = document.createElement('div');
+  element.className = 'tile';
+  const face = button('face', open, siteSign(look), span('title', name));
+  face.title = label;
+  const hue = look && !look.icon && letterOf(look.site) ? hueOf(look.site) : look?.hue;
+  if (typeof hue === 'number') face.style.backgroundColor = `hsl(${hue} 32% 15%)`;
+  element.append(face, ...marks);
+  return element;
+}
+
+export const forgetButton = (name: string, forget: () => void) =>
+  iconButton('close', `Take ${name} off this list`, forget, 'forget');
+
+export function starButton(name: string, favourites: string[], url: string, flip: () => void) {
+  const starred = favourites.includes(url);
+  const label = starred ? `Remove ${name} from favourites` : `Add ${name} to favourites`;
+  const star = iconButton('star', label, flip, starred ? 'star on' : 'star');
+  star.disabled = !starred && favourites.length >= MAX_FAVOURITES;
+  if (star.disabled) {
+    star.title = `${label}\nThere are ${MAX_FAVOURITES} already, which is the most`;
+  }
+  return star;
 }
 
 interface PickerOptions {
@@ -187,32 +219,16 @@ export class Picker {
 
   private tile(site: string): HTMLElement {
     const host = hostOf(site);
-    const look = this.looks[site];
-    const element = document.createElement('div');
-    element.className = 'tile';
-    const face = button('face', () => this.options.open(site), siteSign(look), span('title', host));
-    face.title = `Open ${host} as a new stream`;
-    const hue = look && !look.icon && letterOf(look.site) ? hueOf(look.site) : look?.hue;
-    if (typeof hue === 'number') face.style.backgroundColor = `hsl(${hue} 32% 15%)`;
-    const forget = iconButton(
-      'close',
-      `Take ${host} off this list`,
-      () => this.options.send({ type: 'forgetSite', url: site }),
-      'forget',
-    );
-    element.append(face, forget, this.star(site));
-    return element;
+    const open = () => this.options.open(site);
+    const forget = () => this.options.send({ type: 'forgetSite', url: site });
+    return tile(this.looks[site], host, `Open ${host} as a new stream`, open, [
+      forgetButton(host, forget),
+      this.star(site),
+    ]);
   }
 
   private star(site: string): HTMLButtonElement {
-    const host = hostOf(site);
-    const starred = this.sites.favourites.includes(site);
-    const full = !starred && this.sites.favourites.length >= MAX_FAVOURITES;
-    const label = starred ? `Remove ${host} from favourites` : `Add ${host} to favourites`;
     const flip = () => this.options.send({ type: 'toggleFavourite', url: site });
-    const star = iconButton('star', label, flip, starred ? 'star on' : 'star');
-    star.disabled = full;
-    if (full) star.title = `${label}\nThere are ${MAX_FAVOURITES} already, which is the most`;
-    return star;
+    return starButton(hostOf(site), this.sites.favourites, site, flip);
   }
 }

@@ -18,7 +18,17 @@ import {
   widen,
 } from './columns';
 import { focusLayout, gridLayout, place, type Rect } from './layout';
-import { DEFAULT_PANEL, type PanelSettings, parsePanel } from './panel';
+import {
+  DEFAULT_PANEL,
+  forgetPage,
+  namePage,
+  type PanelSettings,
+  parsePages,
+  parsePanel,
+  type StatsPages,
+  togglePage,
+  visitPage,
+} from './panel';
 import { areShares } from './resize';
 import { isWebUrl, siteOf } from './url';
 import { isVolume, toVolume } from './volume';
@@ -98,6 +108,8 @@ export interface AppState extends ScreenLayout {
   favourites: string[];
   /** Front pages of the sites that streams were added from, the latest first. */
   recent: string[];
+  /** The user's pages for the stats panels. */
+  pages: StatsPages;
   /** What the toolbars have besides tabs, in this order. */
   buttons: BarButton[];
   /** Removed streams, the latest last. */
@@ -145,6 +157,11 @@ export type Action =
   | { type: 'toggleFavourite'; url: string }
   /** Takes a site out of the favourites and of those visited last. */
   | { type: 'forgetSite'; url: string }
+  /** The user opened a page in a stats panel. */
+  | { type: 'visitPage'; url: string }
+  | { type: 'namePage'; url: string; name: string }
+  | { type: 'togglePage'; url: string; name: string }
+  | { type: 'forgetPage'; url: string }
   | { type: 'panel'; change: Partial<PanelSettings>; screen: number }
   | { type: 'bar'; change: Partial<BarSettings>; screen: number }
   | { type: 'buttons'; buttons: BarButton[] }
@@ -172,6 +189,7 @@ export const EMPTY_STATE: AppState = {
   sizes: {},
   favourites: [],
   recent: [],
+  pages: { favourites: [], visited: [] },
   buttons: DEFAULT_BUTTONS,
   closed: [],
   previews: null,
@@ -530,6 +548,18 @@ function change(state: AppState, action: Action): AppState {
       const others = (sites: string[]) => sites.filter((s) => s !== site);
       return { ...state, favourites: others(state.favourites), recent: others(state.recent) };
     }
+    case 'visitPage':
+      return { ...state, pages: visitPage(state.pages, action.url, MAX_RECENT) };
+    case 'namePage': {
+      const pages = namePage(state.pages, action.url, action.name);
+      return pages === state.pages ? state : { ...state, pages };
+    }
+    case 'togglePage': {
+      const pages = togglePage(state.pages, action, MAX_FAVOURITES);
+      return pages === state.pages ? state : { ...state, pages };
+    }
+    case 'forgetPage':
+      return { ...state, pages: forgetPage(state.pages, action.url) };
     case 'panel': {
       const { screen, change } = action;
       return setLayout(state, screen, { panel: { ...panelOf(state, screen), ...change } });
@@ -802,6 +832,19 @@ function parseScreens(raw: unknown): AppState['screens'] {
 }
 
 /** Reads saved state without trusting it: anything malformed is dropped. */
+function parseStatsPages(data: Record<string, unknown>): StatsPages {
+  if (data.pages) {
+    const { favourites, visited } = data.pages as Record<string, unknown>;
+    return {
+      favourites: parsePages(favourites, MAX_FAVOURITES),
+      visited: parsePages(visited, MAX_RECENT),
+    };
+  }
+  // Files of older versions only have the page that each panel starts with.
+  const panels = [data, ...Object.values(data.screens ?? {})].map((own) => own?.panel);
+  return { favourites: [], visited: parsePages(panels, MAX_RECENT) };
+}
+
 export function parseState(raw: unknown): AppState {
   if (typeof raw !== 'object' || raw === null) return EMPTY_STATE;
   const data = raw as Record<string, unknown>;
@@ -825,6 +868,7 @@ export function parseState(raw: unknown): AppState {
     ...parseLayout(data, EMPTY_STATE.layout),
     favourites: parseSites(data.favourites, MAX_FAVOURITES),
     recent: parseSites(data.recent, MAX_RECENT),
+    pages: parseStatsPages(data),
     buttons: parseButtons(data.buttons),
     closed: parseClosed(data.closed),
     trusted: parseTrusted(data.trusted),

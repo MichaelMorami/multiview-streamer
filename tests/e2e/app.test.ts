@@ -1177,7 +1177,8 @@ test('slides the stats out at the edge, like the Dock, and keeps their place', a
   await pointAt(mv, 300, 300);
 
   await mv.menu('View', 'Show or Hide Stats');
-  await panel.locator('#home').click();
+  await panel.getByRole('button', { name: 'All your pages' }).click();
+  await panel.locator('#own-pages .row .title').click();
   await expect.poll(() => site.hits('/scores')).toBe(2);
 });
 
@@ -1209,6 +1210,56 @@ test('goes back, reloads and leaves the site with the buttons of the stats panel
   await mv.inFrame('/scores', `location.href = '${site.other}'; 1`);
   await panel.getByRole('button', { name: /tried to go to/ }).click();
   await expect.poll(() => mv.inFrame('/elsewhere', '1')).toBe(1);
+});
+
+test('keeps pages for the stats panel apart from the sites of the streams', async ({
+  mv,
+  site,
+}) => {
+  await pointAt(mv, 300, 300);
+  const open = async () => {
+    const opened = mv.app.waitForEvent('window', { predicate: isPanel });
+    await mv.menu('View', 'Show or Hide Stats');
+    return opened;
+  };
+  let panel = await open();
+  await panel.locator('#page-input').fill(site.scores);
+  await panel.locator('#page-input').press('Enter');
+  await expect.poll(() => mv.inFrame('/scores', '1')).toBe(1);
+
+  // The star keeps the page itself, and not the front page of its site.
+  await mv.inFrame('/scores', `location.href = '/icons?at=/icon.svg'; 1`);
+  await expect(panel.locator('#star')).toBeEnabled();
+  await expect.poll(async () => (await mv.snapshot()).panel.page?.url).toContain('/icons');
+  await panel.getByRole('button', { name: 'Add this page to favourites' }).click();
+  await expect(panel.locator('#quick .go[aria-current]')).toHaveCount(1);
+  await expect(panel.locator('#quick img.site')).toBeVisible();
+  await expect(mv.ui.locator('#home-sites .face')).toHaveCount(0);
+
+  // The start page lies over the open page, which stays as it is.
+  expect(await mv.inFrame('/icons', 'window.old = 1')).toBe(1);
+  await panel.getByRole('button', { name: 'All your pages' }).click();
+  await expect(panel.locator('#own-pages .face')).toHaveCount(1);
+  await expect(panel.locator('#own-pages .row')).toHaveCount(1);
+  await panel.getByRole('button', { name: 'Back to the page' }).click();
+  await expect(panel.locator('#start')).toBeHidden();
+  expect(await mv.inFrame('/icons', 'window.old')).toBe(1);
+
+  // Its name shows the link.
+  await panel.locator('#page-name').click();
+  await expect(panel.locator('#page-input')).toHaveValue(/icons/);
+  await panel.locator('#page-input').press('Escape');
+  await expect(panel.locator('#start')).toBeHidden();
+
+  await mv.restart();
+  panel = await open();
+  await expect(panel.locator('#quick img.site')).toBeVisible();
+  await panel.getByRole('button', { name: 'All your pages' }).click();
+  await panel.locator('#own-pages .tile').hover();
+  await panel.locator('#own-pages .tile .forget').click();
+  await expect(panel.locator('#own-pages .face')).toHaveCount(0);
+  await expect(panel.locator('#quick .go')).toHaveCount(0);
+  await expect(panel.locator('#own-pages .row')).toHaveCount(1);
 });
 
 test('keeps working while the page of a stream is down', async ({ mv, site }) => {
