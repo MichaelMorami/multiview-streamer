@@ -11,7 +11,10 @@
     <link rel="stylesheet" href="corner.css" />
   </head>
   <body>
-    <div id="corner"></div>
+    <div id="corner">
+      <input id="volume" type="range" min="0" max="100" aria-label="Volume" />
+      <output id="percent" for="volume"></output>
+    </div>
     <script src="corner.js"></script>
   </body>
 </html>

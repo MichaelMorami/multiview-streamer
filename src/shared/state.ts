@@ -21,6 +21,7 @@ import { focusLayout, gridLayout, place, type Rect } from './layout';
 import { DEFAULT_PANEL, type PanelSettings, parsePanel } from './panel';
 import { areShares } from './resize';
 import { isWebUrl, siteOf } from './url';
+import { isVolume, toVolume } from './volume';
 
 export const MAX_STREAMS = 16;
 const MAX_FAVOURITES = 50;
@@ -32,7 +33,7 @@ const MAX_SCREENS = 8;
 const MAX_KNOWN_SCREENS = 20;
 /** Stands for the screen that the app's own window is on, whichever that is. */
 export const HOME = '';
-/** How loud the other streams are next to the main one in "quiet others" mode. */
+/** How loud the others are next to the main stream in "quiet others" mode, until the user says otherwise. */
 export const QUIET_VOLUME = 0.15;
 
 export const LAYOUTS = ['focus', 'grid'] as const;
@@ -51,6 +52,10 @@ export interface Stream {
   /** Enlarge the video to fill the tile; off shows the page as the site made it. */
   fill: boolean;
   muted: boolean;
+  /** How loud it is, from more than 0 to 1, except while it is one of the quiet others. */
+  volume: number;
+  /** How loud it is as one of the quiet others. Null means like the rest of them. */
+  quiet: number | null;
   /** Refuse requests to known advert addresses. Some players will not start without them. */
   blockAds: boolean;
   /** The name of the screen it was put on. See `screenOf` for where it is now. */
@@ -87,6 +92,8 @@ export interface AppState extends ScreenLayout {
   welcome: boolean;
   mainId: string | null;
   sound: SoundMode;
+  /** How loud the others are in "quiet others" mode, if they have no volume of their own there. */
+  quiet: number;
   /** Front pages of the sites that the user likes, oldest first. */
   favourites: string[];
   /** Front pages of the sites that streams were added from, the latest first. */
@@ -119,6 +126,10 @@ export type Action =
   | { type: 'toggleFill'; id: string }
   | { type: 'toggleMute'; id: string }
   | { type: 'toggleAds'; id: string }
+  /** What the user wants to hear of a stream in its present role. 0 mutes it. */
+  | { type: 'volume'; id: string; volume: number }
+  /** For all of the quiet others, also those that had a volume of their own. */
+  | { type: 'quiet'; volume: number }
   /** A side for a new column there, a place in an existing one, or null for back to the others. */
   | {
       type: 'column';
@@ -145,6 +156,7 @@ export type Action =
   /** `share` when the user has just chosen one: streams go there if nobody has put any there yet. */
   | { type: 'openScreens'; others: string[]; share?: boolean }
   | { type: 'move'; id: string; screen: number }
+  /** Every stream gets the volume that this choice says, also those that had one of their own. */
   | { type: 'sound'; sound: SoundMode };
 
 export const EMPTY_STATE: AppState = {
@@ -154,6 +166,7 @@ export const EMPTY_STATE: AppState = {
   mainId: null,
   layout: 'focus',
   sound: 'quiet',
+  quiet: QUIET_VOLUME,
   sizes: {},
   favourites: [],
   recent: [],
@@ -327,6 +340,36 @@ function viewAround(state: AppState, id: string): AppState | undefined {
   return stream && viewOf(state, screenOf(state, stream));
 }
 
+/** Takes back what the user set for single streams. Removed ones count too, because they can return. */
+function withVolumes(state: AppState, usual: Partial<Pick<Stream, 'volume' | 'quiet'>>): AppState {
+  return {
+    ...state,
+    streams: state.streams.map((s) => ({ ...s, ...usual })),
+    closed: state.closed.map((s) => ({ ...s, ...usual })),
+  };
+}
+
+function setVolume(state: AppState, id: string, wanted: number): AppState {
+  const stream = state.streams.find((s) => s.id === id);
+  if (!stream || !Number.isFinite(wanted) || isSilenced(state, stream)) return state;
+  const volume = toVolume(wanted);
+  if (volume === heard(state, stream)) return state;
+  const quiet = isQuiet(state, stream);
+  // Muted this way, it comes back at its usual volume, and not at the last one before silence.
+  if (volume === 0) {
+    return edit(state, id, (s) => ({
+      ...s,
+      muted: true,
+      ...(quiet ? { quiet: null } : { volume: 1 }),
+    }));
+  }
+  return edit(state, id, (s) => ({
+    ...s,
+    muted: false,
+    ...(quiet ? { quiet: volume } : { volume }),
+  }));
+}
+
 export function reduce(state: AppState, action: Action): AppState {
   const next = change(state, action);
   return next === state ? state : withMain(next);
@@ -341,6 +384,8 @@ function change(state: AppState, action: Action): AppState {
         url: action.url,
         fill: true,
         muted: false,
+        volume: 1,
+        quiet: null,
         blockAds: true,
         screen: nameOf(state, action.screen ?? 0),
         column: null,
@@ -430,6 +475,12 @@ function change(state: AppState, action: Action): AppState {
       return edit(state, action.id, (s) => ({ ...s, fill: !s.fill }));
     case 'toggleMute':
       return edit(state, action.id, (s) => ({ ...s, muted: !s.muted }));
+    case 'volume':
+      return setVolume(state, action.id, action.volume);
+    case 'quiet': {
+      const quiet = toVolume(action.volume);
+      return isVolume(quiet) ? { ...withVolumes(state, { quiet: null }), quiet } : state;
+    }
     case 'toggleAds':
       return edit(state, action.id, (s) => ({ ...s, blockAds: !s.blockAds }));
     case 'resize': {
@@ -539,14 +590,37 @@ function change(state: AppState, action: Action): AppState {
       return { ...state, streams: [...others, { ...stream, screen: name, column: own }] };
     }
     case 'sound':
-      return { ...state, sound: action.sound };
+      return { ...withVolumes(state, { volume: 1, quiet: null }), sound: action.sound };
   }
 }
 
 export function soundFor(state: AppState, stream: Stream): { muted: boolean; volume: number } {
-  const isMain = stream.id === state.mainId;
-  if (stream.muted || (state.sound === 'main' && !isMain)) return { muted: true, volume: 1 };
-  return { muted: false, volume: state.sound === 'quiet' && !isMain ? QUIET_VOLUME : 1 };
+  if (stream.muted || isSilenced(state, stream)) return { muted: true, volume: 1 };
+  const volume = isQuiet(state, stream) ? (stream.quiet ?? state.quiet) : stream.volume;
+  return { muted: false, volume };
+}
+
+const isQuiet = (state: AppState, stream: Stream) =>
+  state.sound === 'quiet' && stream.id !== state.mainId;
+
+/** Whether the choice under "Sound" silences a stream, whatever its own volume is. */
+export const isSilenced = (state: AppState, stream: Stream) =>
+  state.sound === 'main' && stream.id !== state.mainId;
+
+/**
+ * Whether something plays at another volume than the choice under "Sound" says. A muted stream does not
+ * count, because its tab shows that already.
+ */
+export const isCustom = (state: AppState) =>
+  state.streams.some((s) => {
+    const { muted, volume } = soundFor(state, s);
+    return !muted && volume !== (isQuiet(state, s) ? state.quiet : 1);
+  });
+
+/** How loud a stream is now, from 0 to 1. */
+export function heard(state: AppState, stream: Stream): number {
+  const { muted, volume } = soundFor(state, stream);
+  return muted ? 0 : volume;
 }
 
 /** Where everything goes on one screen, and the room between the columns. */
@@ -641,12 +715,17 @@ function parseColumn(raw: unknown): Column | null {
 }
 
 function parseSettings(item: object): Omit<Stream, 'id'> | null {
-  const { url, fill, muted, blockAds, screen, column } = item as Record<string, unknown>;
+  const { url, fill, muted, volume, quiet, blockAds, screen, column } = item as Record<
+    string,
+    unknown
+  >;
   if (typeof url !== 'string' || !isWebUrl(url)) return null;
   return {
     url,
     fill: fill !== false,
     muted: muted === true,
+    volume: isVolume(volume) ? volume : 1,
+    quiet: isVolume(quiet) ? quiet : null,
     blockAds: blockAds !== false,
     screen: isScreenName(screen) ? screen : HOME,
     column: parseColumn(column),
@@ -744,6 +823,7 @@ export function parseState(raw: unknown): AppState {
     trusted: parseTrusted(data.trusted),
     previews: typeof data.previews === 'boolean' ? data.previews : null,
     sound: oneOf(SOUND_MODES, data.sound, EMPTY_STATE.sound),
+    quiet: isVolume(data.quiet) ? data.quiet : EMPTY_STATE.quiet,
     home: isScreenName(data.home) ? data.home : EMPTY_STATE.home,
     chosen: parseNames(data.chosen),
     openScreens: [HOME],

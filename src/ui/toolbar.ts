@@ -4,6 +4,7 @@ import type { Command, Snapshot, TileInfo } from '../shared/ipc';
 import {
   canArrange,
   canReset,
+  isCustom,
   MAX_STREAMS,
   SOUND_NAMES,
   type Stream,
@@ -64,6 +65,7 @@ function controlsOf(snapshot: Snapshot): Record<BarButton, Control> {
   const { state, bar } = snapshot;
   const { layout } = viewOf(state, snapshot.screen);
   const top = bar.side === 'top';
+  const custom = isCustom(state);
   return {
     layout: {
       icon: layout,
@@ -72,8 +74,8 @@ function controlsOf(snapshot: Snapshot): Record<BarButton, Control> {
       command: { type: 'layout', layout: layout === 'focus' ? 'grid' : 'focus' },
     },
     sound: {
-      icon: 'sound',
-      label: `Sound: ${SOUND_NAMES[state.sound].toLowerCase()}`,
+      icon: custom ? 'soundCustom' : 'sound',
+      label: `Sound: ${custom ? 'custom, set by hand' : SOUND_NAMES[state.sound].toLowerCase()}`,
       key: 'Shift+S',
       command: { type: 'chooseSound' },
     },

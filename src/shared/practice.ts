@@ -22,6 +22,8 @@ export function practiceState(own: AppState): AppState {
       url: address(sport),
       fill: true,
       muted: false,
+      volume: 1,
+      quiet: null,
       blockAds: true,
       screen: '',
       column: null,
