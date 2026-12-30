@@ -2,6 +2,32 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), plus a section on what is broken.
 
+## [0.7.0-alpha.2] - 2026-12-30
+
+### In short
+
+- Every stream has its own volume: scroll while the pointer is on it, or drag the bar in its corner.
+- You choose how loud the quiet streams play beside the main one, under Sound.
+
+### Added
+
+- **A volume for each stream.** Scroll up or down on a stream that shows only its video, or drag the bar in its corner. The bar
+  comes with the other buttons there and leaves by itself. The stream's menu has steps from 5% to 100%, also for pages
+  shown whole, where scrolling still moves the page.
+- **Two volumes that stay with the stream:** one for when it is the main stream, and one for when it is a quiet one. So
+  a second match can be louder than the rest, and a new main stream still plays in full.
+- **How loud the quiet ones are:** 5% to 40% for all of them at once, in the menu under **Sound**. Before, it was always 15%.
+
+### Changed
+
+- Turning a stream down to nothing mutes it. When you unmute it, it is back at its usual volume.
+
+### Broken or limited
+
+- Sound that a page makes without a video or audio element does not follow the volume, only muting.
+- Small streams have no room for the bar. Scrolling and the menu work there too.
+- Scrolling was tested with simulated wheels on Linux, not yet with a real touchpad or on a Mac.
+
 ## [0.7.0-alpha.1] - 2026-12-30
 
 ### In short

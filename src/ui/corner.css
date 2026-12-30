@@ -15,3 +15,36 @@ body {
 [data-wanted~="stream-menu"] button:last-child {
   box-shadow: inset 0 0 0 2px var(--accent);
 }
+#volume {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  margin: 0 7px 0 3px;
+  appearance: none;
+  background: none;
+}
+#volume::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--accent) var(--level), #525b68 var(--level));
+}
+#volume::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: #fff;
+}
+#volume:disabled::-webkit-slider-runnable-track {
+  background: #343c48;
+}
+#volume:disabled::-webkit-slider-thumb {
+  background: #525b68;
+}
+/* A small stream has room for the buttons only. */
+@media (max-width: 200px) {
+  #volume {
+    display: none;
+  }
+}
