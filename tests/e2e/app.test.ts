@@ -594,7 +594,7 @@ test('plays the main stream in full and the others quietly', async ({ mv, site }
   await expect.poll(silent).toBe(true);
 });
 
-/** Turns the wheel on whatever is at a place in the stream page whose address contains `where`. Up is above 0. */
+/** Turns the wheel on whatever is at a place in the stream page whose address contains `where`. Above 0, the page goes up. */
 const wheel = (mv: App, where: string, up: number, at = { x: 100, y: 100 }) =>
   mv.app.evaluate(
     ({ webContents }, { where, up, at }) => {
@@ -621,10 +621,18 @@ test('changes the volume of one stream with the bar, the wheel and the menu', as
   await expect.poll(() => mv.inFrame('/player', VIDEO_BOX)).toBe('0,0,0,0');
   await expect.poll(volume).toBeCloseTo(0.15);
 
+  // With "natural scrolling", as most Macs have it, fingers that go up move the page down.
+  const natural = await mv.app.evaluate(
+    ({ systemPreferences }) =>
+      process.platform === 'darwin' &&
+      systemPreferences.getUserDefault('com.apple.swipescrolldirection', 'string') !== '0',
+  );
+  const scrollUp = (pixels: number) => wheel(mv, '/match', natural ? -pixels : pixels);
+
   // Three notches up. The pointer rests, and the wheel alone brings the bar.
   await point();
   await expect.poll(async () => (await mv.snapshot()).corner).toBe(null);
-  await wheel(mv, '/match', 360);
+  await scrollUp(360);
   await expect.poll(volume).toBeCloseTo(0.3);
   const corner = mv.app.windows().find((p) => p.url().endsWith('/corner.html')) as Page;
   const bar = corner.getByRole('slider', { name: 'Volume' });
@@ -635,7 +643,7 @@ test('changes the volume of one stream with the bar, the wheel and the menu', as
 
   // A page that claims a wheel turn while the pointer is on another stream changes nothing.
   await point(main);
-  await wheel(mv, '/match', 360);
+  await scrollUp(360);
   await mv.ui.waitForTimeout(300);
   expect((await stream())?.quiet).toBeCloseTo(0.3);
 
@@ -663,7 +671,7 @@ test('changes the volume of one stream with the bar, the wheel and the menu', as
 
   // Down to nothing mutes it, and unmuting brings back the usual volume.
   await point();
-  await wheel(mv, '/match', -5_000);
+  await scrollUp(-5_000);
   await expect.poll(async () => (await stream())?.muted).toBe(true);
   await mv.bar.getByRole('button', { name: /^Muted/ }).click();
   await expect.poll(volume).toBeCloseTo(0.15);
