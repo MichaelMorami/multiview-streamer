@@ -1141,10 +1141,12 @@ test('goes back, reloads and leaves the site with the buttons of the stats panel
   await expect.poll(() => mv.inFrame('/scores', '1')).toBe(1);
 
   const visits = site.hits('/scores');
+  expect(await mv.inFrame('/scores', 'window.old = 1')).toBe(1);
   await panel.locator('#reload').click();
   await expect.poll(() => site.hits('/scores')).toBe(visits + 1);
+  // The old page stays until the new one arrives, and what it is told then can get lost.
+  await expect.poll(() => mv.inFrame('/scores', 'window.old ?? 0')).toBe(0);
 
-  await expect.poll(() => mv.inFrame('/scores', '1')).toBe(1);
   await mv.inFrame('/scores', `location.href = '${site.other}'; 1`);
   await panel.getByRole('button', { name: /tried to go to/ }).click();
   await expect.poll(() => mv.inFrame('/elsewhere', '1')).toBe(1);
