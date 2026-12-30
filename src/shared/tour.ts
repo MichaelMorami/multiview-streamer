@@ -68,7 +68,7 @@ const STEPS = {
     },
     {
       title: 'You can change this at any time',
-      text: '{Shift+S} goes to the next option. Each stream can also be muted by itself. The practice matches are silent.',
+      text: '{Shift+S} goes to the next option. Each stream also has a volume of its own: scroll while the pointer is on it. The practice matches are silent.',
       next: true,
     },
   ],

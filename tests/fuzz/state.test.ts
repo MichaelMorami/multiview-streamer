@@ -51,6 +51,8 @@ const KINDS = [
     'trust',
     'distrustAll',
     'welcomed',
+    'volume',
+    'quiet',
   ],
 ];
 const step = fc.record({
@@ -124,6 +126,10 @@ function actionOf(step: Step, state: AppState, area: Rect, count: number): Actio
       return { type: 'bar', change: { width: x * 300, hiding: flag }, screen };
     case 'panel':
       return { type: 'panel', change: { width: x * 900, pinned: flag }, screen };
+    case 'volume':
+      return { type: 'volume', id, volume: x };
+    case 'quiet':
+      return { type: 'quiet', volume: x };
     case 'trust':
       return { type: 'trust', site: `${step.other}.example` };
     case 'resetSizes':
@@ -160,7 +166,8 @@ function expectSound(state: AppState, stage: Rect): void {
       expect([x, y, length].every(Number.isFinite)).toBe(true);
     }
   });
-  if (main && !main.muted) expect(soundFor(state, main)).toEqual({ muted: false, volume: 1 });
+  if (main && !main.muted)
+    expect(soundFor(state, main)).toEqual({ muted: false, volume: main.volume });
 }
 
 it('stays sound whatever the user does, and is the same after a restart', async () => {
@@ -199,6 +206,8 @@ const stream = fc.record(
     url: mostly(web),
     fill: mostly(fc.boolean()),
     muted: mostly(fc.boolean()),
+    volume: mostly(share),
+    quiet: mostly(share),
     screen: mostly(fc.constantFrom('', ...NAMES)),
     column: mostly(column),
     index: mostly(fc.integer()),
@@ -242,6 +251,7 @@ const saved = fc.record(
     closed: mostly(fc.array(mostly(stream), { maxLength: 30 })),
     mainId: mostly(fc.constantFrom('a', 'b', 'x')),
     sound: mostly(fc.constantFrom(...SOUND_MODES)),
+    quiet: mostly(share),
     favourites: mostly(fc.array(mostly(web))),
     recent: mostly(fc.array(mostly(web))),
     buttons: mostly(fc.array(mostly(fc.constantFrom(...BUTTONS)))),

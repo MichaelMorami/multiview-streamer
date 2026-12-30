@@ -242,7 +242,7 @@ export interface App {
   menu(...path: [string, string]): Promise<void>;
   /** Presses a menu shortcut while the page whose address contains `where` has the focus. */
   press(where: string, key: string, ...modifiers: 'shift'[]): Promise<void>;
-  /** Lets `open` bring up a menu of the system, and picks an item from it. */
+  /** Lets `open` bring up a menu of the system, and picks an item from it or from a menu inside it. */
   pick(open: () => Promise<void>, item: string): Promise<void>;
   /** Picks an item from the menu of a tab. */
   inTab(index: number, item: string, bar?: Page): Promise<void>;
@@ -475,9 +475,10 @@ export const test = base.extend<{ site: Site; mv: App }>({
         const labels = await mv.app.evaluate((_, item) => {
           type Opened = { items: Electron.MenuItem[]; closed?: () => void };
           const { items, closed } = (globalThis as unknown as { opened: Opened }).opened;
-          const labels = items.map((i) => i.label);
+          const all = items.flatMap((i) => [i, ...(i.submenu?.items ?? [])]);
+          const labels = all.map((i) => i.label);
           return betweenSteps(() => {
-            items.find((i) => i.label === item)?.click();
+            all.find((i) => i.label === item)?.click();
             closed?.();
           }).then(() => labels);
         }, item);

@@ -86,6 +86,11 @@ export type Command =
       id: string;
     }
   | { type: 'back' | 'forward'; id: string }
+  | { type: 'volume'; id: string; volume: number }
+  /** The wheel turned up by this many pixels, above the volume bar. */
+  | { type: 'scroll'; id: string; pixels: number }
+  /** The user has hold of the volume bar, and the pointer can leave the stream meanwhile. */
+  | { type: 'cornerHold'; on: boolean }
   /** With the address that the user was shown. */
   | { type: 'followBlocked'; id: string; url: string }
   | { type: 'openAnyway'; id: string }

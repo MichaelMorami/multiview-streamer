@@ -2,6 +2,7 @@
 // makes it fill the tile, sets its volume, and reports when it freezes.
 import { contextBridge, ipcRenderer, webFrame } from 'electron';
 import type { TileConfig, TileHealth } from '../shared/ipc';
+import { scrolledUp } from '../shared/volume';
 import { readIcons } from './icon';
 import { guardPasswords } from './password';
 
@@ -387,6 +388,20 @@ document.addEventListener(
     if (ready && event.target instanceof HTMLMediaElement) applyVolume(event.target);
   },
   true,
+);
+
+// Where only the video shows there is nothing to scroll, so there it changes the volume.
+window.addEventListener(
+  'wheel',
+  (event) => {
+    if (!event.isTrusted || !config.fill || !(filled || document.fullscreenElement)) return;
+    const pixels = scrolledUp(event);
+    if (pixels === 0) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    ipcRenderer.send('tile:scroll', pixels);
+  },
+  { capture: true, passive: false },
 );
 
 ipcRenderer.on('tile:config', (_event, next: TileConfig) => apply(next));

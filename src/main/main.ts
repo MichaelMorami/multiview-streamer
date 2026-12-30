@@ -15,6 +15,7 @@ import {
   screen,
   session,
   shell,
+  systemPreferences,
   type WebContents,
   type WebContentsView,
   type WebPreferences,
@@ -33,6 +34,7 @@ import {
   arrangement,
   barOf,
   canArrange,
+  heard,
   LAYOUTS,
   MAX_STREAMS,
   ownSizes,
@@ -48,6 +50,7 @@ import {
 import { follow, onward, partOf, type Tour, type TourEvent } from '../shared/tour';
 import { parseStreamUrl } from '../shared/url';
 import { isPreview } from '../shared/version';
+import { Scrolling } from '../shared/volume';
 import { AdBlocker } from './adblock';
 import { Toolbar } from './bar';
 import { Corner } from './corner';
@@ -139,6 +142,7 @@ let distrustAll = () => {};
 let dangers: DangerList;
 const tiles = new Map<string, Tile>();
 const icons = new WeakMap<Tile, SiteIcon>();
+const scrolling = new Scrolling();
 /** The window that each tile is in now. */
 const hosts = new Map<string, BrowserWindow>();
 
@@ -172,10 +176,10 @@ function dispatch(action: Action): void {
   state = reduce(state, action);
   if (state === previous) return;
   noticeForTour(action);
-  // Dragging an edge changes the state many times a second, so that is saved when it pauses.
+  // Dragging an edge or the volume changes the state many times a second, so that is saved when it pauses.
   clearTimeout(saveTimer);
   // A page can change its address just as often.
-  if (['resize', 'columnWidth', 'columnHeights', 'navigated'].includes(action.type))
+  if (['resize', 'columnWidth', 'columnHeights', 'navigated', 'volume'].includes(action.type))
     saveTimer = setTimeout(save, 500);
   else save();
   sync();
@@ -556,6 +560,7 @@ function openStreamMenu(from: number, id: string): void {
   if (!stream) return;
   const actions = {
     toggleMute: () => toggleMute(id),
+    setVolume: (volume: number) => setVolume(id, volume),
     back: () => tiles.get(id)?.step(-1),
     forward: () => tiles.get(id)?.step(1),
     reload: () => tiles.get(id)?.reload(),
@@ -563,7 +568,7 @@ function openStreamMenu(from: number, id: string): void {
     toggleAds: () => toggleAds(id),
     remove: () => dispatch({ type: 'remove', id }),
   };
-  popUp(from, streamMenu(stream, tiles.get(id), actions));
+  popUp(from, streamMenu(state, stream, tiles.get(id), actions));
 }
 
 /** The screen that the user is working on, for the menu and its shortcuts. */
@@ -698,7 +703,8 @@ function followPointer(): void {
     // The tour points at them, wherever the pointer is.
     const shown = window === win ? tourCorner() : null;
     const free = !arranging && !panel.covers(x, y) && !bar.covers(x, y);
-    const id = shown ?? (free ? stream?.id : undefined);
+    const held = corner.held ? corner.stream : null;
+    const id = shown ?? held ?? (free ? stream?.id : undefined);
     const rect = id && tiles.get(id)?.rect;
     if (corner.follow({ x, y }, rect ? { id, rect } : null, !!shown)) changed = true;
   }
@@ -713,6 +719,45 @@ function promote(id: string): void {
 function toggleMute(id: string): void {
   dispatch({ type: 'toggleMute', id });
   if (state.streams.find((s) => s.id === id)?.muted === false) tiles.get(id)?.unmute();
+}
+
+function setVolume(id: string, volume: number): void {
+  const loudness = () => {
+    const stream = state.streams.find((s) => s.id === id);
+    return stream ? heard(state, stream) : 0;
+  };
+  const before = loudness();
+  dispatch({ type: 'volume', id, volume });
+  // Whoever turns a stream up wants to hear it, also when the site itself has muted it.
+  if (loudness() > before) tiles.get(id)?.unmute();
+}
+
+/** The user scrolled on a stream, or on its volume bar. */
+function scrollVolume(id: string, pixels: number): void {
+  const stream = state.streams.find((s) => s.id === id);
+  if (!stream || !Number.isFinite(pixels)) return;
+  for (const { corner } of panes) corner.stir();
+  const by = scrolling.move(id, scrollsNaturally() ? -pixels : pixels, Date.now());
+  if (by !== 0) setVolume(id, heard(state, stream) + by);
+}
+
+/**
+ * Whether macOS moves pages along with the fingers, which turns the wheel's direction around. Up has
+ * to be louder either way. It does so unless the user said no, and only then is there a "0".
+ */
+function scrollsNaturally(): boolean {
+  if (process.platform !== 'darwin') return false;
+  return systemPreferences.getUserDefault('com.apple.swipescrolldirection', 'string') !== '0';
+}
+
+/** A page can only pass on what the user does on it, so the pointer has to be there. */
+function scrolledOn(contentsId: number, pixels: unknown): void {
+  const [id, tile] = [...tiles].find(([, t]) => t === tileOf(contentsId)) ?? [];
+  const bounds = id && hosts.get(id)?.getContentBounds();
+  if (!id || !tile || !bounds || typeof pixels !== 'number') return;
+  const { x, y } = screen.getCursorScreenPoint();
+  if (!contains(tile.rect, x - bounds.x, y - bounds.y)) return;
+  if (state.streams.some((s) => s.id === id && s.fill)) scrollVolume(id, pixels);
 }
 
 function reloadAll(): void {
@@ -855,6 +900,17 @@ function run(command: Command, from: number): boolean {
     case 'toggleMute':
       toggleMute(command.id);
       return true;
+    case 'volume':
+      setVolume(command.id, Number(command.volume));
+      return true;
+    case 'scroll':
+      scrollVolume(command.id, Number(command.pixels));
+      return true;
+    case 'cornerHold': {
+      const corner = panes[from]?.corner;
+      if (corner) corner.held = command.on === true;
+      return true;
+    }
     case 'swap':
       dispatch({ type: 'swap', id: command.id, with: command.with });
       return true;
@@ -890,7 +946,11 @@ function run(command: Command, from: number): boolean {
       tourSaw('soundMenu');
       popUp(
         from,
-        soundMenu(state.sound, (sound) => dispatch({ type: 'sound', sound })),
+        soundMenu(
+          state,
+          (sound) => dispatch({ type: 'sound', sound }),
+          (volume) => dispatch({ type: 'quiet', volume }),
+        ),
       );
       return true;
     case 'streamMenu':
@@ -1135,6 +1195,7 @@ function registerIpc(): void {
     const tile = tileOf(event.sender.id);
     if (tile && event.senderFrame === event.sender.mainFrame) icons.get(tile)?.onRead(id, pixels);
   });
+  ipcMain.on('tile:scroll', (event, pixels: unknown) => scrolledOn(event.sender.id, pixels));
   ipcMain.on('tile:health', (event, health: unknown) => {
     if (health === 'playing' || health === 'stalled' || health === 'still')
       tileOf(event.sender.id)?.onHealth(health);

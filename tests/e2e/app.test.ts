@@ -594,6 +594,114 @@ test('plays the main stream in full and the others quietly', async ({ mv, site }
   await expect.poll(silent).toBe(true);
 });
 
+/** Turns the wheel on whatever is at a place in the stream page whose address contains `where`. Up is above 0. */
+const wheel = (mv: App, where: string, up: number, at = { x: 100, y: 100 }) =>
+  mv.app.evaluate(
+    ({ webContents }, { where, up, at }) => {
+      const page = webContents.getAllWebContents().find((w) => w.getURL().includes(where));
+      page?.sendInputEvent({ type: 'mouseWheel', ...at, deltaX: 0, deltaY: up, canScroll: true });
+    },
+    { where, up, at },
+  );
+
+test('changes the volume of one stream with the bar, the wheel and the menu', async ({
+  mv,
+  site,
+}) => {
+  await mv.add(site.other);
+  await mv.add(site.match);
+  const [main = '', id = ''] = (await mv.snapshot()).state.streams.map((s) => s.id);
+  const volume = () => mv.inFrame<number>('/player', `document.querySelector('video').volume`);
+  const stream = async () => (await mv.snapshot()).state.streams.find((s) => s.id === id);
+  let moved = 0;
+  const point = async (at = id) => {
+    const { x = 0, y = 0 } = (await mv.snapshot()).tiles[at]?.rect ?? {};
+    await pointAt(mv, Math.round(x) + 100 + (moved++ % 9), Math.round(y) + 100);
+  };
+  await expect.poll(() => mv.inFrame('/player', VIDEO_BOX)).toBe('0,0,0,0');
+  await expect.poll(volume).toBeCloseTo(0.15);
+
+  // Three notches up. The pointer rests, and the wheel alone brings the bar.
+  await point();
+  await expect.poll(async () => (await mv.snapshot()).corner).toBe(null);
+  await wheel(mv, '/match', 360);
+  await expect.poll(volume).toBeCloseTo(0.3);
+  const corner = mv.app.windows().find((p) => p.url().endsWith('/corner.html')) as Page;
+  const bar = corner.getByRole('slider', { name: 'Volume' });
+  await expect(bar).toHaveValue('30');
+  await expect(corner.locator('#percent')).toHaveText('30%');
+  await expect(button(mv.bar, 'sound')).toHaveAttribute('title', /^Sound: custom/);
+  await expect.poll(async () => (await mv.snapshot()).corner).toBe(id);
+
+  // A page that claims a wheel turn while the pointer is on another stream changes nothing.
+  await point(main);
+  await wheel(mv, '/match', 360);
+  await mv.ui.waitForTimeout(300);
+  expect((await stream())?.quiet).toBeCloseTo(0.3);
+
+  // Dragging: the bar stays, even when the pointer is on another stream meanwhile.
+  await untilDone(async () => {
+    await point();
+    // Before that, a press would go nowhere.
+    await expect.poll(async () => (await mv.snapshot()).corner, { timeout: 2_000 }).toBe(id);
+    const box = await bar.boundingBox({ timeout: 1_000 });
+    if (!box) throw new Error('No bar');
+    const y = box.y + box.height / 2;
+    await corner.mouse.move(box.x + box.width * 0.3, y);
+    await corner.mouse.down();
+    await corner.mouse.move(box.x + box.width / 2, y, { steps: 4 });
+    await point(main);
+    await mv.ui.waitForTimeout(300);
+    const kept = (await mv.snapshot()).corner;
+    await corner.mouse.move(box.x + box.width / 2 + 1, y);
+    await corner.mouse.up();
+    expect(kept).toBe(id);
+    expect((await stream())?.quiet).toBeGreaterThan(0.4);
+    expect((await stream())?.quiet).toBeLessThan(0.6);
+  });
+  await expect.poll(async () => (await mv.snapshot()).corner).not.toBe(id);
+
+  // Down to nothing mutes it, and unmuting brings back the usual volume.
+  await point();
+  await wheel(mv, '/match', -5_000);
+  await expect.poll(async () => (await stream())?.muted).toBe(true);
+  await mv.bar.getByRole('button', { name: /^Muted/ }).click();
+  await expect.poll(volume).toBeCloseTo(0.15);
+
+  await mv.pick(() => button(mv.bar, 'sound').click(), '25%');
+  await expect.poll(volume).toBeCloseTo(0.25);
+  await mv.inTab(1, '50%');
+  await expect.poll(volume).toBeCloseTo(0.5);
+  await mv.restart();
+  await expect.poll(volume).toBeCloseTo(0.5);
+
+  await expect(button(mv.bar, 'sound')).toHaveAttribute('title', /^Sound: custom/);
+  await mv.pick(() => button(mv.bar, 'sound').click(), 'Main loud, others quiet');
+  await expect.poll(volume).toBeCloseTo(0.25);
+  await expect(button(mv.bar, 'sound')).toHaveAttribute('title', /^Sound: main loud/);
+
+  await mv.pick(() => button(mv.bar, 'sound').click(), 'Main only');
+  const again = mv.app.windows().find((p) => p.url().endsWith('/corner.html')) as Page;
+  await untilDone(async () => {
+    await point();
+    await expect(again.getByRole('slider')).toBeDisabled({ timeout: 1_000 });
+  });
+});
+
+test('leaves the wheel to a page that is shown whole', async ({ mv, site }) => {
+  await mv.add(site.match);
+  await expect.poll(() => mv.inFrame('/match', FRAME_BOX)).toBe('0,0,0,0');
+  await mv.inTab(0, 'Show the Whole Page');
+  const width = `document.querySelector('iframe').getBoundingClientRect().width`;
+  await expect.poll(() => mv.inFrame('/match', width)).toBeLessThan(510);
+  const [id = ''] = (await mv.snapshot()).state.streams.map((s) => s.id);
+  const { x = 0, y = 0 } = (await mv.snapshot()).tiles[id]?.rect ?? {};
+  await pointAt(mv, Math.round(x) + 100, Math.round(y) + 100);
+  await wheel(mv, '/match', -360);
+  await expect.poll(() => mv.inFrame<number>('/match', 'scrollY')).toBeGreaterThan(100);
+  expect((await mv.snapshot()).state.streams[0]?.volume).toBe(1);
+});
+
 test('reloads a page that the server failed to deliver', async ({ mv, site }) => {
   await mv.add(site.flaky);
   await expect.poll(() => site.hits('/flaky')).toBe(2);

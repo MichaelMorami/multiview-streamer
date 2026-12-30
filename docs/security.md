@@ -56,6 +56,9 @@ this:
 Frames tell their parent that they hold a video with `postMessage`. A page can fake that message or the health report.
 The worst result is a wrong element enlarged in its own tile, or its own tile reloading.
 
+The helper also passes on the turns of the wheel. The app counts them only while the pointer is on that stream, and they
+change nothing but its volume. The page itself cannot send them, and turns that its scripts make up are ignored.
+
 ## Icons of sites
 
 A tab shows the icon that the page names, or else `/favicon.ico` of its site. Either is a file from a stranger (`icon.ts` in `src/main` and `src/tile`).

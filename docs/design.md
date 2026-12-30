@@ -131,7 +131,7 @@ moves up when the menu bar leaves.
 **On Windows and Linux** the window keeps the system's title bar, and Alt shows the menu bar, which costs no room
 otherwise.
 
-`corner.ts` puts back, forward, mute, reload and the menu on the stream under the pointer, until the pointer has rested for two
+`corner.ts` puts back, forward, mute, the volume bar, reload and the menu on the stream under the pointer, until the pointer has rested for two
 seconds. A stream that shows its whole page gets none, because sites have their own buttons there.
 
 Back and forward are grey while there is no page to go to. They are in the stream's menu too, and a stream that failed
@@ -244,6 +244,17 @@ start can use at once. For the dangerous sites that is a sorted row of numbers, 
 | Others quiet (default) | full        | 15%    |
 | Main only              | full        | silent |
 | All                    | full        | full   |
+
+These are the usual volumes. The user can change the 15% for all streams at once, and the volume of each stream
+in the role that it has now. A stream keeps one for each role (`volume` and `quiet`), so the bar always says what is
+heard, and a quiet stream that was turned up does not change how loud it is as the main one. Picking a choice under Sound clears
+both for every stream, so that it does what its name says, and until then the button says "custom". Silence by "Main only"
+cannot be overruled for one stream, so the bar is grey then.
+
+**Scrolling** on a stream changes its volume while only the video shows, because there is nothing to scroll. The page
+helper passes the wheel on, and the main process accepts that only while the pointer is on that stream. On a page shown
+whole, the wheel belongs to the page. macOS turns the direction around for "natural" scrolling, and
+`scrollsNaturally()` turns it back, so that up is always louder.
 
 The default keeps the other commentators just loud enough that a goal is noticed. Volume is set on
 the page's video and audio elements, and "silent" mutes the whole page. A page that makes sound in
