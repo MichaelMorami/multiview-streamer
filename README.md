@@ -75,7 +75,9 @@ On Windows and Linux, press Ctrl where this says Cmd.
 | To do this                                                 | Click                    | Or press                  |
 | ---------------------------------------------------------- | ------------------------ | ------------------------- |
 | Add a stream                                               | **+**                    | Cmd+N                     |
-| Keep a site as a favourite, at the top of that list        | **+**, then its star     |                           |
+| Open one of your sites again                               | **+**, then its icon     | a part of its name, Enter |
+| Keep a site as a favourite, before the others              | **+**, then its star     |                           |
+| Take a site off the list                                   | the **×** on its icon    |                           |
 | Make a stream the main one                                 | its tab                  | Cmd+1 to Cmd+9            |
 | Mute or reload one stream                                  | the corner of the stream | Cmd+Shift+M, Cmd+R (main) |
 | Change the volume of one stream                            | the bar in its corner    | scroll on the stream      |
@@ -84,6 +86,11 @@ On Windows and Linux, press Ctrl where this says Cmd.
 | Allow adverts, if a player needs them, or block them again | the stream's menu        | Cmd+Shift+A (main)        |
 | Reload all streams                                         | ⋯                        | Cmd+Shift+R               |
 | Bring back the last stream you closed                      | ⋯                        | Cmd+Shift+T               |
+
+Your favourites, up to 50, and the last 30 sites you visited are also on the start page, which shows while nothing plays. If
+there are more than fit, **Show all** lists them.
+
+![The start page: a field for a site or a link, and under it large icons of the user's sites](docs/pictures/start-page.png)
 
 **Layout, sound and screens**
 

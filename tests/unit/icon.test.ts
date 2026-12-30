@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { hueOf, ICON_SIZE, letterOf, toBitmap } from '../../src/shared/icon';
+import { hueOf, ICON_SIZE, letterOf, mainHue, toBitmap } from '../../src/shared/icon';
 
 const filled = (...pixel: number[]) =>
   Uint8Array.from({ length: ICON_SIZE * ICON_SIZE * 4 }, (_, i) => pixel[i % 4] as number);
@@ -17,7 +17,7 @@ test('puts the pixels of an icon in the order that the system wants', () => {
 test('puts a light plate behind an icon that is too dark for the toolbar', () => {
   const dark = filled(0, 0, 0, 0);
   const middle = (16 * ICON_SIZE + 16) * 4;
-  for (let i = 0; i < 40; i++) dark[middle + i * 4 + 3] = 255;
+  for (let i = 0; i < 44; i++) dark[middle + i * 4 + 3] = 255;
   const bitmap = toBitmap(dark);
   expect(pixel(bitmap, 16, 16)).toEqual([0, 0, 0, 255]);
   expect(pixel(bitmap, 16, 5)).toEqual([241, 236, 232, 255]);
@@ -29,6 +29,15 @@ test('puts a light plate behind an icon that is too dark for the toolbar', () =>
 test('takes nothing that shows nothing or has the wrong size', () => {
   expect(toBitmap(filled(255, 255, 255, 0))).toBeNull();
   expect(toBitmap(new Uint8Array(7))).toBeNull();
+});
+
+test('finds the colour that an icon has most of', () => {
+  expect(mainHue(filled(255, 0, 0, 255))).toBe(0);
+  expect(mainHue(filled(0, 200, 0, 255))).toBe(120);
+  expect(mainHue(filled(20, 20, 220, 255))).toBe(240);
+  expect(mainHue(filled(90, 92, 90, 255))).toBeNull();
+  // What cannot be seen has no colour.
+  expect(mainHue(filled(255, 0, 0, 0))).toBeNull();
 });
 
 test('gives a site without an icon a letter and a colour', () => {

@@ -2,6 +2,7 @@ import type { BarButton, BarSettings } from './bar';
 import type { Side } from './columns';
 import type { Rect } from './layout';
 import type { Edge } from './resize';
+import type { SiteLooks } from './sites';
 import type { AppState, Layout, SoundMode } from './state';
 import type { Tour } from './tour';
 import type { UpdateInfo } from './update';
@@ -121,7 +122,7 @@ export type Command =
   | { type: 'columnWidth' | 'columnHeight'; id: string; to: number }
   | { type: 'resize'; id: string; edges: { edge: Edge; to: number }[] }
   | { type: 'resetSizes' }
-  | { type: 'toggleFavourite'; url: string }
+  | { type: 'toggleFavourite' | 'forgetSite'; url: string }
   | { type: 'arranging' | 'panelPin' | 'panelHold'; on: boolean }
   | { type: 'panelPage'; input: string }
   /** While the user drags the edge of the panel, and at the end. */
@@ -137,6 +138,8 @@ export type Command =
 export interface UiApi {
   send(command: Command): Promise<boolean>;
   onSnapshot(listener: (snapshot: Snapshot) => void): void;
+  /** Comes before the first snapshot, and again when the user's sites or their icons change. */
+  onLooks(listener: (looks: SiteLooks) => void): void;
   onOpenAdd(listener: () => void): void;
 }
 

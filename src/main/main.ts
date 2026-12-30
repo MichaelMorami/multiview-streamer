@@ -58,6 +58,7 @@ import { DangerList } from './danger';
 import { Guide } from './guide';
 import { HomeGuard } from './home';
 import { pageOfIcon, SiteIcon } from './icon';
+import { SavedLooks } from './looks';
 import { buildMenu, soundMenu, streamMenu } from './menu';
 import { appPage, type PageHost } from './page';
 import { StatsPanel } from './panel';
@@ -71,7 +72,7 @@ import {
   retire,
   screensMenu,
 } from './screens';
-import { loadState, saveState } from './store';
+import { loadState, save as saveFile } from './store';
 import { Tile } from './tile';
 import { Updater } from './update';
 
@@ -110,7 +111,7 @@ interface Pane {
 
 /** What the user decides during the tour that is not about the practice matches. */
 const LASTING = new Set<Action['type']>([
-  ...(['bar', 'buttons', 'toggleFavourite'] as const),
+  ...(['bar', 'buttons', 'toggleFavourite', 'forgetSite'] as const),
   ...(['previews', 'trust', 'distrustAll'] as const),
 ]);
 
@@ -140,6 +141,7 @@ let updater: Updater | undefined;
 let restarting = false;
 let distrustAll = () => {};
 let dangers: DangerList;
+let looks: SavedLooks;
 const tiles = new Map<string, Tile>();
 const icons = new WeakMap<Tile, SiteIcon>();
 const scrolling = new Scrolling();
@@ -176,6 +178,7 @@ function dispatch(action: Action): void {
   state = reduce(state, action);
   if (state === previous) return;
   noticeForTour(action);
+  if (state.favourites !== previous.favourites || state.recent !== previous.recent) publishLooks();
   // Dragging an edge or the volume changes the state many times a second, so that is saved when it pauses.
   clearTimeout(saveTimer);
   // A page can change its address just as often.
@@ -187,7 +190,7 @@ function dispatch(action: Action): void {
 
 function save(): void {
   clearTimeout(saveTimer);
-  if (!saveState(stateFile, aside ?? state)) saveTimer = setTimeout(save, 500);
+  if (!saveFile(stateFile, aside ?? state)) saveTimer = setTimeout(save, 500);
 }
 
 function resize(index: number, id: string, edges: { edge: Edge; to: number }[]): void {
@@ -247,7 +250,13 @@ function sync(): void {
         },
         stream.id === added,
       );
-    if (!existing) icons.set(tile, new SiteIcon(tile.contents, profile, publish));
+    if (!existing) {
+      const icon = new SiteIcon(tile.contents, profile, () => {
+        keepIcon(icon);
+        publish();
+      });
+      icons.set(tile, icon);
+    }
     tiles.set(stream.id, tile);
     house(stream.id, tile, panes[screenOf(state, stream)] ?? (panes[0] as Pane));
   }
@@ -255,6 +264,20 @@ function sync(): void {
   if (!canArrange(state)) arranging = false;
   layBoards();
   arrange();
+}
+
+/** Saves the icon of a site for the lists that the site is in. */
+function keepIcon({ site, image }: SiteIcon): void {
+  if (!image || !mySites().some((front) => siteName(front) === site)) return;
+  if (looks.set(site, { icon: image.large, hue: image.hue })) publishLooks();
+}
+
+const mySites = () => [...new Set([...state.favourites, ...state.recent])];
+
+/** Apart from the snapshots, which are sent many times a second while the user drags something. */
+function publishLooks(): void {
+  const all = looks.of(mySites());
+  for (const page of panes.flatMap(ownPages)) if (!page.isDestroyed()) page.send('ui:looks', all);
 }
 
 /** A page closed itself. Its stream gets a new view, though not at once, or it could do this in a loop. */
@@ -457,7 +480,7 @@ function publish(): void {
         {
           title: t.title,
           site: sites.get(id) ?? '',
-          icon: icons.get(t)?.image ?? null,
+          icon: icons.get(t)?.image?.small ?? null,
           status: t.status,
           blockedPopups: t.blockedPopups,
           blockedUrl: t.blockedUrl,
@@ -991,7 +1014,8 @@ function run(command: Command, from: number): boolean {
       dispatch({ type: 'buttons', buttons: command.buttons });
       return true;
     case 'toggleFavourite':
-      dispatch({ type: 'toggleFavourite', url: String(command.url) });
+    case 'forgetSite':
+      dispatch({ type: command.type, url: String(command.url) });
       return true;
     case 'arranging':
       setArranging(command.on === true, from);
@@ -1173,7 +1197,9 @@ function registerIpc(): void {
     return from >= 0 && run(command, from);
   });
   ipcMain.handle('ui:ready', (event) => {
-    if (senderScreen(event) >= 0) publish();
+    if (senderScreen(event) < 0) return;
+    publishLooks();
+    publish();
   });
   // Stream pages can only ask for their own tile's settings and say how their video is doing.
   ipcMain.handle('tile:hello', (event) => tileOf(event.sender.id)?.getConfig() ?? null);
@@ -1305,7 +1331,7 @@ function createWindow(): void {
     win = undefined;
     panes = [];
     clearTimeout(saveTimer);
-    saveState(stateFile, aside ?? state, 20);
+    saveFile(stateFile, aside ?? state, 20);
     clearTimeout(screensTimer);
     for (const pane of [own, ...others]) if (pane) closePane(pane);
     for (const { window } of others) if (!window.isDestroyed()) window.destroy();
@@ -1398,6 +1424,7 @@ if (app.requestSingleInstanceLock()) {
   void app.whenReady().then(() => {
     stateFile = join(app.getPath('userData'), 'streams.json');
     state = loadState(stateFile);
+    looks = new SavedLooks(join(app.getPath('userData'), 'site-icons.json'));
     streamSession = createStreamSession();
     registerIpc();
     updater = createUpdater();

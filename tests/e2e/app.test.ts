@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import type { Snapshot } from '../../src/shared/ipc';
+import type { Command, Snapshot } from '../../src/shared/ipc';
 import type { Rect } from '../../src/shared/layout';
 import { type App, barOf, expect, test, untilDone } from './fixtures';
 
@@ -16,7 +16,10 @@ async function closeTab(bar: Page, index: number): Promise<void> {
 
 test('adds streams, tells bad links apart, and remembers everything', async ({ mv, site }) => {
   await expect(mv.ui.getByText('Watch every match at once')).toBeVisible();
-  await mv.ui.locator('#empty-add').click();
+  await mv.ui.locator('#home-input').fill('not a link');
+  await mv.ui.locator('#home-input').press('Enter');
+  await expect(mv.ui.getByRole('alert')).toHaveText('That is not a web link.');
+  await mv.bar.locator('#add').click();
   await mv.bar.locator('#add-input').fill('not a link');
   await mv.bar.locator('#add-input').press('Enter');
   await expect(mv.bar.getByRole('alert')).toHaveText('That is not a web link.');
@@ -1017,7 +1020,7 @@ test('keeps favourite sites, and follows their links to a match', async ({ mv, s
   await closeTab(mv.bar, 0);
 
   await mv.restart();
-  await expect(mv.ui.getByText('Nothing playing yet')).toBeVisible();
+  await expect(mv.ui.getByText('What are you watching?')).toBeVisible();
   await mv.ui.locator('#empty').getByRole('button', { name: '127.0.0.1', exact: true }).click();
   await expect.poll(() => site.hits('/')).toBe(1);
   await expect
@@ -1038,6 +1041,62 @@ test('keeps favourite sites, and follows their links to a match', async ({ mv, s
   // Sites used lately stay in the list, and open with a click too.
   await mv.bar.locator('#sites').getByText('127.0.0.1').click();
   await expect(mv.bar.locator('.tab')).toHaveCount(2);
+});
+
+test('finds a site by a part of its name, and keeps its icon for the start page', async ({
+  mv,
+  site,
+}) => {
+  await mv.ui.locator('#home-input').fill(`${site.icons}?at=/icon.svg`);
+  await mv.ui.locator('#home-input').press('Enter');
+  await expect(mv.bar.locator('.tab img.site')).toBeVisible();
+  for (const name of ['first', 'second', 'third']) {
+    await mv.add(`http://${name}.test:1/`);
+    await closeTab(mv.bar, 1);
+  }
+  await closeTab(mv.bar, 0);
+  await mv.restart();
+
+  const faces = mv.ui.locator('#home-sites .face');
+  await expect(faces.locator('.title')).toHaveText([
+    'third.test',
+    'second.test',
+    'first.test',
+    '127.0.0.1',
+  ]);
+  await expect(faces.last().locator('img')).toBeVisible();
+  await expect(faces.first().locator('.letter')).toHaveText('T');
+
+  const third = mv.ui.locator('.tile').first();
+  await third.hover();
+  await third.getByRole('button', { name: 'Take third.test off this list' }).click();
+  await expect(faces).toHaveCount(3);
+
+  const before = await mv.ui.locator('#home-input').boundingBox();
+  await mv.ui.locator('#home-input').fill('sec');
+  await expect(mv.ui.locator('#home-sites .row .title')).toHaveText(['second.test']);
+  expect(await mv.ui.locator('#home-input').boundingBox()).toEqual(before);
+  await mv.ui.locator('#home-input').press('Escape');
+  await expect(faces).toHaveCount(3);
+  await mv.ui.locator('#home-input').fill('127');
+  await mv.ui.locator('#home-input').press('Enter');
+  await expect.poll(() => site.hits('/')).toBe(1);
+});
+
+test('shows as many sites as fit, and all of them on request', async ({ mv }) => {
+  const send = (command: Command) => mv.ui.evaluate((c) => window.multiview.send(c), command);
+  for (let i = 1; i <= 25; i++)
+    await send({ type: 'toggleFavourite', url: `http://site-${i}.test/` });
+  // The start page has room for 18 at most, and the box under the plus sign for 12.
+  await expect(mv.ui.getByRole('button', { name: 'Show all 25' })).toBeVisible();
+  await mv.bar.locator('#add').click();
+  await expect(mv.bar.locator('#sites .face')).toHaveCount(12);
+  await mv.bar.getByRole('button', { name: 'Show all 25' }).click();
+  await expect(mv.bar.locator('#sites .row')).toHaveCount(25);
+  await mv.bar.getByRole('button', { name: 'Visited last (0)' }).click();
+  await expect(mv.bar.locator('#sites .row')).toHaveCount(0);
+  await mv.bar.getByRole('button', { name: 'Icons' }).click();
+  await expect(mv.bar.locator('#sites .face')).toHaveCount(12);
 });
 
 const isPanel = (p: Page) => p.url().endsWith('/panel.html');

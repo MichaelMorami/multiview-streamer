@@ -1,5 +1,5 @@
 import { nativeImage, type Session, type WebContents } from 'electron';
-import { ICON_SIZE, toBitmap } from '../shared/icon';
+import { ICON_SIZE, mainHue, TAB_ICON_SIZE, toBitmap } from '../shared/icon';
 import { siteName } from '../shared/site';
 import { isWebUrl } from '../shared/url';
 
@@ -22,9 +22,9 @@ export const pageOfIcon = (url: string): string | undefined => asking.get(url);
  * fetched like any request of a page but without cookies, and read in the page's own sandbox.
  */
 export class SiteIcon {
-  /** As a data address, made by the app from plain pixels. */
-  image: string | null = null;
-  private site = '';
+  /** As data addresses, made by the app from plain pixels: for the tab, and for the lists of sites. */
+  image: { small: string; large: string; hue: number | null } | null = null;
+  site = '';
   private tries = 0;
   /** What the page named while an earlier icon was still on its way. */
   private named: string[] = [];
@@ -78,15 +78,18 @@ export class SiteIcon {
     this.busy = false;
   }
 
-  private async load(url: string): Promise<string | null> {
+  private async load(url: string): Promise<SiteIcon['image']> {
     if (url.length > MAX_URL || !(isWebUrl(url) || url.startsWith('data:image/'))) return null;
     const file = await this.fetch(url);
     if (!file || this.contents.isDestroyed()) return null;
     const pixels = await this.read(file);
-    const bitmap = pixels instanceof Uint8Array ? toBitmap(pixels) : null;
+    if (!(pixels instanceof Uint8Array)) return null;
+    const bitmap = toBitmap(pixels);
     if (!bitmap) return null;
     const size = { width: ICON_SIZE, height: ICON_SIZE };
-    return nativeImage.createFromBitmap(Buffer.from(bitmap), size).toDataURL();
+    const large = nativeImage.createFromBitmap(Buffer.from(bitmap), size);
+    const small = large.resize({ width: TAB_ICON_SIZE, height: TAB_ICON_SIZE, quality: 'best' });
+    return { small: small.toDataURL(), large: large.toDataURL(), hue: mainHue(pixels) };
   }
 
   private async fetch(url: string): Promise<{ bytes: Uint8Array; type: string } | null> {

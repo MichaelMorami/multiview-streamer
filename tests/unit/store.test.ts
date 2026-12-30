@@ -10,7 +10,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadState, saveState } from '../../src/main/store';
+import { loadState, save } from '../../src/main/store';
 import { EMPTY_STATE, reduce } from '../../src/shared/state';
 
 describe('the saved file', () => {
@@ -27,7 +27,7 @@ describe('the saved file', () => {
   });
 
   it('gives back what was saved, and only the user can read it', () => {
-    saveState(file, state);
+    save(file, state);
     expect(loadState(file)).toEqual(state);
     expect(readdirSync(folder)).toEqual(['streams.json']);
     // Windows has no such marks. There, the folder is the user's own.
@@ -41,13 +41,13 @@ describe('the saved file', () => {
 
   it('does not stop the app when it cannot be written', () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(() => saveState(join(folder, 'missing', 'streams.json'), state)).not.toThrow();
+    expect(() => save(join(folder, 'missing', 'streams.json'), state)).not.toThrow();
     mkdirSync(file);
-    expect(() => saveState(file, state)).not.toThrow();
+    expect(() => save(file, state)).not.toThrow();
     expect(log).toHaveBeenCalledTimes(2);
     // It says so, and can do it once the way is free.
-    expect(saveState(file, state, 2)).toBe(false);
+    expect(save(file, state, 2)).toBe(false);
     rmdirSync(file);
-    expect(saveState(file, state)).toBe(true);
+    expect(save(file, state)).toBe(true);
   });
 });

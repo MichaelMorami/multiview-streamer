@@ -2,7 +2,8 @@
 import type { Command, Snapshot, TileInfo } from '../shared/ipc';
 import { type Stream, viewOf } from '../shared/state';
 import { hostOf } from '../shared/url';
-import { byId, DANGEROUS, setPlace } from './dom';
+import { byId, DANGEROUS, setPlace, whyNotAdded } from './dom';
+import { Picker } from './picker';
 
 const api = window.multiview;
 
@@ -10,21 +11,53 @@ const placeholders = byId('placeholders');
 const empty = byId('empty');
 const emptyTitle = byId('empty-title');
 const emptyHint = byId('empty-hint');
-const emptyAdd = byId('empty-add');
-const forNew = [byId('empty-picture'), byId('empty-tour')];
-const favourites = byId('favourites');
+const homeInput = byId<HTMLInputElement>('home-input');
+const homeError = byId('home-error');
+const picture = byId('empty-picture');
+const tourButton = byId('empty-tour');
+
+/** The least that a large icon needs, with the gap beside it, and what else is on the start page. */
+const TILE = { width: 150, height: 138 };
+const REST_HEIGHT = 280;
+/** Beyond this many sites, the icons get smaller and more of them fit side by side. */
+const FEW = 8;
+
+let latest: Snapshot | undefined;
+let wasEmpty = false;
+
+/** How many large icons fit on the start page. */
+function room(sites: number) {
+  const { width, height } = latest?.stage ?? { width: 0, height: 0 };
+  const fit = (space: number, each: number, most: number) =>
+    Math.min(most, Math.max(1, Math.floor(space / each)));
+  return {
+    across: fit(width - 48, TILE.width, sites > FEW ? 6 : 4),
+    down: fit(height - REST_HEIGHT, TILE.height, 3),
+  };
+}
+
+const picker = new Picker(byId('home-sites'), {
+  input: homeInput,
+  send: (command) => void api.send(command),
+  open: (input) => void open(input),
+  room,
+});
+
+async function open(input: string): Promise<void> {
+  if (await api.send({ type: 'add', input })) {
+    picker.reset();
+    return;
+  }
+  homeInput.setAttribute('aria-invalid', 'true');
+  homeError.textContent = whyNotAdded(latest);
+  homeInput.select();
+}
 
 function button(label: string, command: Command) {
   const element = document.createElement('button');
   element.type = 'button';
   element.textContent = label;
   element.addEventListener('click', () => void api.send(command));
-  return element;
-}
-
-function favourite(site: string): HTMLElement {
-  const element = button(hostOf(site), { type: 'add', input: site });
-  element.title = `Open ${hostOf(site)} as a new stream`;
   return element;
 }
 
@@ -58,24 +91,37 @@ function placeholder(stream: Stream, info: TileInfo) {
   return element;
 }
 
-function render({ state, tiles, screen, stage, tour }: Snapshot): void {
+function render(snapshot: Snapshot): void {
+  latest = snapshot;
+  const { state, tiles, screen, stage, tour } = snapshot;
   const view = viewOf(state, screen);
   // The end of the tour asks for the first link itself.
-  empty.hidden = view.streams.length > 0 || tour !== null;
+  const isEmpty = view.streams.length === 0 && tour === null;
+  empty.hidden = !isEmpty;
   // Someone new gets to choose between the tour and their own first stream.
   const isNew = state.welcome && screen === 0;
-  for (const element of forNew) element.hidden = !isNew;
-  emptyTitle.textContent = isNew ? 'Watch every match at once' : 'Nothing playing yet';
-  emptyAdd.textContent = isNew ? 'Add my first stream' : 'Add stream';
-  emptyAdd.classList.toggle('primary', !isNew);
+  tourButton.hidden = !isNew;
+  emptyTitle.textContent = isNew ? 'Watch every match at once' : 'What are you watching?';
   // Beside a toolbar and a stats panel that stay open.
   setPlace(empty, stage);
-  emptyHint.textContent = isNew
-    ? 'New here? Take a two-minute tour with four practice matches, or go straight to your own.'
-    : state.streams.length > 0
-      ? 'Add a stream to this screen, or choose Arrange on any screen and drag one here.'
-      : 'Add the link of any page that plays video. Add more and they share the window.';
-  favourites.replaceChildren(...state.favourites.map(favourite));
+  picker.update(snapshot);
+  picture.toggleAttribute('hidden', picker.size > 0);
+  // In the middle, but the field must stay where it is while the sites under it change.
+  const { across, down } = room(picker.size);
+  const rows = Math.min(down, Math.ceil(picker.size / across));
+  const above = Math.max(16, (stage.height - REST_HEIGHT - rows * TILE.height) / 2);
+  empty.style.paddingTop = picker.size > 0 ? `${above}px` : '';
+  empty.style.justifyContent = picker.size > 0 ? 'flex-start' : '';
+  homeInput.placeholder =
+    picker.size === 0 ? 'Paste the link of a page that plays video' : 'Type a site or paste a link';
+  emptyHint.textContent =
+    state.streams.length > 0
+      ? 'Or choose Arrange on any screen and drag a stream here.'
+      : picker.size === 0
+        ? 'The sites you open will be waiting here the next time.'
+        : 'Favourites come first, then the sites you opened last. This list stays on your computer.';
+  if (isEmpty && !wasEmpty) homeInput.focus();
+  wasEmpty = isEmpty;
   placeholders.replaceChildren(
     ...view.streams.flatMap((s) => {
       const info = tiles[s.id];
@@ -84,6 +130,17 @@ function render({ state, tiles, screen, stage, tour }: Snapshot): void {
   );
 }
 
-byId('empty-tour').addEventListener('click', () => void api.send({ type: 'tour', to: 'start' }));
-emptyAdd.addEventListener('click', () => void api.send({ type: 'openAdd' }));
+tourButton.addEventListener('click', () => void api.send({ type: 'tour', to: 'start' }));
+homeInput.addEventListener('input', () => {
+  homeInput.removeAttribute('aria-invalid');
+  homeError.textContent = '';
+});
+homeInput.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') picker.reset();
+});
+byId<HTMLFormElement>('home-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  void open(picker.meant);
+});
+api.onLooks((looks) => picker.setLooks(looks));
 api.onSnapshot(render);

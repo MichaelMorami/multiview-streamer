@@ -1,6 +1,7 @@
 // What the app's own pages share.
 import type { Snapshot, UiApi } from '../shared/ipc';
 import type { Rect } from '../shared/layout';
+import { MAX_STREAMS } from '../shared/state';
 import { partOf } from '../shared/tour';
 
 declare global {
@@ -19,6 +20,21 @@ export function byId<T extends HTMLElement>(id: string): T {
 export function keys(platform: string, key: string): string {
   if (platform !== 'darwin') return `Ctrl+${key}`;
   return key.startsWith('Shift+') ? `⇧⌘${key.slice(6)}` : `⌘${key}`;
+}
+
+/** Drawn again only when something in it changed, or it would lose what the pointer is on. */
+export function redraw(list: HTMLElement, shown: unknown, draw: () => HTMLElement[]): void {
+  const key = JSON.stringify(shown);
+  if (list.dataset.shown === key) return;
+  list.dataset.shown = key;
+  list.replaceChildren(...draw());
+}
+
+/** Said when the app did not open what the user typed. */
+export function whyNotAdded(snapshot: Snapshot | undefined): string {
+  return (snapshot?.state.streams.length ?? 0) >= MAX_STREAMS
+    ? `The window is full at ${MAX_STREAMS} streams.`
+    : 'That is not a web link.';
 }
 
 /** Style sheets highlight what the tour is about by these words on the body. */

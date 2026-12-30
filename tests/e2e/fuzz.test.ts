@@ -58,7 +58,7 @@ for (const seed of SEEDS) {
         { type: 'panelPage', input: one(links) },
         { type: 'panelWidth', width: random(2_000), done: random(2) > 0 },
         { type: one(['panelShow', 'panelHome', 'panelBack', 'panelReload']) },
-        { type: 'toggleFavourite', url: one(links) },
+        { type: one(['toggleFavourite', 'forgetSite']), url: one(links) },
         { type: 'tour', to: one(['start', 'next', 'skip']) },
       ];
       const what = random(10);

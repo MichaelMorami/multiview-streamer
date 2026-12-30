@@ -1,5 +1,7 @@
-/** Icons are kept at this width and height, twice as large as they show, for screens with small pixels. */
-export const ICON_SIZE = 32;
+/** Icons are kept at this width and height, twice as large as the largest that show, for screens with small pixels. */
+export const ICON_SIZE = 64;
+/** The same for those in the tabs. */
+export const TAB_ICON_SIZE = 32;
 const PIXELS = ICON_SIZE * ICON_SIZE;
 const ICON_BYTES = PIXELS * 4;
 
@@ -7,8 +9,10 @@ const ICON_BYTES = PIXELS * 4;
 const DARK = 80;
 /** An icon needs this share of brighter pixels to be told from the toolbar. */
 const LEAST_BRIGHT = 0.08;
+/** Of 255. An icon with less colour than this counts as grey. */
+const LEAST_COLOUR = 12;
 const PLATE = [232, 236, 241] as const;
-const PLATE_CORNER = 7;
+const PLATE_CORNER = 14;
 
 /** Whether the pixel at this place is on a plate with round corners. */
 function onPlate(index: number): boolean {
@@ -45,6 +49,28 @@ export function toBitmap(pixels: Uint8Array): Uint8Array | null {
     bitmap[i + 3] = Math.round((alpha + behind) * 255);
   }
   return bitmap;
+}
+
+/**
+ * The colour that an icon has most of, as a place on the colour wheel. Null for one that is grey, black or
+ * white all over.
+ */
+export function mainHue(pixels: Uint8Array): number | null {
+  let [x, y, all] = [0, 0, 0];
+  for (let i = 0; i + 3 < pixels.length; i += 4) {
+    const [r, g, b, alpha] = pixels.subarray(i, i + 4) as unknown as [
+      number,
+      number,
+      number,
+      number,
+    ];
+    // Where red, green and blue pull with the same strength, nothing is left of any of them.
+    x += (r - (g + b) / 2) * alpha;
+    y += ((g - b) * Math.sqrt(3) * alpha) / 2;
+    all += alpha;
+  }
+  if (Math.hypot(x, y) <= all * LEAST_COLOUR) return null;
+  return Math.round((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
 }
 
 /** Stands for a site without an icon. A digit would look like the number of a stream, so only letters count. */

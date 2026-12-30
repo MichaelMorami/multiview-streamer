@@ -72,30 +72,13 @@ input:focus-visible {
   color: var(--accent);
   font-weight: 700;
 }
-.site {
-  flex: none;
-  width: 16px;
-  height: 16px;
-}
-.letter {
-  display: grid;
-  place-items: center;
-  border-radius: 4px;
-  color: #fff;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1;
-}
 .words {
   min-width: 0;
 }
-.title,
 .host {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.host {
   color: var(--dim);
   font-size: 12px;
 }
@@ -123,37 +106,13 @@ input:focus-visible {
   display: none;
 }
 
-.row {
-  display: flex;
-  border-radius: 5px;
-}
-.row:hover {
-  background: #3a4350;
-}
-.row button:not(.icon) {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 9px;
-  min-width: 0;
-  background: none;
-}
 .row [aria-disabled="true"],
 .row [aria-disabled="true"] .key {
   color: #6d7785;
 }
-.row .icon {
-  height: 28px;
-}
 .row .key {
   margin-left: auto;
   color: #a7b0bd;
-}
-.row .on {
-  color: var(--accent);
-}
-.row .on svg {
-  fill: currentColor;
 }
 .row.apart {
   margin-top: 11px;
@@ -314,7 +273,7 @@ input:focus-visible {
 
 .list {
   position: fixed;
-  width: 340px;
+  width: 360px;
   max-height: calc(100vh - 16px);
   padding: 5px;
   overflow: hidden auto;
@@ -395,4 +354,25 @@ input:focus-visible {
 }
 [data-wanted~="tab-menu"] .subject .act:not(.close) {
   display: grid;
+}
+
+#sites .tile {
+  height: 64px;
+}
+#sites .face {
+  gap: 6px;
+  border-radius: 9px;
+  font-size: 12px;
+}
+#sites .face .site {
+  width: 24px;
+  height: 24px;
+}
+#sites .tile .icon {
+  top: 1px;
+  width: 20px;
+  height: 20px;
+}
+#sites .rows {
+  max-height: min(380px, calc(100vh - 130px));
 }

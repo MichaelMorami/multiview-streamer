@@ -36,6 +36,7 @@ main process (src/main)         owns the state, the windows and the streams
  ├─ drawer.ts  how both of those hide behind an edge
  ├─ corner.ts  the buttons on the stream under the pointer
  ├─ icon.ts    the icon of the site that a stream is on
+ ├─ looks.ts   site-icons.json: the icons of favourites and visited sites
  ├─ tile.ts    one stream: its view, what its page may do, when to reload it
  ├─ update.ts  finds, checks and installs newer versions of the app
  └─ store.ts   streams.json in the app's data folder
@@ -113,6 +114,17 @@ view of its own above the streams, because it can lie over them.
 - **Icons** (`icon.ts`) come from the page, never from an icon service, which would learn what is watched. The first one that
   works stays until the tile goes to another site, because some sites blink with theirs. Without one, the tab shows the first
   letter of the site. [security.md](security.md#icons-of-sites) says how they are read.
+- **Sites** (`picker.ts`) are the user's favourites and those visited last, on the start page and in the box under **+**.
+  Both draw them the same way: large icons first, everything as a list on request, and a search while the user types.
+  Enter opens the site that the typed text means (`sites.ts`), unless it is a whole link. Whoever has more sites than fit
+  still sees some of those visited last. There are at most 50 favourites and 30 visited sites: nobody browses more than
+  that, and typing is quicker long before. The box is under **+** and not in the new stream's place, because nobody
+  can tell where that will be, and going there costs another move of the hand.
+- **The start page** fills a screen without streams. Its field has the keyboard at once and stays in its place while the
+  sites under it change.
+- **Saved icons** (`looks.ts`) are those that a site's own page gave when it was last open, so showing the list asks no
+  server for anything. A site that has never been open with an icon gets its letter. The icons travel to the app's pages
+  apart from the state, which is sent too often to carry them.
 - **Buttons.** The list behind the three dots has every control and a pin for each. `buttons` in the state holds the
   pinned ones in order, for all screens. A control that can do nothing now is grey, and its tooltip says why. It does not
   disappear, because then nobody would know that it exists or where to look for it. A grey one can still be dragged,

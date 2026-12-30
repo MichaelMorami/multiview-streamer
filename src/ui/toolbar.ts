@@ -1,19 +1,22 @@
 // The toolbar of a screen: a tab for each stream, and buttons that the user chose.
 import { type BarButton, NARROW } from '../shared/bar';
-import { hueOf, letterOf } from '../shared/icon';
 import type { Command, Snapshot, TileInfo } from '../shared/ipc';
-import {
-  canArrange,
-  canReset,
-  isCustom,
-  MAX_STREAMS,
-  SOUND_NAMES,
-  type Stream,
-  viewOf,
-} from '../shared/state';
+import { canArrange, canReset, isCustom, SOUND_NAMES, type Stream, viewOf } from '../shared/state';
 import { NEWS_KINDS, type UpdateInfo } from '../shared/update';
 import { hostOf } from '../shared/url';
-import { byId, type Icon, icon, iconButton, keys, setIcon, setLabel, showWanted } from './dom';
+import {
+  byId,
+  type Icon,
+  icon,
+  iconButton,
+  keys,
+  redraw,
+  setIcon,
+  setLabel,
+  showWanted,
+  whyNotAdded,
+} from './dom';
+import { Picker, row, siteSign, span } from './picker';
 
 const api = window.multiview;
 const send = (command: Command) => () => void api.send(command);
@@ -34,7 +37,6 @@ const addList = byId('add-list');
 const addForm = byId<HTMLFormElement>('add-form');
 const addInput = byId<HTMLInputElement>('add-input');
 const addError = byId('add-error');
-const sites = byId('sites');
 const moreList = byId('more-list');
 const controls = byId('controls');
 
@@ -144,33 +146,6 @@ function troubleSign(id: string, info: TileInfo | undefined): HTMLElement[] {
   ];
 }
 
-function span(className: string, text: string): HTMLElement {
-  const element = document.createElement('span');
-  element.className = className;
-  element.textContent = text;
-  return element;
-}
-
-/** The site's own icon, or else its first letter in a colour of its own. */
-function siteSign(info: TileInfo | undefined): HTMLElement {
-  if (info?.icon) {
-    const image = document.createElement('img');
-    image.className = 'site';
-    image.alt = '';
-    image.draggable = false;
-    image.src = info.icon;
-    return image;
-  }
-  const site = info?.site ?? '';
-  const letter = letterOf(site);
-  const sign = span('site letter', letter ?? '');
-  // The name of the tab says it better to a screen reader.
-  sign.setAttribute('aria-hidden', 'true');
-  if (letter) sign.style.backgroundColor = `hsl(${hueOf(site)} 42% 40%)`;
-  else sign.append(icon('globe'));
-  return sign;
-}
-
 function tab(stream: Stream, info: TileInfo | undefined, index: number, isMain: boolean) {
   const { id } = stream;
   const host = hostOf(stream.url);
@@ -207,14 +182,6 @@ function tab(stream: Stream, info: TileInfo | undefined, index: number, isMain: 
     void api.send({ type: 'streamMenu', id });
   });
   return element;
-}
-
-/** Drawn again only when something in it changed, or it would lose what the pointer is on. */
-function redraw(list: HTMLElement, shown: unknown, draw: () => HTMLElement[]): void {
-  const key = JSON.stringify(shown);
-  if (list.dataset.shown === key) return;
-  list.dataset.shown = key;
-  list.replaceChildren(...draw());
 }
 
 function setButtons(next: BarButton[]): void {
@@ -277,32 +244,6 @@ function moveButton(id: BarButton, x: number, y: number): void {
   if (before === id) return;
   const others = latest.state.buttons.filter((b) => b !== id);
   setButtons(others.toSpliced(before ? others.indexOf(before) : others.length, 0, id));
-}
-
-function row(name: string, content: (Node | string)[], act: () => void, mark: HTMLElement) {
-  const element = document.createElement('div');
-  element.className = 'row';
-  const go = document.createElement('button');
-  go.type = 'button';
-  go.title = name;
-  go.append(...content);
-  go.addEventListener('click', act);
-  element.append(go, mark);
-  return { element, go };
-}
-
-function drawSites({ favourites, recent }: Snapshot['state']): HTMLElement[] {
-  const others = recent.filter((site) => !favourites.includes(site));
-  return [...favourites, ...others].map((site, i) => {
-    const host = hostOf(site);
-    const starred = i < favourites.length;
-    const label = starred ? `Remove ${host} from favourites` : `Add ${host} to favourites`;
-    const act = send({ type: 'toggleFavourite', url: site });
-    const star = iconButton('star', label, act, starred ? 'on' : '');
-    const { element } = row(`Open ${host} as a new stream`, [host], () => void add(site), star);
-    element.classList.toggle('apart', i > 0 && i === favourites.length);
-    return element;
-  });
 }
 
 function drawControls(all: Record<BarButton, Control>, chosen: BarButton[]): HTMLElement[] {
@@ -410,7 +351,7 @@ function render(snapshot: Snapshot): void {
   const all = controlsOf(snapshot);
   redraw(buttons, [state.buttons, all], () => state.buttons.map((id) => barButton(id, all[id])));
   redraw(controls, [state.buttons, all], () => drawControls(all, state.buttons));
-  redraw(sites, [state.favourites, state.recent], () => drawSites(state));
+  picker.update(snapshot);
 }
 
 /** Below its button, or above when there is no room, and always inside the window. */
@@ -450,8 +391,8 @@ function close(): void {
 }
 
 function openAdd(): void {
+  picker.reset();
   open(addList);
-  addInput.value = '';
   addInput.removeAttribute('aria-invalid');
   addError.textContent = '';
   addInput.focus();
@@ -472,13 +413,18 @@ async function add(input: string): Promise<void> {
     return;
   }
   addInput.setAttribute('aria-invalid', 'true');
-  addError.textContent =
-    (latest?.state.streams.length ?? 0) >= MAX_STREAMS
-      ? `The window is full at ${MAX_STREAMS} streams.`
-      : 'That is not a web link.';
+  addError.textContent = whyNotAdded(latest);
   addInput.select();
   place();
 }
+
+const picker = new Picker(byId('sites'), {
+  input: addInput,
+  send: (command) => void api.send(command),
+  open: (input) => void add(input),
+  room: () => ({ across: 4, down: 3 }),
+  drawn: place,
+});
 
 setIcon(addButton, 'plus', 'Add stream');
 setIcon(moreButton, 'more', 'More, and choose what is in the toolbar');
@@ -509,7 +455,7 @@ window.addEventListener('keydown', (event) => {
 });
 addForm.addEventListener('submit', (event) => {
   event.preventDefault();
-  void add(addInput.value);
+  void add(picker.meant);
 });
 updateButton.addEventListener('click', send({ type: 'update' }));
 resetButton.title = 'Let the app choose the sizes again';
@@ -548,5 +494,6 @@ edge.addEventListener('pointerdown', (event) => {
   edge.addEventListener('lostpointercapture', end);
 });
 
+api.onLooks((looks) => picker.setLooks(looks));
 api.onSnapshot(render);
 api.onOpenAdd(openAdd);

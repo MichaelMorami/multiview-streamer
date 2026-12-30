@@ -24,9 +24,9 @@ import { isWebUrl, siteOf } from './url';
 import { isVolume, toVolume } from './volume';
 
 export const MAX_STREAMS = 16;
-const MAX_FAVOURITES = 50;
+export const MAX_FAVOURITES = 50;
 const MAX_CLOSED = 20;
-export const MAX_RECENT = 6;
+export const MAX_RECENT = 30;
 /** The app's window and the other screens together. */
 const MAX_SCREENS = 8;
 /** Layouts are kept for this many screens that were used at some time. */
@@ -143,6 +143,8 @@ export type Action =
   | { type: 'resize'; sizes: Rect[]; widths?: Record<number, number>; screen?: number }
   | { type: 'resetSizes'; screen?: number }
   | { type: 'toggleFavourite'; url: string }
+  /** Takes a site out of the favourites and of those visited last. */
+  | { type: 'forgetSite'; url: string }
   | { type: 'panel'; change: Partial<PanelSettings>; screen: number }
   | { type: 'bar'; change: Partial<BarSettings>; screen: number }
   | { type: 'buttons'; buttons: BarButton[] }
@@ -522,6 +524,11 @@ function change(state: AppState, action: Action): AppState {
       }
       if (state.favourites.length >= MAX_FAVOURITES) return state;
       return { ...state, favourites: [...state.favourites, site] };
+    }
+    case 'forgetSite': {
+      const site = siteOf(action.url);
+      const others = (sites: string[]) => sites.filter((s) => s !== site);
+      return { ...state, favourites: others(state.favourites), recent: others(state.recent) };
     }
     case 'panel': {
       const { screen, change } = action;
