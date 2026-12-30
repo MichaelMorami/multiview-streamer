@@ -295,12 +295,10 @@ into a folder beside the app, where it is checked and unpacked. A running app st
 small script waits until it has quit and then trades the two with renames. That happens at "Restart to update"
 or at the next normal quit, never during a match.
 
-**Telling the user.** If the start finds a new version, a window of the system says what is new, with "Update" and "Later".
-`noticed` in the state keeps it to once for each version. An answer that takes more than ten seconds comes too late,
-because by then a match may be on, and the versions found every six hours are not announced either. For those there is
-the button in the toolbar, and the green mark where the toolbar is hidden. The notice is a window of the system because
-a page could imitate anything that the app draws beside the streams. Its text is the part "In short" of the
-changelog, which the release script puts into the signed `update.json`. A version without that part gets no notice.
+**Telling the user.** Nothing pops up: that would cover a match and cost a click. The Update button has an "i" beside it,
+which lists what is new when the pointer rests on it. A click keeps the list open, which also makes it work with the keyboard.
+Where the toolbar is hidden, its mark turns green. The list is the part "In short" of the changelog, which the release
+script puts into the signed `update.json`. A version without that part has no "i".
 
 On Windows the download is the installer itself, which waits for the app to quit and shows nothing. On Linux, replacing
 a package takes an administrator, so the app only opens the download page. `update.json` has zips for macOS at its top,

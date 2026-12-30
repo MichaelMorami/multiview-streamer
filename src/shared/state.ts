@@ -21,7 +21,6 @@ import { focusLayout, gridLayout, place, type Rect } from './layout';
 import { DEFAULT_PANEL, type PanelSettings, parsePanel } from './panel';
 import { areShares } from './resize';
 import { isWebUrl, siteOf } from './url';
-import { isVersion } from './version';
 import { isVolume, toVolume } from './volume';
 
 export const MAX_STREAMS = 16;
@@ -105,8 +104,6 @@ export interface AppState extends ScreenLayout {
   closed: ClosedStream[];
   /** Whether to offer alphas and betas. Null until the user or a preview version decided. */
   previews: boolean | null;
-  /** The newer version that the app last told the user about at its start, which it does once for each. */
-  noticed: string;
   /** Sites where the user may type a password without being asked. */
   trusted: string[];
   /** The name of the screen that the app's window was last on. */
@@ -151,7 +148,6 @@ export type Action =
   | { type: 'buttons'; buttons: BarButton[] }
   | { type: 'layout'; layout: Layout; screen?: number }
   | { type: 'previews'; on: boolean }
-  | { type: 'noticed'; version: string }
   | { type: 'welcomed' }
   | { type: 'trust'; site: string }
   | { type: 'distrustAll' }
@@ -176,7 +172,6 @@ export const EMPTY_STATE: AppState = {
   buttons: DEFAULT_BUTTONS,
   closed: [],
   previews: null,
-  noticed: '',
   trusted: [],
   home: '',
   chosen: [],
@@ -540,8 +535,6 @@ function change(state: AppState, action: Action): AppState {
       return state.trusted.length > 0 ? { ...state, trusted: [] } : state;
     case 'previews':
       return state.previews === action.on ? state : { ...state, previews: action.on };
-    case 'noticed':
-      return state.noticed === action.version ? state : { ...state, noticed: action.version };
     case 'welcomed':
       return state.welcome ? { ...state, welcome: false } : state;
     case 'home': {
@@ -811,7 +804,6 @@ export function parseState(raw: unknown): AppState {
     closed: parseClosed(data.closed),
     trusted: parseTrusted(data.trusted),
     previews: typeof data.previews === 'boolean' ? data.previews : null,
-    noticed: isVersion(data.noticed) ? data.noticed : EMPTY_STATE.noticed,
     sound: oneOf(SOUND_MODES, data.sound, EMPTY_STATE.sound),
     quiet: isVolume(data.quiet) ? data.quiet : EMPTY_STATE.quiet,
     home: isScreenName(data.home) ? data.home : EMPTY_STATE.home,

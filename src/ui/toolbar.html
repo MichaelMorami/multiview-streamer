@@ -16,7 +16,10 @@
       <nav id="tabs" aria-label="Streams"></nav>
       <button id="add" type="button" class="icon"></button>
       <div id="tools">
-        <button id="update" type="button" class="primary" hidden></button>
+        <div id="updating" hidden>
+          <button id="info" type="button" class="icon"></button>
+          <button id="update" type="button" class="primary"></button>
+        </div>
         <div id="arranging" hidden>
           <button id="reset-sizes" type="button">Reset sizes</button>
           <button id="done" type="button" class="primary">Done</button>
@@ -44,6 +47,10 @@
     <section id="more-list" class="list" aria-label="All controls" hidden>
       <div id="controls"></div>
       <p class="note">Pins put buttons in the toolbar or take them out. Drag the buttons there to reorder them.</p>
+    </section>
+    <section id="news" class="list" aria-label="What is new" hidden>
+      <h2 id="news-title">What is new</h2>
+      <div id="news-list"></div>
     </section>
     <script src="toolbar.js"></script>
   </body>

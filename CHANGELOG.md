@@ -6,8 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com), plus a sectio
 
 ### In short
 
-- Every stream has its own volume: scroll while the pointer is on it, or drag the bar in its corner.
-- You choose how loud the quiet streams play beside the main one, under Sound.
+- New: Every stream has its own volume. Scroll while the pointer is on it, or drag the bar in its corner
+- New: Under Sound, you choose how loud the quiet streams play beside the main one
 
 ### Added
 
@@ -32,21 +32,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com), plus a sectio
 
 ### In short
 
-- The app tells you once, when it starts, that a new version is out and what is in it.
-- If you hide the toolbar, its mark at the edge turns green while a new version waits.
+- New: The "i" beside Update shows what is new in a version, before you get it
+- New: If you hide the toolbar, its mark at the edge turns green while a new version waits
 
 ### Added
 
-- **A notice about a new version**, with the two or three most important changes, **Update** and **Later**. It comes only
-  when the app starts, and once for each version. Someone who is already watching is not interrupted.
+- **What is new in a version, before you get it.** Rest the pointer on the **i** beside **Update** and a list opens. It closes
+  when you move away. A click on the **i** keeps it open until you click elsewhere. Nothing pops up by itself.
 - **The mark of a hidden toolbar turns green** while a new version waits, because the Update button is out of sight there.
-- The tooltip of the Update button and **Check for Updates…** also say what is new.
 
 ### Broken or limited
 
-- The notice and its text start with the update after this one, because the version that you have now does not know them.
+- The **i** first shows with the update after this one, because the version that you have now does not know it.
 - Copies older than 0.5.0 do not look for new versions, so they cannot tell their users either.
-- The notice was tested by machines on Linux, not yet on a Mac or Windows.
+- Tested by machines on Linux and Windows, not yet by people or on a Mac.
 
 ## [0.6.0] - 2026-12-29
 

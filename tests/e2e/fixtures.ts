@@ -142,7 +142,7 @@ const page = (body: string) => `<!doctype html><title>Match page</title>
 interface Updates {
   key: string;
   /** What the server answers, by address. */
-  served: Map<string, string | Promise<string>>;
+  served: Map<string, string>;
   /** Offers a version signed with the right key. What it holds is not really an app. */
   publish(version: string, news?: string): void;
 }
@@ -155,7 +155,7 @@ function createUpdates(): Updates {
       env: { ...process.env, MV_UPDATE_KEY_FILE: join(folder, 'key.pem') },
       stdio: ['ignore', 'pipe', 'ignore'],
     }).trim();
-  const served: Updates['served'] = new Map();
+  const served = new Map<string, string>();
   return {
     key: tool('public', '--new'),
     served,
@@ -246,7 +246,7 @@ async function serve(): Promise<{ server: Server; site: Site }> {
     const hit = (counts.get(path) ?? 0) + 1;
     counts.set(path, hit);
     const update = updates.served.get(path);
-    if (update !== undefined) return void Promise.resolve(update).then((text) => res.end(text));
+    if (update !== undefined) return void res.end(update);
     const { port } = server.address() as AddressInfo;
     const other = `http://localhost:${port}`;
     const pages: Record<string, string> = {

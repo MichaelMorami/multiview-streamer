@@ -51,7 +51,6 @@ const KINDS = [
     'trust',
     'distrustAll',
     'welcomed',
-    'noticed',
     'volume',
     'quiet',
   ],
@@ -139,8 +138,6 @@ function actionOf(step: Step, state: AppState, area: Rect, count: number): Actio
       return { type: 'distrustAll' };
     case 'welcomed':
       return { type: 'welcomed' };
-    case 'noticed':
-      return { type: 'noticed', version: `1.0.${step.other}` };
     default:
       return { type: kind, id } as Action;
   }

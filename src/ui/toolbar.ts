@@ -9,7 +9,7 @@ import {
   type Stream,
   viewOf,
 } from '../shared/state';
-import type { UpdateInfo } from '../shared/update';
+import { NEWS_KINDS, type UpdateInfo } from '../shared/update';
 import { hostOf } from '../shared/url';
 import { byId, type Icon, icon, iconButton, keys, setIcon, setLabel, showWanted } from './dom';
 
@@ -18,7 +18,10 @@ const send = (command: Command) => () => void api.send(command);
 
 const tabs = byId('tabs');
 const addButton = byId('add');
+const updating = byId('updating');
 const updateButton = byId('update');
+const infoButton = byId('info');
+const news = byId('news');
 const arranging = byId('arranging');
 const resetButton = byId('reset-sizes');
 const buttons = byId('buttons');
@@ -35,8 +38,15 @@ const controls = byId('controls');
 
 /** How far a button has to be dragged before it counts as more than a click. */
 const DRAG_START = 5;
+/** What is new shows when the pointer rests on its button this long, and goes when it was away this long. */
+const REST_MS = 200;
+const AWAY_MS = 300;
 
 let latest: Snapshot | undefined;
+let restTimer: number | undefined;
+let awayTimer: number | undefined;
+/** A click opened what is new, so it stays until the next one. */
+let newsStays = false;
 /** The step of the tour that it was drawn for. */
 let tourStep = '';
 
@@ -296,11 +306,29 @@ function drawControls(all: Record<BarButton, Control>, chosen: BarButton[]): HTM
   });
 }
 
+function drawNews(all: UpdateInfo['news']): HTMLElement[] {
+  return NEWS_KINDS.flatMap((kind) => {
+    const points = all.filter((point) => point.kind === kind);
+    if (points.length === 0) return [];
+    const heading = document.createElement('h3');
+    heading.textContent = kind;
+    const list = document.createElement('ul');
+    for (const { text } of points) {
+      const item = document.createElement('li');
+      item.textContent = text;
+      list.append(item);
+    }
+    return [heading, list];
+  });
+}
+
 /** Besides this, only the menu and windows of the system speak of updates. Pages can never draw here. */
 function showUpdate(update: UpdateInfo | null): void {
-  updateButton.hidden = !update;
+  updating.hidden = !update;
+  infoButton.hidden = !update?.news.length;
+  if (infoButton.hidden && !news.hidden) close();
   if (!update) return;
-  const { version, status, percent, news } = update;
+  const { version, status, percent } = update;
   const [text, title] = {
     available: ['Update', `Get version ${version}. You can go on watching.`],
     blocked: ['Update', `Version ${version} is out. Click to see how to get it.`],
@@ -312,7 +340,9 @@ function showUpdate(update: UpdateInfo | null): void {
     failed: ['Update failed', `Version ${version} was not installed. Click to try again.`],
   }[status] as [string, string];
   if (updateButton.textContent !== text) updateButton.textContent = text;
-  updateButton.title = [title, ...news.map((line) => `• ${line}`)].join('\n');
+  updateButton.title = title;
+  byId('news-title').textContent = `New in ${version}`;
+  redraw(byId('news-list'), update.news, () => drawNews(update.news));
 }
 
 function render(snapshot: Snapshot): void {
@@ -364,6 +394,7 @@ function place(): void {
   for (const [list, button] of [
     [addList, addButton],
     [moreList, moreButton],
+    [news, infoButton],
   ] as const) {
     if (list.hidden) continue;
     const from = button.getBoundingClientRect();
@@ -378,15 +409,19 @@ function place(): void {
 function open(list: HTMLElement): void {
   close();
   // The page is only as large as the toolbar until the app has made room, which calls place().
-  void api.send({ type: 'barCover', on: true, list: list === addList ? 'add' : 'more' });
+  const name = list === moreList ? 'more' : 'other';
+  void api.send({ type: 'barCover', on: true, list: name });
   shade.hidden = false;
   list.hidden = false;
   place();
 }
 
 function close(): void {
+  clearTimeout(restTimer);
+  stay();
+  newsStays = false;
   if (shade.hidden) return;
-  for (const element of [shade, addList, moreList]) element.hidden = true;
+  for (const element of [shade, addList, moreList, news]) element.hidden = true;
   void api.send({ type: 'barCover', on: false });
 }
 
@@ -396,6 +431,15 @@ function openAdd(): void {
   addInput.removeAttribute('aria-invalid');
   addError.textContent = '';
   addInput.focus();
+}
+
+function stay(): void {
+  clearTimeout(awayTimer);
+  awayTimer = undefined;
+}
+
+function leaveNews(): void {
+  if (!news.hidden && !newsStays) awayTimer ??= window.setTimeout(close, AWAY_MS);
 }
 
 async function add(input: string): Promise<void> {
@@ -416,6 +460,24 @@ setIcon(addButton, 'plus', 'Add stream');
 setIcon(moreButton, 'more', 'More, and choose what is in the toolbar');
 addButton.addEventListener('click', openAdd);
 moreButton.addEventListener('click', () => open(moreList));
+// Named without a tooltip, which would lie over the list.
+infoButton.append(icon('info'));
+infoButton.setAttribute('aria-label', 'What is new');
+infoButton.addEventListener('pointerenter', () => {
+  // Another list that is open stays.
+  if (shade.hidden) restTimer = window.setTimeout(open, REST_MS, news);
+});
+infoButton.addEventListener('pointerleave', () => clearTimeout(restTimer));
+infoButton.addEventListener('click', () => {
+  if (news.hidden) open(news);
+  newsStays = true;
+});
+// The page covers the window while the list is open, so it sees where the pointer goes.
+document.addEventListener('pointermove', ({ target }) => {
+  if ((target as Element).closest('#news, #info')) stay();
+  else leaveNews();
+});
+document.documentElement.addEventListener('pointerleave', leaveNews);
 shade.addEventListener('click', close);
 window.addEventListener('resize', place);
 window.addEventListener('keydown', (event) => {
