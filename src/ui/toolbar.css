@@ -170,10 +170,36 @@ input:focus-visible {
   display: flex;
   gap: 3px;
 }
+/* Looks like one button. Its end, a little wider than the sign there, belongs to the sign. */
 #updating {
   display: flex;
-  align-items: center;
-  gap: 3px;
+  border-radius: 6px;
+  background: var(--accent);
+}
+#updating:hover {
+  background: #6bdd9f;
+}
+#updating button {
+  height: 24px;
+  background: none;
+  color: #06210f;
+  font-weight: 600;
+}
+#updating:has(#info:not([hidden])) #update {
+  padding-right: 4px;
+}
+#info {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  padding: 0 4px 0 0;
+}
+#info svg {
+  border-radius: 50%;
+}
+#info:hover svg {
+  background: rgb(6 33 15 / 22%);
 }
 #buttons .held {
   position: relative;
@@ -236,6 +262,10 @@ input:focus-visible {
 .narrow #updating {
   flex-direction: column;
   width: 100%;
+}
+.narrow #info {
+  width: 100%;
+  padding: 0 0 3px;
 }
 .narrow #update,
 .narrow #arranging button {
