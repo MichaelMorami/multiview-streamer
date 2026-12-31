@@ -197,7 +197,7 @@ describe.skipIf(process.platform === 'win32')('publishing', { timeout: 60_000 },
     expect(release().output).toContain('v0.7.0 was never out as a beta');
     commit('0.7.1', 'fix');
     expect(release().output).not.toContain('beta');
-    commit('0.8.0-beta.1', 'next');
+    commit('0.8.0-beta', 'next');
     expect(release().output).not.toContain('never out');
     commit('0.8.0', 'next-done');
     expect(release().output).not.toContain('never out');
@@ -289,6 +289,8 @@ describe('with a fix to the stable version beside alphas', () => {
   it.skipIf(process.platform === 'win32').each([
     ['the newest version', tags, '', '0.7.0-alpha.10'],
     ['a stable version over its betas', ['0.6.0-beta.1', '0.6.0'], '', '0.6.0'],
+    ['a second alpha over the first', ['0.8.0-alpha', '0.8.0-alpha.2'], '', '0.8.0-alpha.2'],
+    ['a beta over the alphas', ['0.8.0-beta', '0.8.0-alpha.2'], '', '0.8.0-beta'],
     ['the version that is named', tags, '0.6.0', '0.6.0'],
   ])('the install command takes %s', (_, versions, wanted, expected) => {
     const releases = versions.map((version) => ({
