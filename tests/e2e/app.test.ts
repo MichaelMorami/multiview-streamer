@@ -1635,8 +1635,12 @@ test('says what is new when the pointer rests on the sign beside Update, and mar
     await mv.bar.mouse.move(100, 5);
     await info.hover();
     await expect(news).toBeVisible({ timeout: 1_000 });
-    await news.hover();
-    await mv.ui.waitForTimeout(500);
+    // A real pointer would tremble too. One move is not enough: when the list opens, Windows may report the test
+    // machine's own pointer a moment later, beside the list.
+    for (const x of [20, 24, 20, 24, 20]) {
+      await news.hover({ position: { x, y: 20 } });
+      await mv.ui.waitForTimeout(100);
+    }
     await expect(news).toBeVisible({ timeout: 100 });
   });
   await expect(news.getByRole('heading')).toHaveText(['New in 99.0.0', 'Better', 'Fixed']);
