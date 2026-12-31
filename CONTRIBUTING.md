@@ -6,6 +6,7 @@
    packages with a serious known weakness. Changes to nothing but text skip the app's tests.
    A fixed bug gets a test that failed before the fix.
    A change that users or developers notice also updates the [README](README.md) and [docs](docs), pictures included.
+   What users notice gets a line under **Unreleased** in the [changelog](CHANGELOG.md), and no version number.
 4. **Merge commit**, so that each commit keeps its [work log](docs/worklog.md) lines.
 
 Commit subjects follow [Conventional Commits](https://www.conventionalcommits.org): `feat:`,
@@ -28,7 +29,18 @@ Issues and ideas need no agreement.
 
 ## Releases
 
-We work in sprints. Before one starts, we agree on what goes into it and on the version it ends as.
+We work in sprints. Before one starts, we agree on what goes into it and on the version it ends as. Then:
+
+1. **Build.** Each piece is tried out from its branch and merged when a spot test went well. Nothing is published yet.
+2. **Alpha**, once everything is in. For people who like to try unfinished things. We use it for a short while,
+   to find what is plainly wrong.
+3. **Beta**, with that fixed. From here on, only fixes go in. We use it for longer, on real matches. When it comes out, we
+   agree on the day that this ends, and collect the bugs as issues until then.
+4. **Stable**, for everyone, with the collected bugs fixed.
+
+One alpha and one beta are the rule. Another one comes out only if a fix is too large to go to everyone untried, or if the
+first one was too broken to use. To try a single piece, use a copy of its branch, not an alpha.
+
 Versions follow [Semantic Versioning](https://semver.org):
 
 | Version | Example         | When                                                             |
@@ -36,30 +48,36 @@ Versions follow [Semantic Versioning](https://semver.org):
 | Patch   | `0.6.1`         | A sprint with only fixes, or an [urgent fix](#an-urgent-fix)     |
 | Minor   | `0.7.0`         | A sprint with anything new. Before 1.0 it may also break things  |
 | Major   | `1.0.0`         | First: solid enough to give to friends. Later: a breaking change |
-| Alpha   | `0.7.0-alpha.1` | Each finished piece of the sprint, to be tried out               |
-| Beta    | `0.7.0-beta.1`  | Everything is in. Only fixes from here on                        |
+| Alpha   | `0.7.0-alpha.1` | The sprint is built, and gets its first use                      |
+| Beta    | `0.7.0-beta.1`  | Only fixes from here on                                          |
 
-- A fix that can wait is a piece of the sprint like any other, so it comes out with the next alpha or beta.
-- The sprint ends with the stable version, which has the same app as the last beta. Its notes cover
-  everything since the previous stable version.
-- Work for the next sprint merges only after the stable version is on `main`, and brings its own
-  version number. Otherwise it would become part of the stable release.
+- A version gets its number when it is about to be published, never earlier. So no numbers are skipped.
+- Work for the next sprint merges only after the stable version is on `main`. Otherwise it would become part of it.
 - If something new joins a sprint that was planned as a patch, the sprint ends as a minor version instead.
 - A published version is never renamed, moved or reused. A mistake gets a new number.
 
 ### Publishing a version
 
-1. In a pull request, set the version with `npm version <x.y.z> --no-git-tag-version` and move the
-   notes in [CHANGELOG.md](CHANGELOG.md) under it. Every release has a **Broken or limited**
-   section, even if it says "nothing known". It starts with **In short**: points that
-   begin with `New:`, `Better:` or `Fixed:`, each up to 120 characters. Installed apps list them beside the Update button, so
-   write for people who watch, not for developers.
+1. In a pull request, set the version with `npm version <x.y.z> --no-git-tag-version` and move everything under
+   **Unreleased** in [CHANGELOG.md](CHANGELOG.md) into the version's section.
+   - The sprint has one section. The first alpha starts it, and the beta and the stable version add to it and rename it. So
+     it always says what is new since the last stable version, and no alphas or betas pile up. Leave out fixes for
+     bugs that no stable version had.
+   - It starts with **In short**: points that begin with `New:`, `Better:` or `Fixed:`, each up to 120 characters. Installed
+     apps list them beside the Update button, so write for people who watch, not for developers.
+   - It ends with **Broken or limited**, even if that says "nothing known".
 2. Merge it.
 3. On a Mac with Apple silicon, run `git checkout main && git pull && npm run release`. It needs the
    [GitHub CLI](https://cli.github.com), signed in.
 4. Read the changes that it lists, and say yes. Installed apps trust what you publish.
+5. After a stable version, the pages of its alphas and betas can go, so that people find the right file:
+   `gh release delete <tag>`. That cannot be undone, but the tag stays, and with it the source. Never delete the page of the
+   newest version, or of a stable one: apps update from the first, and people go back to the second.
 
-For each version on `main` that is newer than the last one published, oldest first, the script then:
+What is merged later, with notes under **Unreleased**, waits for the next version. A fix that this version still needs
+before it is out has its notes in the version's own section.
+
+The script then:
 
 1. repeats all checks and packages the app for both kinds of Mac, Windows and Linux;
 2. tags the commit and publishes it with its notes and the work log;
@@ -72,8 +90,9 @@ For each version on `main` that is newer than the last one published, oldest fir
 - **If a test fails**, it is repeated once, right away. If it fails again, everything stops there, and the next try starts
   with that test. If it passes, the release goes on and names the test at the end. One that keeps coming back needs a
   fix. `npm run test:mac` does the same. CI runs all tests to the end and repeats none.
-- `npm run release 0.3.0` publishes just that version, also if it was skipped before.
-- It refuses a version that lacks the fixes in the newest stable one.
+- `npm run release 0.7.0-beta.1` publishes just that version.
+- It refuses a version that lacks the fixes in the newest stable one, or that leaves notes under **Unreleased**.
+- It says so when a sprint is about to end without a beta.
 - `npm run test:install` repeats step 3, for the newest version or the one you name.
 
 GitHub shows alphas and betas as pre-releases.
@@ -89,9 +108,9 @@ bug in `0.6.0`:
 2. Fix the bug in a pull request into `stable/0.6`, with version `0.6.1` and its notes in the changelog.
 3. On the Mac, run `git checkout main && git pull && npm run release 0.6.1`. The script finds the branch.
 4. Bring the fix to `main`, in a pull request from a new branch: `git merge origin/stable/0.6`. Where the two differ, keep
-   the version of `main`, or its next alpha, and the notes of both. Until then the script publishes no further alpha.
+   the version of `main` and the notes of both. Until then the script publishes no further alpha or beta.
 
-People on the stable version are offered `0.6.1`, and people on an alpha get the fix with the next one. Only the newest
+People on the stable version are offered `0.6.1`, and people on an alpha get the fix with the next one. If they cannot wait, publish another alpha or beta. Only the newest
 stable version gets fixes. If the sprint was itself going to end as `0.6.1`, it now ends as `0.6.2`.
 
 The first release makes the key that updates are signed with, in

@@ -12,7 +12,13 @@ here=$PWD
 
 command -v gh >/dev/null || fail 'the GitHub CLI is missing. Install it from https://cli.github.com'
 gh auth status --hostname github.com >/dev/null 2>&1 || fail 'sign in first with: gh auth login'
-# Finds the versions on a branch. A version is everything merged up to the point where the next one starts.
+# Whether a commit has notes in the changelog that belong to no version yet.
+has_unreleased() {
+  git show "$1:CHANGELOG.md" 2>/dev/null |
+    awk '/^## /{on = /^## \[Unreleased\]/; next} on && NF {found = 1} END {exit !found}'
+}
+# Finds the versions on a branch. A version is everything merged until the next one starts, or until there is
+# something under "Unreleased": that waits for the next version.
 versions=() commits=()
 find_versions() {
   local head commit version last
@@ -23,7 +29,7 @@ find_versions() {
     version=$(git show "$commit:package.json" | node -p 'JSON.parse(fs.readFileSync(0)).version')
     last=$((${#versions[@]} - 1))
     if [ "$last" -ge 0 ] && [ "${versions[$last]}" = "$version" ]; then
-      commits[last]=$commit
+      has_unreleased "$commit" || commits[last]=$commit
     else
       versions+=("$version") commits+=("$commit")
     fi
@@ -168,7 +174,7 @@ gh release upload $tag 'release/$tag/update.json'"
 gh release upload $tag 'release/$tag/update.json'"
 }
 
-# A version that was skipped stays skipped, because the later ones have everything that was in it.
+# A version that was skipped stays skipped, also by name, because the later ones have everything that was in it.
 last=-1
 for i in "${!versions[@]}"; do
   if grep -q "refs/tags/v${versions[$i]}\$" <<< "$published"; then last=$i; fi
@@ -177,12 +183,18 @@ done
 chosen=()
 for i in "${!versions[@]}"; do
   version=${versions[$i]}
-  if [ -z "$only" ] && [ "$i" -le "$last" ]; then continue; fi
+  if [ "$i" -le "$last" ]; then continue; fi
   if [ -n "$only" ] && [ "$only" != "$version" ]; then continue; fi
   if grep -q "refs/tags/v$version\$" <<< "$published"; then continue; fi
   chosen+=("$i")
 done
 [ "${#chosen[@]}" -gt 0 ] || fail "nothing to publish${only:+: $only is already out or not on $branch}."
+
+for i in "${chosen[@]}"; do
+  if has_unreleased "${commits[$i]}"; then
+    fail "v${versions[$i]} leaves notes under \"Unreleased\" in CHANGELOG.md. Move them into its section first."
+  fi
+done
 
 # People who get a fix in a stable version must not lose it again with the next alpha.
 for i in "${chosen[@]}"; do
@@ -204,6 +216,9 @@ for i in "${chosen[@]}"; do
   fi
   echo "v${versions[$i]} has these changes${previous:+ since $previous}:"
   git --no-pager log --no-merges --format='  %h %an: %s' "$since${commits[$i]}"
+  if [[ ${versions[$i]} = *.0 ]] && ! grep -qF "refs/tags/v${versions[$i]}-beta." <<< "$published"; then
+    echo "NOTE: v${versions[$i]} was never out as a beta, so nobody has tried it in real life."
+  fi
 done
 if [ -t 0 ]; then
   read -r -p 'Test, sign and publish this? [y/N] ' answer
