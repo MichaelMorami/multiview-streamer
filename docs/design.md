@@ -116,8 +116,9 @@ view of its own above the streams, because it can lie over them.
   letter of the site. [security.md](security.md#icons-of-sites) says how they are read.
 - **Sites** (`picker.ts`) are the user's favourites and those visited last, on the start page and in the box under **+**.
   Both draw them the same way: large icons first, everything as a list on request, and a search while the user types.
-  Enter opens the site that the typed text means (`sites.ts`), unless it is a whole link. Whoever has more sites than fit
-  still sees some of those visited last. There are at most 50 favourites and 30 visited sites: nobody browses more than
+  Enter opens the site that the typed text means (`sites.ts`), unless it is a whole link. The favourites have the large
+  icons, and those visited last have small ones under a heading, so the two cannot be mistaken for each other. Without
+  any favourites, those visited last are the large ones. The stats panel does the same with its pages. There are at most 50 favourites and 30 visited sites: nobody browses more than
   that, and typing is quicker long before. The box is under **+** and not in the new stream's place, because nobody
   can tell where that will be, and going there costs another move of the hand.
 - **The star** for a site is also on its stream, where the user sees whether the site is any good. Going back to **+** for it would

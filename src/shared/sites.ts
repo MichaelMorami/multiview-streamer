@@ -24,15 +24,27 @@ export function ownSites(favourites: string[], recent: string[]): OwnSites {
   return { favourites, visited: recent.filter((site) => !favourites.includes(site)) };
 }
 
+/** How many icons there is room for: large ones, and under them small ones for what was visited last. */
+export interface Room {
+  across: number;
+  down: number;
+  small: { across: number; down: number };
+}
+
 /**
- * What fits into a few rows of icons: favourites first. If there are too many of them, the sites visited
- * last still keep a row, or half of the only one.
+ * The large icons are the favourites, and those visited last get small ones of their own. Whoever has no
+ * favourites yet gets the visited ones large.
  */
-export function pickSites({ favourites, visited }: OwnSites, across: number, down: number) {
-  const room = across * down;
-  const kept = Math.min(visited.length, across, Math.floor(room / 2));
-  const first = favourites.slice(0, room - kept);
-  return [...first, ...visited.slice(0, room - first.length)];
+export function pickSections<T>(
+  own: { favourites: T[]; visited: T[] },
+  { across, down, small }: Room,
+) {
+  const { favourites, visited } = own;
+  if (favourites.length === 0) return { large: visited.slice(0, across * down), small: [] };
+  return {
+    large: favourites.slice(0, across * down),
+    small: visited.slice(0, small.across * small.down),
+  };
 }
 
 const clean = (typed: string) => typed.trim().toLowerCase();

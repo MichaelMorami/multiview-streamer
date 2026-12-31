@@ -12,7 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com), plus a sectio
 
 ### Added
 
-- **A start page with your own sites**, while nothing plays: favourites first, then those visited last, as large icons. Its field
+- **A start page with your own sites**, while nothing plays: favourites as large icons, and under them those visited last, smaller. Its field
   takes a link or a part of a site's name, and Enter opens the site with the frame around it.
 - **Search and the whole list** on the start page and under **+**. **Show all** lists your favourites and visited sites.
 - **A star in the corner of each stream**, which keeps its site as a favourite without going back to **+**. The stream's menu

@@ -422,7 +422,7 @@ const picker = new Picker(byId('sites'), {
   input: addInput,
   send: (command) => void api.send(command),
   open: (input) => void add(input),
-  room: () => ({ across: 4, down: 3 }),
+  room: () => ({ across: 4, down: 2, small: { across: 4, down: 1 } }),
   drawn: place,
 });
 

@@ -6,7 +6,8 @@ import {
   meantBy,
   type OwnSites,
   ownSites,
-  pickSites,
+  pickSections,
+  type Room,
   type SiteLook,
   type SiteLooks,
 } from '../shared/sites';
@@ -66,15 +67,41 @@ export function tile(
   label: string,
   open: () => void,
   marks: HTMLElement[],
+  plain = false,
 ): HTMLElement {
   const element = document.createElement('div');
   element.className = 'tile';
   const face = button('face', open, siteSign(look), span('title', name));
   face.title = label;
   const hue = look && !look.icon && letterOf(look.site) ? hueOf(look.site) : look?.hue;
-  if (typeof hue === 'number') face.style.backgroundColor = `hsl(${hue} 32% 15%)`;
+  if (typeof hue === 'number' && !plain) face.style.backgroundColor = `hsl(${hue} 32% 15%)`;
   element.append(face, ...marks);
   return element;
+}
+
+/** The favourites as large icons, and apart from them the ones visited last. Also says how many that are. */
+export function sections<T>(
+  own: { favourites: T[]; visited: T[] },
+  room: Room,
+  tileOf: (one: T, plain: boolean) => HTMLElement,
+): { drawn: HTMLElement[]; count: number } {
+  const { large, small } = pickSections(own, room);
+  const grid = (all: T[], across: number, plain: boolean) => {
+    const element = document.createElement('div');
+    element.className = plain ? 'grid small' : 'grid';
+    element.style.gridTemplateColumns = `repeat(${across}, minmax(0, 1fr))`;
+    element.append(...all.map((one) => tileOf(one, plain)));
+    return element;
+  };
+  const heading = document.createElement('h2');
+  heading.className = 'section';
+  heading.textContent = 'Visited last';
+  const first = large.length > 0 ? [grid(large, room.across, false)] : [];
+  const drawn =
+    own.favourites.length === 0
+      ? [...(large.length > 0 ? [heading] : []), ...first]
+      : [...first, ...(small.length > 0 ? [heading, grid(small, room.small.across, true)] : [])];
+  return { drawn, count: large.length + small.length };
 }
 
 export const forgetButton = (name: string, forget: () => void) =>
@@ -96,8 +123,8 @@ interface PickerOptions {
   input: HTMLInputElement;
   send(command: Command): void;
   open(input: string): void;
-  /** How many icons there is room for, if there are this many sites. */
-  room(sites: number): { across: number; down: number };
+  /** How many icons there is room for, if these are the sites. */
+  room(sites: OwnSites): Room;
   /** Its size may have changed. */
   drawn?(): void;
 }
@@ -151,23 +178,20 @@ export class Picker {
     const { sites, looks, all, kind } = this;
     const typed = this.options.input.value.trim();
     const total = this.everything.length;
-    const { across, down } = this.options.room(total);
-    redraw(this.place, [sites, looks, all, kind, typed, across, down], () => {
+    const room = this.options.room(sites);
+    redraw(this.place, [sites, looks, all, kind, typed, room], () => {
       if (total === 0) return [];
       if (typed) return this.found(typed);
-      return all ? this.list() : this.icons(across, down);
+      return all ? this.list() : this.icons(room);
     });
     this.options.drawn?.();
   }
 
-  private icons(across: number, down: number): HTMLElement[] {
+  private icons(room: Room): HTMLElement[] {
     const total = this.everything.length;
-    const grid = document.createElement('div');
-    grid.className = 'grid';
-    grid.style.gridTemplateColumns = `repeat(${across}, minmax(0, 1fr))`;
-    grid.append(...pickSites(this.sites, across, down).map((site) => this.tile(site)));
-    if (total <= across * down) return [grid];
-    return [grid, button('whole', () => this.show(true), `Show all ${total}`)];
+    const { drawn, count } = sections(this.sites, room, (site, plain) => this.tile(site, plain));
+    if (count === total) return drawn;
+    return [...drawn, button('whole', () => this.show(true), `Show all ${total}`)];
   }
 
   private list(): HTMLElement[] {
@@ -219,14 +243,18 @@ export class Picker {
     return rows;
   }
 
-  private tile(site: string): HTMLElement {
+  private tile(site: string, plain: boolean): HTMLElement {
     const host = hostOf(site);
     const open = () => this.options.open(site);
     const forget = () => this.options.send({ type: 'forgetSite', url: site });
-    return tile(this.looks[site], host, `Open ${host} as a new stream`, open, [
-      forgetButton(host, forget),
-      this.star(site),
-    ]);
+    return tile(
+      this.looks[site],
+      host,
+      `Open ${host} as a new stream`,
+      open,
+      [forgetButton(host, forget), this.star(site)],
+      plain,
+    );
   }
 
   private star(site: string): HTMLButtonElement {

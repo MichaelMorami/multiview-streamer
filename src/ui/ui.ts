@@ -1,5 +1,6 @@
 // What lies behind the streams of a screen: a start page, and what to say while a stream loads.
 import type { Command, Snapshot, TileInfo } from '../shared/ipc';
+import { type OwnSites, ownSites, type Room } from '../shared/sites';
 import { type Stream, viewOf } from '../shared/state';
 import { hostOf } from '../shared/url';
 import { byId, DANGEROUS, setPlace, whyNotAdded } from './dom';
@@ -25,14 +26,20 @@ const FEW = 8;
 let latest: Snapshot | undefined;
 let wasEmpty = false;
 
-/** How many large icons fit on the start page. */
-function room(sites: number) {
+/** The row of those visited last, with its heading. */
+const SMALL = { width: 112, height: 126 };
+
+/** How many icons fit on the start page. */
+function room({ favourites, visited }: OwnSites): Room {
   const { width, height } = latest?.stage ?? { width: 0, height: 0 };
   const fit = (space: number, each: number, most: number) =>
     Math.min(most, Math.max(1, Math.floor(space / each)));
+  const spare = height - REST_HEIGHT;
+  const both = favourites.length > 0 && visited.length > 0 && spare >= TILE.height + SMALL.height;
   return {
-    across: fit(width - 48, TILE.width, sites > FEW ? 6 : 4),
-    down: fit(height - REST_HEIGHT, TILE.height, 3),
+    across: fit(width - 48, TILE.width, (favourites.length || visited.length) > FEW ? 6 : 4),
+    down: fit(both ? spare - SMALL.height : spare, TILE.height, both ? 2 : 3),
+    small: { across: fit(width - 48, SMALL.width, 8), down: both ? 1 : 0 },
   };
 }
 
@@ -107,9 +114,12 @@ function render(snapshot: Snapshot): void {
   picker.update(snapshot);
   picture.toggleAttribute('hidden', picker.size > 0);
   // In the middle, but the field must stay where it is while the sites under it change.
-  const { across, down } = room(picker.size);
-  const rows = Math.min(down, Math.ceil(picker.size / across));
-  const above = Math.max(16, (stage.height - REST_HEIGHT - rows * TILE.height) / 2);
+  const sites = ownSites(state.favourites, state.recent);
+  const { across, down, small } = room(sites);
+  const large = sites.favourites.length || sites.visited.length;
+  const rows = Math.min(down, Math.ceil(large / across));
+  const icons = rows * TILE.height + small.down * SMALL.height;
+  const above = Math.max(16, (stage.height - REST_HEIGHT - icons) / 2);
   empty.style.paddingTop = picker.size > 0 ? `${above}px` : '';
   empty.style.justifyContent = picker.size > 0 ? 'flex-start' : '';
   homeInput.placeholder =
@@ -119,7 +129,7 @@ function render(snapshot: Snapshot): void {
       ? 'Or choose Arrange on any screen and drag a stream here.'
       : picker.size === 0
         ? 'The sites you open will be waiting here the next time.'
-        : 'Favourites come first, then the sites you opened last. This list stays on your computer.';
+        : 'This list stays on your computer.';
   if (isEmpty && !wasEmpty) homeInput.focus();
   wasEmpty = isEmpty;
   placeholders.replaceChildren(

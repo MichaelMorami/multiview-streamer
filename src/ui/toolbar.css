@@ -368,6 +368,17 @@ input:focus-visible {
   width: 24px;
   height: 24px;
 }
+#sites .section {
+  margin: 9px 4px 5px;
+  font-size: 12px;
+}
+#sites .small .tile {
+  height: 52px;
+}
+#sites .small .site {
+  width: 18px;
+  height: 18px;
+}
 #sites .tile .icon {
   top: 1px;
   width: 20px;

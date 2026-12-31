@@ -5,7 +5,7 @@ import { findNamed, meantNamed, type SiteLooks } from '../shared/sites';
 import { MAX_FAVOURITES } from '../shared/state';
 import { hostOf } from '../shared/url';
 import { byId, DANGEROUS, redraw, setIcon, setLabel } from './dom';
-import { button, forgetButton, row, siteSign, span, starButton, tile } from './picker';
+import { button, forgetButton, row, sections, siteSign, span, starButton, tile } from './picker';
 
 const api = window.multiview;
 
@@ -25,14 +25,14 @@ const ownPages = byId('own-pages');
 const site = byId('state');
 const message = byId('message');
 const again = byId('again');
-/** As many large icons as show at first. */
-const FIRST = 9;
+/** Icons side by side. */
+const ACROSS = 3;
 /** Favourites in the bar, if it is wide enough beside everything else in it. */
 const QUICK = { most: 5, width: 26, rest: 250 };
 let panel: PanelInfo | undefined;
 let pages: StatsPages = { favourites: [], visited: [] };
 let looks: SiteLooks = {};
-/** All favourites show, and not only the first ones. */
+/** Everything shows, and not only the first ones. */
 let all = false;
 
 setIcon(back, 'back', 'Back');
@@ -112,25 +112,27 @@ function drawPages(): void {
     if (text) {
       return rows('Found', findNamed(every, text, namesOf), meantNamed(every, text, namesOf));
     }
-    const { favourites } = pages;
-    const shown = all ? favourites : favourites.slice(0, FIRST);
-    const grid = document.createElement('div');
-    grid.className = 'grid';
-    grid.append(
-      ...shown.map((page) =>
-        tile(looks[page.url], nameOf(page), hint(page), () => void open(page.url), marks(page)),
+    const own = { favourites: pages.favourites, visited: every.slice(pages.favourites.length) };
+    const down = all ? Number.POSITIVE_INFINITY : 3;
+    const small = { across: ACROSS, down: all ? down : 2 };
+    const { drawn, count } = sections(own, { across: ACROSS, down, small }, (page, plain) =>
+      tile(
+        looks[page.url],
+        nameOf(page),
+        hint(page),
+        () => void open(page.url),
+        marks(page),
+        plain,
       ),
     );
     const flip = () => {
       all = !all;
       drawPages();
     };
+    const more = all ? 'Show fewer' : `Show all ${every.length}`;
     return [
-      ...(shown.length > 0 ? [grid] : []),
-      ...(favourites.length > FIRST
-        ? [button('whole', flip, all ? 'Show fewer' : `Show all ${favourites.length}`)]
-        : []),
-      ...rows('Visited last', every.slice(favourites.length)),
+      ...drawn,
+      ...(count < every.length || all ? [button('whole', flip, more)] : []),
       ...(every.length === 0
         ? [
             span(

@@ -1100,16 +1100,16 @@ test('shows as many sites as fit, and all of them on request', async ({ mv }) =>
   const send = (command: Command) => mv.ui.evaluate((c) => window.multiview.send(c), command);
   for (let i = 1; i <= 25; i++)
     await send({ type: 'toggleFavourite', url: `http://site-${i}.test/` });
-  // The start page has room for 18 at most, and the box under the plus sign for 12.
+  // The start page has room for 18 at most, and the box under the plus sign for 8.
   await expect(mv.ui.getByRole('button', { name: 'Show all 25' })).toBeVisible();
   await mv.bar.locator('#add').click();
-  await expect(mv.bar.locator('#sites .face')).toHaveCount(12);
+  await expect(mv.bar.locator('#sites .face')).toHaveCount(8);
   await mv.bar.getByRole('button', { name: 'Show all 25' }).click();
   await expect(mv.bar.locator('#sites .row')).toHaveCount(25);
   await mv.bar.getByRole('button', { name: 'Visited last (0)' }).click();
   await expect(mv.bar.locator('#sites .row')).toHaveCount(0);
   await mv.bar.getByRole('button', { name: 'Back', exact: true }).click();
-  await expect(mv.bar.locator('#sites .face')).toHaveCount(12);
+  await expect(mv.bar.locator('#sites .face')).toHaveCount(8);
 });
 
 const isPanel = (p: Page) => p.url().endsWith('/panel.html');
@@ -1191,7 +1191,7 @@ test('slides the stats out at the edge, like the Dock, and keeps their place', a
 
   await mv.menu('View', 'Show or Hide Stats');
   await panel.getByRole('button', { name: 'All your pages' }).click();
-  await panel.locator('#own-pages .row .title').click();
+  await panel.locator('#own-pages .face').click();
   await expect.poll(() => site.hits('/scores')).toBe(2);
 });
 
@@ -1252,8 +1252,9 @@ test('keeps pages for the stats panel apart from the sites of the streams', asyn
   // The start page lies over the open page, which stays as it is.
   expect(await mv.inFrame('/icons', 'window.old = 1')).toBe(1);
   await panel.getByRole('button', { name: 'All your pages' }).click();
-  await expect(panel.locator('#own-pages .face')).toHaveCount(1);
-  await expect(panel.locator('#own-pages .row')).toHaveCount(1);
+  // The page that was opened first is apart from the favourite.
+  await expect(panel.locator('#own-pages .face')).toHaveCount(2);
+  await expect(panel.locator('#own-pages .small .face')).toHaveCount(1);
   await panel.getByRole('button', { name: 'Back to the page' }).click();
   await expect(panel.locator('#start')).toBeHidden();
   expect(await mv.inFrame('/icons', 'window.old')).toBe(1);
@@ -1268,11 +1269,11 @@ test('keeps pages for the stats panel apart from the sites of the streams', asyn
   panel = await open();
   await expect(panel.locator('#quick img.site')).toBeVisible();
   await panel.getByRole('button', { name: 'All your pages' }).click();
-  await panel.locator('#own-pages .tile').hover();
-  await panel.locator('#own-pages .tile .forget').click();
-  await expect(panel.locator('#own-pages .face')).toHaveCount(0);
+  await panel.locator('#own-pages .tile').first().hover();
+  await panel.locator('#own-pages .tile .forget').first().click();
+  await expect(panel.locator('#own-pages .face')).toHaveCount(1);
   await expect(panel.locator('#quick .go')).toHaveCount(0);
-  await expect(panel.locator('#own-pages .row')).toHaveCount(1);
+  await expect(panel.locator('#own-pages .small')).toHaveCount(0);
 });
 
 test('keeps working while the page of a stream is down', async ({ mv, site }) => {

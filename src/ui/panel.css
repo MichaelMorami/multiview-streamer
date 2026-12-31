@@ -180,7 +180,6 @@ main {
   margin-top: 18px;
 }
 #own-pages .grid {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   margin-bottom: 10px;
 }
@@ -198,6 +197,17 @@ main {
   width: 32px;
   height: 32px;
   font-size: 18px;
+}
+#own-pages .small .tile {
+  height: 68px;
+}
+#own-pages .small .face {
+  gap: 7px;
+  font-size: 12px;
+}
+#own-pages .small .site {
+  width: 22px;
+  height: 22px;
 }
 #own-pages .row button:not(.icon) {
   height: 34px;
