@@ -173,6 +173,9 @@ export class Picker {
   private list(): HTMLElement[] {
     const tabs = document.createElement('div');
     tabs.className = 'kinds';
+    const back = button('kind back', () => this.show(false), icon('back'), 'Back');
+    back.title = 'Back to the icons';
+    tabs.append(back);
     for (const [kind, name] of [
       ['favourites', 'Favourites'],
       ['visited', 'Visited last'],
@@ -185,7 +188,6 @@ export class Picker {
       tab.setAttribute('aria-pressed', String(kind === this.kind));
       tabs.append(tab);
     }
-    tabs.append(button('kind whole', () => this.show(false), 'Icons'));
     return [tabs, this.rows(this.sites[this.kind])];
   }
 

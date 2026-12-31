@@ -189,8 +189,12 @@ svg {
   background: #3a4350;
   color: var(--text);
 }
-.kind.whole {
-  margin: 0 0 0 auto;
+.kind.back {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--raised);
+  color: var(--text);
 }
 .rows {
   overflow: hidden auto;

@@ -397,6 +397,13 @@ test('shows buttons on the stream under the pointer, and none on a page shown wh
   const corner = mv.app.windows().find((p) => p.url().endsWith('/corner.html')) as Page;
   await corner.getByRole('button', { name: 'Mute' }).click();
   await expect(corner.getByRole('button', { name: 'Unmute' })).toBeVisible();
+  // The star is about the site that the stream is on now.
+  const favourites = async () => (await mv.snapshot()).state.favourites;
+  await corner.getByRole('button', { name: /^Add .* to favourites$/ }).click();
+  expect(await favourites()).toEqual([new URL('/', site.other).href]);
+  await expect(corner.getByRole('button', { name: /^Remove .* from favourites$/ })).toBeVisible();
+  await mv.inTab(1, `Keep ${new URL(site.other).hostname} as a Favourite`);
+  expect(await favourites()).toEqual([]);
   await expect(mv.bar.getByRole('button', { name: /^Muted/ })).toHaveCount(1);
   // They go when the pointer has been still for a while, and come back with it.
   await expect.poll(shown).toBe(null);
@@ -1095,7 +1102,7 @@ test('shows as many sites as fit, and all of them on request', async ({ mv }) =>
   await expect(mv.bar.locator('#sites .row')).toHaveCount(25);
   await mv.bar.getByRole('button', { name: 'Visited last (0)' }).click();
   await expect(mv.bar.locator('#sites .row')).toHaveCount(0);
-  await mv.bar.getByRole('button', { name: 'Icons' }).click();
+  await mv.bar.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(mv.bar.locator('#sites .face')).toHaveCount(12);
 });
 

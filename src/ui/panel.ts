@@ -121,14 +121,14 @@ function drawPages(): void {
         tile(looks[page.url], nameOf(page), hint(page), () => void open(page.url), marks(page)),
       ),
     );
-    const showAll = () => {
-      all = true;
+    const flip = () => {
+      all = !all;
       drawPages();
     };
     return [
       ...(shown.length > 0 ? [grid] : []),
-      ...(shown.length < favourites.length
-        ? [button('whole', showAll, `Show all ${favourites.length}`)]
+      ...(favourites.length > FIRST
+        ? [button('whole', flip, all ? 'Show fewer' : `Show all ${favourites.length}`)]
         : []),
       ...rows('Visited last', every.slice(favourites.length)),
       ...(every.length === 0

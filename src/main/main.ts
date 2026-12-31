@@ -25,7 +25,7 @@ import { columnHeightsAt, columnWidthAt, sideAt } from '../shared/drop';
 import type { Command, Goal, Snapshot, TileConfig } from '../shared/ipc';
 import { contains, type Rect } from '../shared/layout';
 import { panelRect } from '../shared/panel';
-import { isPlaying, practiceState, waitingPage } from '../shared/practice';
+import { isPlaying, practiceState, waitingPage, whyNoStar } from '../shared/practice';
 import { dragEdge, type Edge, toShares } from '../shared/resize';
 import { siteName } from '../shared/site';
 import {
@@ -602,6 +602,16 @@ function openScreensMenu(from: number): void {
   popUp(from, screensMenu(state.home, state.chosen, choose));
 }
 
+function toggleFavourite(url: string): void {
+  if (whyNoStar(state, url) !== null) return;
+  dispatch({ type: 'toggleFavourite', url });
+  // The icon of an open site came before anyone wanted to keep it.
+  for (const tile of tiles.values()) {
+    const icon = icons.get(tile);
+    if (icon) keepIcon(icon);
+  }
+}
+
 function openStreamMenu(from: number, id: string): void {
   const stream = state.streams.find((s) => s.id === id);
   if (!stream) return;
@@ -613,6 +623,7 @@ function openStreamMenu(from: number, id: string): void {
     reload: () => tiles.get(id)?.reload(),
     toggleFill: () => dispatch({ type: 'toggleFill', id }),
     toggleAds: () => toggleAds(id),
+    toggleFavourite: () => toggleFavourite(stream.url),
     remove: () => dispatch({ type: 'remove', id }),
   };
   popUp(from, streamMenu(state, stream, tiles.get(id), actions));
@@ -1038,8 +1049,10 @@ function run(command: Command, from: number): boolean {
       dispatch({ type: 'buttons', buttons: command.buttons });
       return true;
     case 'toggleFavourite':
+      toggleFavourite(String(command.url));
+      return true;
     case 'forgetSite':
-      dispatch({ type: command.type, url: String(command.url) });
+      dispatch({ type: 'forgetSite', url: String(command.url) });
       return true;
     case 'arranging':
       setArranging(command.on === true, from);

@@ -1,4 +1,5 @@
 import { app, Menu, type MenuItemConstructorOptions } from 'electron';
+import { whyNoStar } from '../shared/practice';
 import {
   type AppState,
   heard,
@@ -9,7 +10,7 @@ import {
   type SoundMode,
   type Stream,
 } from '../shared/state';
-import { hostOf } from '../shared/url';
+import { hostOf, siteOf } from '../shared/url';
 import { percent, QUIET_VOLUMES, VOLUMES } from '../shared/volume';
 import type { Tile } from './tile';
 
@@ -180,6 +181,7 @@ export interface StreamActions {
   reload(): void;
   toggleFill(): void;
   toggleAds(): void;
+  toggleFavourite(): void;
   remove(): void;
 }
 
@@ -212,6 +214,14 @@ export function streamMenu(
         : `Volume: ${stream.muted ? 'Muted' : percent(heard(state, stream))}`,
       enabled: !isSilenced(state, stream),
       submenu: volumes(VOLUMES, heard(state, stream), actions.setVolume),
+    },
+    {
+      ...tick(
+        `Keep ${host} as a Favourite`,
+        state.favourites.includes(siteOf(stream.url) ?? ''),
+        actions.toggleFavourite,
+      ),
+      enabled: whyNoStar(state, stream.url) === null,
     },
     tick('Show the Whole Page', !stream.fill, actions.toggleFill),
     tick('Block Adverts', stream.blockAds, actions.toggleAds),

@@ -51,13 +51,18 @@ body {
   text-align: center;
 }
 /* Smaller streams have no room for the bar, and the smallest none for the number. */
-@media (max-width: 220px) {
+@media (max-width: 250px) {
   #volume {
     display: none;
   }
 }
-@media (max-width: 170px) {
+@media (max-width: 200px) {
   #percent {
+    display: none;
+  }
+}
+@media (max-width: 170px) {
+  .star {
     display: none;
   }
 }

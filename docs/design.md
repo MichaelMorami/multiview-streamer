@@ -120,6 +120,8 @@ view of its own above the streams, because it can lie over them.
   still sees some of those visited last. There are at most 50 favourites and 30 visited sites: nobody browses more than
   that, and typing is quicker long before. The box is under **+** and not in the new stream's place, because nobody
   can tell where that will be, and going there costs another move of the hand.
+- **The star** for a site is also on its stream, where the user sees whether the site is any good. Going back to **+** for it would
+  cost three more clicks. The stream's menu has it too, for pages shown whole and for the smallest streams.
 - **The start page** fills a screen without streams. Its field has the keyboard at once and stays in its place while the
   sites under it change.
 - **Saved icons** (`looks.ts`) are those that a site's own page gave when it was last open, so showing the list asks no
@@ -148,7 +150,7 @@ moves up when the menu bar leaves.
 **On Windows and Linux** the window keeps the system's title bar, and Alt shows the menu bar, which costs no room
 otherwise.
 
-`corner.ts` puts back, forward, mute, the volume bar, reload and the menu on the stream under the pointer, until the pointer has rested for two
+`corner.ts` puts back, forward, mute, the volume bar, a star for the site, reload and the menu on the stream under the pointer, until the pointer has rested for two
 seconds. A stream that shows its whole page gets none, because sites have their own buttons there.
 
 Back and forward are grey while there is no page to go to. They are in the stream's menu too, and a stream that failed
