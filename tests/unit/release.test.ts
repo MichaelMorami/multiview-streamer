@@ -47,13 +47,23 @@ it('has something short to tell users about this version', () => {
   for (const point of points) expect(point).toMatch(/^(New|Better|Fixed): [^*`[\]]{1,120}$/);
 });
 
+it('keeps notes only for stable versions, the last alpha or beta and what comes next', () => {
+  const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
+  const headings = readFileSync('CHANGELOG.md', 'utf8').match(/^## .*/gm) ?? [];
+  const names = headings.map((heading) => /^## \[(.+?)\]/.exec(heading)?.[1] ?? heading);
+  expect(names).toContain(version);
+  const others = names.filter((name) => name !== version && name !== 'Unreleased');
+  expect(others.filter((name) => !/^\d+\.\d+\.\d+$/.test(name))).toEqual([]);
+});
+
 // It runs only on a Mac, and Linux is close enough.
 describe.skipIf(process.platform === 'win32')('publishing', { timeout: 60_000 }, () => {
   const git = (...args: string[]) =>
     execFileSync('git', args, { cwd: at('repo'), encoding: 'utf8', stdio: 'pipe' }).trim();
-  const commit = (version: string, subject: string) => {
+  const commit = (version: string, subject: string, unreleased = '') => {
     write('repo/package.json', JSON.stringify({ version }));
-    write('repo/CHANGELOG.md', `## [${version}]\n\n### In short\n\n- What\n  ${subject} does\n`);
+    const notes = `## [${version}]\n\n### In short\n\n- What\n  ${subject} does\n`;
+    write('repo/CHANGELOG.md', `## [Unreleased]\n\n${unreleased}\n${notes}`);
     write(`repo/${subject}`, '');
     git('add', '--all');
     git('commit', '--quiet', '-m', subject);
@@ -147,6 +157,50 @@ describe.skipIf(process.platform === 'win32')('publishing', { timeout: 60_000 },
     expect(output.trim()).toMatch(
       /failed once and then passed.*\n {2}v0\.7\.0-alpha\.3: a\.ts › b$/,
     );
+  });
+
+  it('leaves out what was merged after a version for the next one', () => {
+    commit('0.7.0-alpha.1', 'more', '- More');
+    expect(release().output).toContain('nothing to publish');
+    commit('0.7.0-alpha.2', 'cut');
+    commit('0.7.0-alpha.2', 'late-fix');
+    const wanted = git('rev-parse', 'HEAD');
+    commit('0.7.0-alpha.2', 'next-feature', '- Next feature');
+    commit('0.7.0-alpha.2', 'another-one', '- Next feature\n- Another one');
+    const { status, output } = release();
+    expect(status).toBe(0);
+    expect(output).toContain('late-fix');
+    expect(output).not.toContain('next-feature');
+    expect(published()).toContain(`v0.7.0-alpha.2 ${wanted} `);
+  });
+
+  it('refuses a version that forgets notes under "Unreleased"', () => {
+    commit('0.7.0-alpha.2', 'cut', '- Forgotten');
+    expect(release().output).toContain('v0.7.0-alpha.2 leaves notes under "Unreleased"');
+    expect(published()).not.toContain('alpha.2');
+  });
+
+  it('can use a number that was taken back before it was published', () => {
+    commit('0.7.0-alpha.2', 'too-early');
+    commit('0.7.0-alpha.3', 'too-early-again');
+    commit('0.7.0-alpha.1', 'taken-back', '- More');
+    expect(release().output).toContain('nothing to publish');
+    expect(release('0.7.0-alpha.3').output).toContain('nothing to publish');
+    commit('0.7.0-alpha.2', 'cut');
+    expect(release('0.7.0-alpha.2').status).toBe(0);
+    expect(published().trim().split('\n')).toHaveLength(1);
+    expect(published()).toContain(`v0.7.0-alpha.2 ${git('rev-parse', 'HEAD')} `);
+  });
+
+  it('says when a sprint ends without a beta, but not for a fix', () => {
+    commit('0.7.0', 'done');
+    expect(release().output).toContain('v0.7.0 was never out as a beta');
+    commit('0.7.1', 'fix');
+    expect(release().output).not.toContain('beta');
+    commit('0.8.0-beta.1', 'next');
+    expect(release().output).not.toContain('never out');
+    commit('0.8.0', 'next-done');
+    expect(release().output).not.toContain('never out');
   });
 
   it('publishes nothing from a fix branch unless its version is named', () => {
