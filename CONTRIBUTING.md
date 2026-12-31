@@ -17,20 +17,42 @@ Commit subjects follow [Conventional Commits](https://www.conventionalcommits.or
 
 Every issue is in the [project](https://github.com/MichaelMorami?tab=projects) and has these:
 
-| Field         | When                         | What                                                                                         |
-| ------------- | ---------------------------- | -------------------------------------------------------------------------------------------- |
-| Type          | When it is opened            | Bug: something broken. Feature: something users get. Task: the rest, such as research        |
-| Label         | When it is opened            | One or two: what it is about                                                                 |
-| Relationships | When it is opened, if any    | Parent: part of a larger issue. Blocked by: cannot be finished before another one            |
-| Estimate      | Before it goes into a sprint | Its size in points: 1, 2, 3, 5 or 8                                                          |
-| Milestone     | When it goes into a sprint   | The version that the sprint ends as. Ideas that nobody has planned have none                 |
-| Minutes       | When it is closed            | The `Work-Seconds` of its commits, in minutes. If a commit serves several issues, split them |
+| Field         | When                         | What                                                                                  |
+| ------------- | ---------------------------- | ------------------------------------------------------------------------------------- |
+| Type          | When it is opened            | Bug: something broken. Feature: something users get. Task: the rest, such as research |
+| Label         | When it is opened            | One or two: what it is about                                                          |
+| Relationships | When it is opened, if any    | Parent: part of a larger issue. Blocked by: cannot be finished before another one     |
+| Estimate      | Before it goes into a sprint | Its size in points, from the table below                                              |
+| Milestone     | When it goes into a sprint   | The version that the sprint ends as. Ideas that nobody has planned have none          |
+| Minutes       | After the sprint             | The time it took, breaks left out. A script fills it in                               |
 
-Points compare issues with each other: a 2 is about twice the work of a 1. An 8 is a lot for one issue, so split anything larger.
-Do not change an estimate once the work has begun, or it says nothing about how well we estimate.
+A pull request names its issue with `Closes #1`, or with `Part of #1` if more is to come. The time is measured from that.
 
-`npm run velocity` prints the points and minutes of every sprint. Our sprints differ in length, so plan the next one by the points
-of the last few, and look at the minutes per point to see whether the estimates hold. Estimates up to 0.7.0 were made afterwards.
+**A point is about 15 minutes of our time**, reading, testing and thinking included:
+
+| Points | Time         | Finished issues of that size                                               |
+| ------ | ------------ | -------------------------------------------------------------------------- |
+| 1      | 15 minutes   | Favourite sites (#5), swapping streams (#3)                                |
+| 2      | half an hour | Greyed out buttons (#88), site icons (#93), a YouTube fix (#120)           |
+| 3      | 45 minutes   | Full-height columns (#42), volume for each stream (#7)                     |
+| 5      | 1¼ hours     | Stats panel (#40), several screens (#37), back and forward (#80)           |
+| 8      | 2 hours      | Windows and Linux (#13), the toolbar redesign (#48). Split anything larger |
+
+`node scripts/planning.mjs time` measures finished issues from the times of their commits, comments and pull requests. A silence of more
+than 30 minutes is a break. It counts as 10 minutes, for getting back into it, and so does the last look after the merge. So it does not
+matter if an issue rests for a week. It is an estimate: a conversation that left no trace on GitHub is not in it, and two issues that were
+worked on at the same time both count in full.
+
+**After every sprint:**
+
+1. Run `node scripts/planning.mjs time --save`, which fills in the minutes, and `npm run velocity`.
+2. Look at "took / estimate". At 1.3, issues took 30% longer than planned. If two sprints in a row are off in the same direction by more
+   than 20%, correct the estimates of the open issues by that much, and change the examples above. The 15 minutes stay, so that sprints
+   can be compared.
+3. Plan the next sprint with no more points than were done in the last ones. To get a date, divide the hours by those you have in a week.
+
+Do not change an estimate once the work has begun, or it says nothing about how well we estimate. Issues finished before
+2026-12-31 have minutes, and no estimate, because nobody made one.
 
 `node scripts/planning.mjs setup` makes the fields and the project, and adds issues that are missing there. The owner runs it.
 
