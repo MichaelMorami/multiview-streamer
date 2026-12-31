@@ -192,15 +192,39 @@ describe.skipIf(process.platform === 'win32')('publishing', { timeout: 60_000 },
     expect(published()).toContain(`v0.7.0-alpha.2 ${git('rev-parse', 'HEAD')} `);
   });
 
-  it('says when a sprint ends without a beta, but not for a fix', () => {
+  it('says which steps a sprint skipped before its stable version, but not for a fix', () => {
     commit('0.7.0', 'done');
-    expect(release().output).toContain('v0.7.0 was never out as a beta');
+    const { output } = release();
+    expect(output).toContain('v0.7.0 was never out as a beta');
+    expect(output).toContain('v0.7.0 was never out as a release candidate');
     commit('0.7.1', 'fix');
-    expect(release().output).not.toContain('beta');
-    commit('0.8.0-beta', 'next');
-    expect(release().output).not.toContain('never out');
-    commit('0.8.0', 'next-done');
-    expect(release().output).not.toContain('never out');
+    expect(release().output).not.toContain('NOTE: v');
+  });
+
+  it('says when a stable version is not the same app as its last candidate', () => {
+    const cut = (version: string) => {
+      write('repo/package.json', JSON.stringify({ name: 'app', version }, null, 2));
+      write('repo/CHANGELOG.md', `## [${version}]\n\n### In short\n\n- New: Things\n`);
+      git('commit', '--quiet', '--all', '-m', `cut ${version}`);
+      git('push', '--quiet', 'origin', 'HEAD');
+      return release();
+    };
+    cut('0.8.0-beta.1');
+    expect(cut('0.8.0-rc.1').status).toBe(0);
+    const same = cut('0.8.0');
+    expect(same.status).toBe(0);
+    expect(same.output).not.toContain('NOTE: v');
+
+    cut('0.9.0-beta.1');
+    cut('0.9.0-rc.1');
+    write('repo/feature', 'changed after the candidate');
+    expect(cut('0.9.0').output).toContain('v0.9.0 is not the same app as v0.9.0-rc.1');
+  });
+
+  it.each(['0.8.0-preview.1', '0.8.0-alpha'])('refuses %s', (version) => {
+    commit(version, 'odd');
+    expect(release().output).toContain(`${version} is not a version like`);
+    expect(published()).toBe('');
   });
 
   it('publishes nothing from a fix branch unless its version is named', () => {
@@ -289,8 +313,8 @@ describe('with a fix to the stable version beside alphas', () => {
   it.skipIf(process.platform === 'win32').each([
     ['the newest version', tags, '', '0.7.0-alpha.10'],
     ['a stable version over its betas', ['0.6.0-beta.1', '0.6.0'], '', '0.6.0'],
-    ['a second alpha over the first', ['0.8.0-alpha', '0.8.0-alpha.2'], '', '0.8.0-alpha.2'],
-    ['a beta over the alphas', ['0.8.0-beta', '0.8.0-alpha.2'], '', '0.8.0-beta'],
+    ['a candidate over the betas', ['0.8.0-rc.1', '0.8.0-beta.2'], '', '0.8.0-rc.1'],
+    ['a stable version over its candidates', ['0.8.0-rc.2', '0.8.0'], '', '0.8.0'],
     ['the version that is named', tags, '0.6.0', '0.6.0'],
   ])('the install command takes %s', (_, versions, wanted, expected) => {
     const releases = versions.map((version) => ({

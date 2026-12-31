@@ -5,7 +5,7 @@ export function isVersion(text: unknown): text is string {
   return typeof text === 'string' && text.length <= 64 && VERSION.test(text);
 }
 
-/** An alpha or a beta. */
+/** An alpha, a beta or a release candidate. */
 export function isPreview(version: string): boolean {
   return version.includes('-');
 }

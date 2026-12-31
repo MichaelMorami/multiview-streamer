@@ -135,7 +135,7 @@ release() {
 
   # The work log reads the tag, so make it here first. Publishing creates it on GitHub.
   git tag --force "$tag" "$commit" >/dev/null
-  # An alpha or beta must not become the "latest release" that the README links to.
+  # An alpha, beta or candidate must not become the "latest release" that the README links to.
   # Neither must a stable version that is older than the newest one.
   case $version in
     *-*) flags=(--prerelease) ;;
@@ -191,6 +191,8 @@ done
 [ "${#chosen[@]}" -gt 0 ] || fail "nothing to publish${only:+: $only is already out or not on $branch}."
 
 for i in "${chosen[@]}"; do
+  [[ ${versions[$i]} =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[1-9][0-9]*)?$ ]] ||
+    fail "${versions[$i]} is not a version like 0.8.0, 0.8.0-alpha.1, 0.8.0-beta.1 or 0.8.0-rc.1. See \"Releases\" in CONTRIBUTING.md."
   if has_unreleased "${commits[$i]}"; then
     fail "v${versions[$i]} leaves notes under \"Unreleased\" in CHANGELOG.md. Move them into its section first."
   fi
@@ -207,6 +209,27 @@ one: npm run release <version>"
   fi
 done
 
+# Whether two commits hold the same app, apart from its version.
+same_app() {
+  local versions
+  git diff --quiet "$1" "$2" -- . ':!*.md' ':!docs' ':!package.json' ':!package-lock.json' || return 1
+  versions=$(git diff --unified=0 "$1" "$2" -- package.json package-lock.json | grep '^[-+] ' | grep -v '^[-+] *"version": ') || true
+  [ -z "$versions" ]
+}
+# What a stable version skipped on its way. A patch may be urgent.
+skipped_steps() {
+  local version=$1 candidate
+  [[ $version = *.0 ]] || return 0
+  grep -qF "refs/tags/v$version-beta." <<< "$published" ||
+    echo "NOTE: v$version was never out as a beta, so nobody has tried it in real life."
+  candidate=$(grep -oE "refs/tags/v$version-rc\.[0-9]+$" <<< "$published" | sed 's|.*/||' | sort -V | tail -1) || true
+  if [ -z "$candidate" ]; then
+    echo "NOTE: v$version was never out as a release candidate."
+  elif ! same_app "$candidate" "$2"; then
+    echo "NOTE: v$version is not the same app as $candidate. Another candidate would test the difference first."
+  fi
+}
+
 # Installed apps trust whatever is signed here, so somebody has to look at what that is. What is shown
 # is what gets built, even if $branch changes in the meantime.
 for i in "${chosen[@]}"; do
@@ -216,9 +239,7 @@ for i in "${chosen[@]}"; do
   fi
   echo "v${versions[$i]} has these changes${previous:+ since $previous}:"
   git --no-pager log --no-merges --format='  %h %an: %s' "$since${commits[$i]}"
-  if [[ ${versions[$i]} = *.0 ]] && ! grep -qF "refs/tags/v${versions[$i]}-beta" <<< "$published"; then
-    echo "NOTE: v${versions[$i]} was never out as a beta, so nobody has tried it in real life."
-  fi
+  skipped_steps "${versions[$i]}" "${commits[$i]}"
 done
 if [ -t 0 ]; then
   read -r -p 'Test, sign and publish this? [y/N] ' answer
