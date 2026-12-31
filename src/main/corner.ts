@@ -3,8 +3,8 @@ import { contains, type Rect } from '../shared/layout';
 import { appPage, type PageHost } from './page';
 
 const HEIGHT = 30;
-/** With everything, without the volume bar, also without its number, and also without the star. See src/ui/corner.css. */
-const WIDTHS = [286, 212, 178, 152] as const;
+/** With everything, with a shorter volume bar, without the bar, also without its number, and also without the star. See src/ui/corner.css. */
+const WIDTHS = [286, 260, 212, 178, 152] as const;
 const GAP = 8;
 /** They leave when the pointer has not moved for this long, as the controls of players do. */
 const IDLE_MS = 2_000;
@@ -51,7 +51,7 @@ export class Corner {
       under && (stay || this.held || onButtons || now - this.movedAt < IDLE_MS) ? under : null;
     if (wanted) {
       const { x, y, width } = wanted.rect;
-      const own = WIDTHS.find((w) => w + 2 * GAP <= width) ?? WIDTHS[3];
+      const own = WIDTHS.find((w) => w + 2 * GAP <= width) ?? WIDTHS[4];
       const next = { x: x + width - own - GAP, y: y + GAP, width: own, height: HEIGHT };
       if (next.x !== rect.x || next.y !== rect.y || next.width !== rect.width || !this.stream)
         this.view.setBounds(next);

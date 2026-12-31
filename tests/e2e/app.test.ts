@@ -620,6 +620,12 @@ test('changes the volume of one stream with the bar, the wheel and the menu', as
 }) => {
   await mv.add(site.other);
   await mv.add(site.match);
+  // As on a small screen, where the bar has just enough room on the small stream.
+  await mv.app.evaluate(({ BrowserWindow }) => {
+    for (const window of BrowserWindow.getAllWindows())
+      window.setContentBounds({ x: 0, y: 0, width: 1008, height: 690 });
+  });
+  await expect.poll(async () => (await mv.snapshot()).stage.width).toBe(1008);
   const [main = '', id = ''] = (await mv.snapshot()).state.streams.map((s) => s.id);
   const volume = () => mv.inFrame<number>('/player', `document.querySelector('video').volume`);
   const stream = async () => (await mv.snapshot()).state.streams.find((s) => s.id === id);
