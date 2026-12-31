@@ -2,6 +2,7 @@ import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { isLocalAddress, literalAddress } from '../../src/shared/address';
 import { barRect, besideBar, parseBar } from '../../src/shared/bar';
+import { CHANNELS } from '../../src/shared/channel';
 import { listedSite, packSites } from '../../src/shared/danger';
 import { fromEdge } from '../../src/shared/edge';
 import { focusLayout, gridLayout, type Rect } from '../../src/shared/layout';
@@ -149,16 +150,20 @@ describe('updates', () => {
       { requiredKeys: [] },
     );
     const list = fc.oneof(fc.array(fc.oneof(release, fc.jsonValue())), fc.jsonValue());
-    return always(fc.tuple(list, version, fc.boolean()), ([answer, current, previews]) => {
-      const newest = newestRelease(answer, current, previews);
-      if (newest === null) return;
-      expect(compareVersions(newest, current)).toBeGreaterThan(0);
-      if (!previews) expect(newest).not.toContain('-');
-      const offered = (answer as { tag_name?: unknown; draft?: unknown; assets?: unknown }[]).some(
-        (r) => r?.tag_name === `v${newest}` && !r.draft && Array.isArray(r.assets),
-      );
-      expect(offered).toBe(true);
-    });
+    return always(
+      fc.tuple(list, version, fc.constantFrom(...CHANNELS)),
+      ([answer, current, channel]) => {
+        const newest = newestRelease(answer, current, channel);
+        if (newest === null) return;
+        expect(compareVersions(newest, current)).toBeGreaterThan(0);
+        if (channel === 'stable') expect(newest).not.toContain('-');
+        if (channel === 'beta') expect(newest).not.toContain('-alpha');
+        const offered = (
+          answer as { tag_name?: unknown; draft?: unknown; assets?: unknown }[]
+        ).some((r) => r?.tag_name === `v${newest}` && !r.draft && Array.isArray(r.assets));
+        expect(offered).toBe(true);
+      },
+    );
   });
 
   it('have a description that is refused, or safe to use as it is', () => {

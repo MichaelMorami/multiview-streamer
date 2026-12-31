@@ -1,4 +1,5 @@
 import { app, Menu, type MenuItemConstructorOptions } from 'electron';
+import type { Channel } from '../shared/channel';
 import { type AppState, isCustom, SOUND_MODES, SOUND_NAMES, type SoundMode } from '../shared/state';
 import { percent, QUIET_VOLUMES } from '../shared/volume';
 
@@ -25,18 +26,32 @@ export interface MenuActions {
   distrustAll(): void;
   tour(): void;
   /** Left out when this copy cannot update itself. */
-  updates?: { check(): void; previews: boolean; setPreviews(on: boolean): void };
+  updates?: {
+    check(): void;
+    channel: Channel;
+    channels: Channel[];
+    choose(channel: Channel): void;
+  };
 }
+
+const CHANNEL_NAMES: Record<Channel, string> = {
+  stable: 'Stable',
+  beta: 'Beta (Less Tested)',
+  alpha: 'Alpha (Unfinished)',
+};
 
 function updateItems(updates: MenuActions['updates']): MenuItemConstructorOptions[] {
   if (!updates) return [];
   return [
     { label: 'Check for Updates…', click: updates.check },
     {
-      label: 'Include Alpha and Beta Versions',
-      type: 'checkbox',
-      checked: updates.previews,
-      click: (item) => updates.setPreviews(item.checked),
+      label: 'Versions to Get',
+      submenu: updates.channels.map((channel) => ({
+        label: CHANNEL_NAMES[channel],
+        type: 'radio',
+        checked: channel === updates.channel,
+        click: () => updates.choose(channel),
+      })),
     },
   ];
 }

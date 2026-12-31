@@ -21,6 +21,7 @@ import {
   type WebPreferences,
 } from 'electron';
 import { type BarSettings, barWidth, menuCover } from '../shared/bar';
+import { CHANNELS, type Channel, channelOf } from '../shared/channel';
 import { columnHeightsAt, columnWidthAt, sideAt } from '../shared/drop';
 import { brandHeader, plainUserAgent, withHints } from '../shared/identity';
 import type { Command, Goal, Snapshot, TileConfig } from '../shared/ipc';
@@ -51,7 +52,6 @@ import {
 import { belowStrip } from '../shared/stream-bar';
 import { follow, onward, partOf, type Tour, type TourEvent } from '../shared/tour';
 import { parseStreamUrl } from '../shared/url';
-import { isPreview } from '../shared/version';
 import { Scrolling } from '../shared/volume';
 import { AdBlocker } from './adblock';
 import { Toolbar } from './bar';
@@ -116,7 +116,7 @@ interface Pane {
 /** What the user decides during the tour that is not about the practice matches. */
 const LASTING = new Set<Action['type']>([
   ...(['bar', 'pin', 'moveButton', 'toggleFavourite', 'forgetSite'] as const),
-  ...(['previews', 'trust', 'distrustAll'] as const),
+  ...(['channel', 'trust', 'distrustAll'] as const),
 ]);
 
 /** The app's window, then one for each other screen in use. A stream's screen is an index in here. */
@@ -1209,7 +1209,7 @@ function createUpdater(): Updater | undefined {
     arch: app.runningUnderARM64Translation ? 'arm64' : process.arch,
     system: process.getSystemVersion(),
     bundle: platform === 'darwin' ? resolve(exe, '../../..') : dirname(exe),
-    previews: () => state.previews ?? isPreview(app.getVersion()),
+    channel: () => state.channel,
     changed: publish,
   });
 }
@@ -1247,6 +1247,15 @@ async function tell(message: string, detail = '', buttons = ['OK']): Promise<num
   return response;
 }
 
+function aboutChannel(): string {
+  const version = app.getVersion();
+  const name = `MultiView Streamer ${version}`;
+  if (state.channel !== 'stable')
+    return `${name}\n\nYou get ${state.channel} versions. To change that, choose Versions to Get in the menu.`;
+  if (channelOf(version) === 'stable') return name;
+  return `${name}\n\nYou chose stable versions. The next one that is newer than this will be offered to you.`;
+}
+
 async function checkForUpdates(): Promise<void> {
   if (!updater) return;
   const known = await updater.check();
@@ -1257,7 +1266,7 @@ async function checkForUpdates(): Promise<void> {
       'GitHub could not be reached, or its answer was not right. Try again later.',
     );
   } else if (!info) {
-    await tell('You have the newest version', `MultiView Streamer ${app.getVersion()}`);
+    await tell('You have the newest version', aboutChannel());
   } else if (info.status === 'blocked') {
     update();
   } else if (info.status === 'downloading') {
@@ -1457,9 +1466,15 @@ function installMenu(): void {
   };
   const updates = updater && {
     check: () => void checkForUpdates(),
-    previews: state.previews ?? isPreview(app.getVersion()),
-    setPreviews: (on: boolean) => {
-      dispatch({ type: 'previews', on });
+    channel: state.channel,
+    // Alphas are not on offer to everyone. While one runs, a tester can still change their mind.
+    channels: CHANNELS.filter(
+      (channel) =>
+        channel !== 'alpha' || [state.channel, channelOf(app.getVersion())].includes('alpha'),
+    ),
+    choose: (channel: Channel) => {
+      dispatch({ type: 'channel', channel });
+      installMenu();
       void updater?.check();
     },
   };
@@ -1536,9 +1551,7 @@ if (app.requestSingleInstanceLock()) {
     streamSession = createStreamSession();
     registerIpc();
     updater = createUpdater();
-    // Who tries out alphas goes on getting them after a stable version.
-    if (updater && state.previews === null && isPreview(app.getVersion()))
-      dispatch({ type: 'previews', on: true });
+    if (updater) dispatch({ type: 'ran', version: app.getVersion() });
     installMenu();
     createWindow();
     void updater?.start();

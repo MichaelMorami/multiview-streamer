@@ -1,4 +1,5 @@
-import { compareVersions, isPreview, isVersion } from './version';
+import { type Channel, gets } from './channel';
+import { compareVersions, isVersion } from './version';
 
 export const NEWS_KINDS = ['New', 'Better', 'Fixed'] as const;
 
@@ -51,12 +52,12 @@ export function buildFor(manifest: Manifest, platform: string): Build | null {
 }
 
 /** From GitHub's list of releases, the newest version that this copy may be offered. */
-export function newestRelease(list: unknown, current: string, previews: boolean): string | null {
+export function newestRelease(list: unknown, current: string, channel: Channel): string | null {
   const versions = (Array.isArray(list) ? list : []).flatMap((release) => {
     const { tag_name, draft, assets } = (release ?? {}) as Record<string, unknown>;
     const version = typeof tag_name === 'string' ? tag_name.replace(/^v/, '') : '';
     const signed = Array.isArray(assets) && assets.some((a) => a?.name === MANIFEST);
-    if (draft || !signed || !isVersion(version) || (isPreview(version) && !previews)) return [];
+    if (draft || !signed || !gets(channel, version)) return [];
     return compareVersions(version, current) > 0 ? [version] : [];
   });
   return versions.sort(compareVersions).at(-1) ?? null;

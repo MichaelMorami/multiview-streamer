@@ -4,6 +4,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com), plus a sectio
 
 ## [Unreleased]
 
+### In short
+
+- New: You choose which versions you get: stable ones, or betas too. Alphas no longer come along with betas
+
+### Changed
+
+- **Versions to Get**, in the menu with **Check for Updates…**, takes the place of "Include Alpha and Beta Versions". It has **Stable**,
+  which everyone starts with, and **Beta**. Whoever had the old switch on now gets betas, and no more alphas.
+- **Alphas are for testers.** Installing one makes you a tester, and later ones then come through the **Update** button. The menu shows that
+  you get alphas, and there you can go back to stable versions or betas.
+- An update that was already downloaded is dropped if you choose versions that leave it out.
+
 ## [0.7.0-alpha.4] - 2026-12-31
 
 Compared with 0.6.2:

@@ -304,9 +304,9 @@ describe('with a fix to the stable version beside alphas', () => {
   }));
 
   it('the app offers the fix to stable users, and never an older version to alpha users', () => {
-    expect(newestRelease(list, '0.6.0', false)).toBe('0.6.1');
-    expect(newestRelease(list, '0.7.0-alpha.9', true)).toBe('0.7.0-alpha.10');
-    expect(newestRelease(list, '0.7.0-alpha.10', true)).toBeNull();
+    expect(newestRelease(list, '0.6.0', 'stable')).toBe('0.6.1');
+    expect(newestRelease(list, '0.7.0-alpha.9', 'alpha')).toBe('0.7.0-alpha.10');
+    expect(newestRelease(list, '0.7.0-alpha.10', 'alpha')).toBeNull();
   });
 
   // It is a script for the Mac, but finding the version works anywhere that has Perl.

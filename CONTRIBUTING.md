@@ -45,7 +45,7 @@ One of each is the rule, so it is `0.8.0-alpha.1`, `0.8.0-beta.1`, `0.8.0-rc.1` 
 the first was too broken to use. To try a single piece, use a copy of its branch, not an alpha.
 
 If somebody ever needs a feature early, that is a **preview**, and not an alpha. There was none yet, and the release script refuses
-them: installed apps would take `0.8.0-preview.1` for newer than the beta and offer it to everyone who tries out betas. So
+them: apps up to 0.7.0-alpha.4 would take `0.8.0-preview.1` for newer than the beta and offer it to everyone who tries out betas. So
 settle first how it gets to the one who needs it.
 
 Versions follow [Semantic Versioning](https://semver.org):
@@ -104,7 +104,9 @@ The script then:
   candidate.
 - `npm run test:install` repeats step 3, for the newest stable version or the one you name.
 
-GitHub shows alphas, betas and release candidates as pre-releases.
+GitHub shows alphas, betas and release candidates as pre-releases. Installed apps offer betas and candidates only to those who chose
+them in the menu, and alphas only to testers. To make someone a tester, send them the link to the alpha's page, and nothing else is
+needed: whoever installs an alpha gets the next ones as updates. Do not link to alphas in public.
 
 ### An urgent fix
 

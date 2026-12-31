@@ -351,8 +351,16 @@ a package takes an administrator, so the app only opens the download page. `upda
 where versions up to 0.5.0 look, and everything else under `systems`. That includes a `.tar.xz` for macOS, which is about a
 quarter smaller than the zip and is what newer versions download.
 
-Stable versions offer only stable ones, so a fix such as 0.6.1 reaches their users while 0.7 is still in alpha. An alpha or beta turns on "Include Alpha and Beta Versions"
-in the app menu, which stays on until the user turns it off. A version for a newer macOS than the user has is not
+**Who gets what** (`channel.ts`). Everyone starts with stable versions, so a fix such as 0.6.1 reaches them while 0.7 is
+still in alpha. "Versions to Get" in the menu adds betas and release candidates. Alphas are not on offer there: a tester
+joins by installing one from a link, and gets the later ones, and everything else, through the Update button. Only then does the menu
+show "Alpha", with "Stable" and "Beta" to leave. The app notes which version ran last. If a new one is less
+finished than what the user gets, it was installed by hand, and that counts as joining; otherwise leaving would not outlast
+the next start. A choice holds until the user makes another, also across stable versions. An update that was already downloaded
+is thrown away if the new choice leaves it out. Versions up to 0.7.0-alpha.4 had one switch for alphas and betas, and it now
+means betas.
+
+A version for a newer macOS than the user has is not
 offered. A copy that its user cannot change, such as one in `/Applications` without admin rights, says how to
 install one that updates itself. Builds without a key, such as `npm start`, do not look for updates.
 

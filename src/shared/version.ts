@@ -5,11 +5,6 @@ export function isVersion(text: unknown): text is string {
   return typeof text === 'string' && text.length <= 64 && VERSION.test(text);
 }
 
-/** An alpha, a beta or a release candidate. */
-export function isPreview(version: string): boolean {
-  return version.includes('-');
-}
-
 function comparePart(a: string, b: string): number {
   const [numberA, numberB] = [/^\d+$/.test(a), /^\d+$/.test(b)];
   if (numberA && numberB) return Number(a) - Number(b);
