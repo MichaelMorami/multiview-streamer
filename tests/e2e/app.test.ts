@@ -1633,12 +1633,15 @@ test('says what is new when the pointer rests on the sign beside Update, and mar
 
   await untilDone(async () => {
     await mv.bar.mouse.move(100, 5);
-    await info.hover();
+    await info.hover({ timeout: 2_000 });
     await expect(news).toBeVisible({ timeout: 1_000 });
-    // A real pointer would tremble too. One move is not enough: when the list opens, Windows may report the test
-    // machine's own pointer a moment later, beside the list.
+    // When the list opens, Windows may report the test machine's own pointer, which is beside the list, and that
+    // closes it. So this one keeps moving, as a hand does. It does not use hover(), which would wait for a list
+    // that has closed instead of letting this start over.
     for (const x of [20, 24, 20, 24, 20]) {
-      await news.hover({ position: { x, y: 20 } });
+      const box = await news.boundingBox({ timeout: 1_000 });
+      if (!box) throw new Error('The list has closed');
+      await mv.bar.mouse.move(box.x + x, box.y + 20);
       await mv.ui.waitForTimeout(100);
     }
     await expect(news).toBeVisible({ timeout: 100 });
