@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com), plus a sectio
 
 ## [Unreleased]
 
+## [0.7.0-alpha.4] - 2026-12-31
+
+Compared with 0.6.2:
+
 ### In short
 
 - New: The start page shows your sites as large icons. One click opens one, or type a part of its name
@@ -12,6 +16,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com), plus a sectio
 - New: A page shown whole has a strip above it with back, forward and its address, which you can change
 - Better: The menu of a stream is smaller, with icons, a volume bar and pins that choose the buttons of all streams
 - Better: Buttons that you unpin and pin again come back to their old place, and those of streams can be dragged too
+- New: Each tab shows the icon of its site, so you find a stream without reading
+- New: Every stream has its own volume. Scroll while the pointer is on it, or drag the bar in its corner
+- New: Under Sound, you choose how loud the quiet streams play beside the main one
+- New: The "i" in the Update button shows what is new in a version, before you get it
+- New: If you hide the toolbar, its mark at the edge turns green while a new version waits
 - Fixed: YouTube no longer turns black when you go back to a list or point at a thumbnail
 - Fixed: FotMob works, and so can other sites that check whether you are human
 
@@ -35,17 +44,33 @@ The format follows [Keep a Changelog](https://keepachangelog.com), plus a sectio
   reorder them, or take one out with a right click.
 - **Buttons make room** for the one that you drag, in the toolbar and on the streams, so you see where it will land.
 - **A button for the whole page** in the corner of each stream.
+- **The icon of the site on every tab**, beside its number, at the top and at the side. The narrow bar at the side shows them too.
+  A site without an icon gets its first letter, in a colour that stays the same.
+- Icons that are too dark for the toolbar get a light background.
+- **A volume for each stream.** Scroll up or down on a stream that shows only its video, or drag the bar in its corner, which
+  also shows the volume in percent. The bar comes with the other buttons there and leaves by itself. A page shown whole has the bar in the
+  strip above it, because scrolling still moves the page there. The stream's menu has it too.
+- **Two volumes that stay with the stream:** one for when it is the main stream, and one for when it is a quiet one. So
+  a second match can be louder than the rest, and a new main stream still plays in full.
+- **How loud the quiet ones are:** 5% to 40% for all of them at once, in the menu under **Sound**. Before, it was always 15%.
+- **The Sound button says "custom"**, with a sign of its own, while a stream plays at a volume that you set by hand.
+- **What is new in a version, before you get it.** Rest the pointer on the **i** at the end of the **Update** button and a list opens. It closes
+  when you move away. A click on the **i** keeps it open until you click elsewhere. Nothing pops up by itself.
+- **The mark of a hidden toolbar turns green** while a new version waits, because the Update button is out of sight there.
 
 ### Changed
 
 - The stream's menu is half as wide. It has icons and a volume bar, and no longer repeats the page's name. Its first line is the site.
 - A button that is taken out of the toolbar keeps its place for when it comes back.
 - The toolbar starts with Layout, Sound, Screens and Arrange, in this order. Buttons that you chose yourself stay as they are.
-- Reload is beside Forward in the corner of a stream. On small streams, the volume's number goes before its bar does.
+- Reload is beside Forward in the corner of a stream.
 - The app remembers the last 30 sites you visited, up from 6.
 - With 50 favourites, the star of other sites is grey and says why.
 - The page that your panel already had is among the visited ones.
 - The button for the panel's own page is gone. A click on the favourite does the same.
+- Picking one of the choices under Sound gives every stream the volume that it says, and forgets those set by hand. Muted
+  streams stay muted.
+- Turning a stream down to nothing mutes it. When you unmute it, it is back at its usual volume.
 
 ### Fixed
 
@@ -59,48 +84,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com), plus a sectio
 - A page keeps the name that it had when you first opened it, even if its title was about one match.
 - Switching to another page in the panel loads it again.
 - A site can still turn the app away. The app never answers a check for humans for you.
-
-## [0.7.0-alpha.3] - 2026-12-30
-
-Compared with 0.6.0:
-
-### In short
-
-- New: Each tab shows the icon of its site, so you find a stream without reading
-- New: Every stream has its own volume. Scroll while the pointer is on it, or drag the bar in its corner
-- New: Under Sound, you choose how loud the quiet streams play beside the main one
-- New: The "i" in the Update button shows what is new in a version, before you get it
-- New: If you hide the toolbar, its mark at the edge turns green while a new version waits
-
-### Added
-
-- **The icon of the site on every tab**, beside its number, at the top and at the side. The narrow bar at the side shows them too.
-  A site without an icon gets its first letter, in a colour that stays the same.
-- Icons that are too dark for the toolbar get a light background.
-- **A volume for each stream.** Scroll up or down on a stream that shows only its video, or drag the bar in its corner, which
-  also shows the volume in percent. The bar comes with the other buttons there and leaves by itself. The stream's menu has steps from 5% to 100%, also for pages
-  shown whole, where scrolling still moves the page.
-- **Two volumes that stay with the stream:** one for when it is the main stream, and one for when it is a quiet one. So
-  a second match can be louder than the rest, and a new main stream still plays in full.
-- **How loud the quiet ones are:** 5% to 40% for all of them at once, in the menu under **Sound**. Before, it was always 15%.
-- **The Sound button says "custom"**, with a sign of its own, while a stream plays at a volume that you set by hand.
-- **What is new in a version, before you get it.** Rest the pointer on the **i** at the end of the **Update** button and a list opens. It closes
-  when you move away. A click on the **i** keeps it open until you click elsewhere. Nothing pops up by itself.
-- **The mark of a hidden toolbar turns green** while a new version waits, because the Update button is out of sight there.
-
-### Changed
-
-- Picking one of the choices under Sound gives every stream the volume that it says, and forgets those set by hand. Muted
-  streams stay muted.
-- Turning a stream down to nothing mutes it. When you unmute it, it is back at its usual volume.
-
-### Broken or limited
-
 - Several streams from one site have the same icon. Their numbers and names still tell them apart.
 - Sound that a page makes without a video or audio element does not follow the volume, only muting.
-- Small streams have no room for the bar, and the smallest none for the percentage. Scrolling and the menu work there too.
+- Small streams have no room for the volume in percent, and the smallest none for the bar. Scrolling and the menu work there too.
 - Scrolling was tested with simulated wheels on Linux, and tried on a Mac, not yet on Windows.
-- The **i** first shows with the update after this one, because the version that you have now does not know it.
+- If you come from 0.6.2 or older, the **i** first shows with the update after this one, because your version does not know it.
 - Copies older than 0.5.0 do not look for new versions, so they cannot tell their users either.
 - The update list was tested by machines on Linux and Windows, not yet by people or on a Mac.
 
