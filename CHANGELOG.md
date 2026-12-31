@@ -2,6 +2,18 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), plus a section on what is broken.
 
+## [0.6.1] - 2026-12-31
+
+### Fixed
+
+- On YouTube, the whole tile could turn black before any video played: after going back from a video to a list, and after
+  the pointer rested on a thumbnail, whose preview the app enlarged.
+- After going back from a video to a list, the app no longer loads the page again because the video is gone.
+
+### Broken or limited
+
+- A video inside a link counts as a preview of another page, and is not enlarged.
+
 ## [0.6.0] - 2026-12-29
 
 Everything from the 0.6.0 alphas, now stable. The app is the same as 0.6.0-alpha.5. Compared with 0.5.0:

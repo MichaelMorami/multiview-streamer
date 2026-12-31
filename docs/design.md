@@ -212,6 +212,9 @@ because players rebuild themselves. The check covers everything around the video
 video to another part of the page when the tile becomes narrow or wide. A different video has to be 1.5 times larger to take over, so
 an advert beside the match does not steal the tile. Turning it off restores the page.
 
+Videos that are not shown do not count, because YouTube keeps the last player hidden behind its lists. Neither do videos
+inside a link: they preview another page, like the ones that play while the pointer rests on a thumbnail.
+
 All of this is done with a user style, which outranks anything the page can write. YouTube, for one, writes its own size
 and place on the video again whenever the tile changes size. The rest is hidden and also clipped, which covers parts
 of the page that no style from outside can reach. Sizes of the rest stay as they were, because sites measure their
