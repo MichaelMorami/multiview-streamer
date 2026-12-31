@@ -121,7 +121,7 @@ const volumes = new WeakMap<HTMLMediaElement, { chosen: number; applied: number 
 const progress = { time: -1, at: 0, moved: false };
 const picture = { pixels: null as Uint8ClampedArray | null, at: 0, dark: false, readable: true };
 /** Whether this page has shown a video, and since when there has been none to show. */
-const presence = { seen: false, missingSince: 0 };
+const presence = { seen: false, missingSince: 0, page: '' };
 let sampler: OffscreenCanvasRenderingContext2D | null = null;
 
 /** All matching elements, including those inside open shadow roots. */
@@ -144,8 +144,18 @@ function isUsable(element: Target): boolean {
     const source = element.contentWindow;
     return !!source && Date.now() - (claims.get(source) ?? 0) < CLAIM_MS;
   }
-  return element.readyState >= 2 && (!element.paused || element.currentTime > 0);
+  return isLoaded(element) && isShown(element) && !isTeaser(element);
 }
+
+/** Whether a video plays, or was paused while it did. */
+const isLoaded = (video: HTMLVideoElement) =>
+  video.readyState >= 2 && (!video.paused || video.currentTime > 0);
+
+/** YouTube keeps the player of the last video, hidden, while it shows a list. Enlarging that gives a black tile. */
+const isShown = (element: Element) => element.getClientRects().length > 0;
+
+/** A video inside a link previews another page, such as those that play when the pointer rests on a thumbnail. */
+const isTeaser = (video: HTMLVideoElement) => !!video.closest('a[href]');
 
 function chooseTarget(): void {
   const current = target && isUsable(target) ? target : null;
@@ -269,12 +279,19 @@ function checkPresence(): void {
   if (target) {
     presence.missingSince = 0;
     if (progress.moved || target instanceof HTMLIFrameElement) presence.seen = true;
+    presence.page = location.href;
     return;
   }
+  // The user went on to a page without a video, on a site that does not load a new document for it.
+  if (presence.page !== location.href) presence.seen = false;
+  // A site that hides a working video shows something else on purpose, such as a list or an advert.
+  const hidden =
+    !showsError() &&
+    find<HTMLVideoElement>('video').some((v) => isLoaded(v) && !v.error && !isShown(v));
   const broken =
     presence.seen || find<HTMLVideoElement>('video').some((video) => video.error) || showsError();
   // While the whole page shows, the user may be logging in or choosing something else to watch.
-  if (!broken || !config.fill) {
+  if (!broken || hidden || !config.fill) {
     presence.missingSince = 0;
     return;
   }
