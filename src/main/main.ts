@@ -21,6 +21,7 @@ import {
 } from 'electron';
 import { type BarSettings, barWidth, menuCover } from '../shared/bar';
 import { columnHeightsAt, columnWidthAt, sideAt } from '../shared/drop';
+import { brandHeader, plainUserAgent, withHints } from '../shared/identity';
 import type { Command, Goal, Snapshot, TileConfig } from '../shared/ipc';
 import { contains, type Rect } from '../shared/layout';
 import { panelRect } from '../shared/panel';
@@ -1129,31 +1130,36 @@ function registerIpc(): void {
   });
 }
 
+/** How the engine names itself to pages, in the form of a header. Only a page can ask it. */
+let ownBrands: Promise<string>;
+
+async function askBrands(contents: WebContents): Promise<string> {
+  const major = process.versions.chrome?.split('.')[0];
+  // Requests of streams wait for this, so it must not take forever.
+  const brands = await Promise.race([
+    contents.executeJavaScript('navigator.userAgentData?.brands').catch(() => null),
+    new Promise((done) => setTimeout(done, 2_000, null)),
+  ]);
+  return brandHeader(brands) ?? `"Chromium";v="${major}"`;
+}
+
 function createStreamSession(): Session {
   const s = session.fromPartition('persist:streams');
   // Except on macOS, the engine otherwise fetches a dictionary from Google, even with the checker off.
   for (const own of [s, session.defaultSession]) own.setSpellCheckerLanguages([]);
-  // Some sites turn away anything that is not plain Chrome, which the engine otherwise is.
-  s.setUserAgent(
-    s
-      .getUserAgent()
-      .replace(/ (?!Chrome|Safari|Mozilla|AppleWebKit)[\w-]+\/[\d.]+(?= (Chrome|Safari))/g, '')
-      // Like Chrome, give only the major version.
-      .replace(/(Chrome\/\d+)[\d.]+/, '$1.0.0.0'),
-  );
-  // Browsers with this engine send these with every secure request, and Electron leaves them out.
-  const major = process.versions.chrome?.split('.')[0];
+  // Browsers with this engine send these with every secure request, and Electron leaves them out of most.
   const platform = { darwin: 'macOS', win32: 'Windows' }[process.platform as string] ?? 'Linux';
-  s.webRequest.onBeforeSendHeaders({ urls: ['https://*/*'] }, ({ requestHeaders }, done) =>
-    done({
-      requestHeaders: {
-        ...requestHeaders,
-        'sec-ch-ua': `"Chromium";v="${major}"`,
-        'sec-ch-ua-mobile': '?0',
-        'sec-ch-ua-platform': `"${platform}"`,
-      },
-    }),
-  );
+  s.webRequest.onBeforeSendHeaders({ urls: ['https://*/*'] }, ({ requestHeaders }, done) => {
+    void ownBrands.then((brands) =>
+      done({
+        requestHeaders: withHints(requestHeaders, {
+          'sec-ch-ua': brands,
+          'sec-ch-ua-mobile': '?0',
+          'sec-ch-ua-platform': `"${platform}"`,
+        }),
+      }),
+    );
+  });
   const adBlocker = new AdBlocker(
     join(app.getPath('userData'), 'advert-rules.bin'),
     process.env.MV_AD_LISTS?.split(' '),
@@ -1239,6 +1245,7 @@ function createWindow(): void {
     keepAwake(false);
   });
   void win.loadFile(join(__dirname, 'index.html'));
+  ownBrands ??= askBrands(win.webContents);
   sync();
   updateScreens();
 }
@@ -1306,6 +1313,11 @@ function installMenu(): void {
 // The taskbar of Windows knows the installed app by this name. It is the appId in electron-builder.yml.
 if (process.platform === 'win32')
   app.setAppUserModelId('io.github.michaelmorami.multiview-streamer');
+
+// Some sites turn away anything that is not plain Chrome, which the engine otherwise is. Set for the whole app,
+// because a session's own setting misses shared and service workers. A site that hears two different
+// answers, as Cloudflare's check for humans does, takes the page for a robot.
+app.userAgentFallback = plainUserAgent(app.userAgentFallback);
 
 if (app.requestSingleInstanceLock()) {
   app.on('second-instance', () => {

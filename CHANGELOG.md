@@ -2,6 +2,20 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), plus a section on what is broken.
 
+## [0.6.2] - 2026-12-31
+
+Includes the fix of 0.6.1: YouTube no longer turns black after going back to a list or pointing at a thumbnail.
+
+### Fixed
+
+- **FotMob works**, and so can other sites that check whether you are human. The app introduced itself to sites in different
+  ways: background parts of a page gave Electron's name, and the list of names in requests differed from the one that pages
+  see. Cloudflare's check can take such a page for a robot, whatever you answer.
+
+### Broken or limited
+
+- A site can still turn the app away. The app never answers such a check for you.
+
 ## [0.6.1] - 2026-12-31
 
 ### Fixed
