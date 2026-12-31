@@ -57,7 +57,7 @@ test('enlarges a video in a frame from another site, and gives the page back', a
   const ad = `getComputedStyle(document.getElementById('player-ad')).visibility`;
   expect(await mv.inFrame('/player', ad)).toBe('hidden');
 
-  await mv.inTab(0, 'Show the Whole Page');
+  await mv.inTab(0, 'Show the whole page');
   await expect.poll(() => mv.inFrame('/player', ad)).toBe('visible');
   const width = `document.querySelector('iframe').getBoundingClientRect().width`;
   await expect.poll(() => mv.inFrame('/match', width)).toBeLessThan(510);
@@ -98,7 +98,7 @@ test('shows the video above adverts that insist on covering it', async ({ mv, si
   const middle = () => middleOf(mv, '/stubborn');
   await expect.poll(middle).toBe('video');
 
-  await mv.inTab(0, 'Show the Whole Page');
+  await mv.inTab(0, 'Show the whole page');
   await expect.poll(middle).toBe('something else');
 });
 
@@ -148,7 +148,7 @@ test('refuses requests to advert addresses, unless they are allowed', async ({ m
 
   await mv.menu('Streams', 'Block or Allow Adverts in Main');
   await expect.poll(() => site.hits('/ad.js')).toBe(1);
-  await mv.inTab(0, 'Block Adverts');
+  await mv.inTab(0, 'Adverts allowed');
   await expect.poll(() => site.hits('/fine.js')).toBe(3);
   expect(site.hits('/ad.js')).toBe(1);
 });
@@ -343,6 +343,12 @@ test('lets the user choose and order the buttons of the toolbar', async ({ mv, s
   await row.getByRole('button', { name: 'Put in the toolbar' }).click();
   await expect.poll(ids).toBe('layout,sound,arrange,screens,reloadAll');
   await expect(row.getByRole('button', { name: 'Take out of the toolbar' })).toBeVisible();
+  // A button that comes back takes the place that it had.
+  const sound = mv.bar.locator('#controls [data-id="sound"]');
+  await sound.getByRole('button', { name: 'Take out of the toolbar' }).click();
+  await expect.poll(ids).toBe('layout,arrange,screens,reloadAll');
+  await sound.getByRole('button', { name: 'Put in the toolbar' }).click();
+  await expect.poll(ids).toBe('layout,sound,arrange,screens,reloadAll');
   await mv.bar.keyboard.press('Escape');
   await expect(mv.bar.locator('#more-list')).toBeHidden();
 
@@ -418,7 +424,7 @@ test('shows buttons on the stream under the pointer, and none on a page shown wh
   await corner.getByRole('button', { name: /^Add .* to favourites$/ }).click();
   expect(await favourites()).toEqual([new URL('/', site.other).href]);
   await expect(corner.getByRole('button', { name: /^Remove .* from favourites$/ })).toBeVisible();
-  await mv.inTab(1, `Keep ${new URL(site.other).hostname} as a Favourite`);
+  await mv.inTab(1, 'Favourite');
   expect(await favourites()).toEqual([]);
   await expect(mv.bar.getByRole('button', { name: /^Muted/ })).toHaveCount(1);
   // They go when the pointer has been still for a while, and come back with it.
@@ -426,7 +432,7 @@ test('shows buttons on the stream under the pointer, and none on a page shown wh
   await onto(second, 5);
   await expect.poll(shown).toBe(second);
 
-  await mv.inTab(0, 'Show the Whole Page');
+  await mv.inTab(0, 'Show the whole page');
   await onto(first);
   await expect.poll(shown).toBe(null);
   await onto(first, 5);
@@ -465,8 +471,8 @@ test('goes back and forward in a stream, and only offers that once there is some
   await expect.poll(now).toBe('/,ready');
   await click('Reload');
   const step = (name: RegExp) => corner.getByRole('button', { name });
-  await expect(step(/^Back: there is no/)).toBeDisabled();
-  await expect(step(/^Forward: there is no/)).toBeDisabled();
+  await expect(step(/^Back\s+There is no/)).toBeDisabled();
+  await expect(step(/^Forward\s+There is no/)).toBeDisabled();
   await expect.poll(now).toBe('/,ready');
 
   await follow('/scores');
@@ -669,7 +675,7 @@ test('changes the volume of one stream with the bar, the wheel and the menu', as
   const corner = mv.app.windows().find((p) => p.url().endsWith('/corner.html')) as Page;
   const bar = corner.getByRole('slider', { name: 'Volume' });
   await expect(bar).toHaveValue('30');
-  await expect(corner.locator('#percent')).toHaveText('30%');
+  await expect(bar).toHaveAttribute('title', /^Volume: 30%/);
   await expect(button(mv.bar, 'sound')).toHaveAttribute('title', /^Sound: custom/);
   await expect.poll(async () => (await mv.snapshot()).corner).toBe(id);
 
@@ -710,7 +716,11 @@ test('changes the volume of one stream with the bar, the wheel and the menu', as
 
   await mv.pick(() => button(mv.bar, 'sound').click(), '25%');
   await expect.poll(volume).toBeCloseTo(0.25);
-  await mv.inTab(1, '50%');
+  await mv.bar.locator('.tab').nth(1).click({ button: 'right' });
+  const menu = await mv.streamMenu();
+  await menu.getByRole('slider', { name: 'Volume' }).fill('50');
+  await expect(menu.locator('.percent')).toHaveText('50%');
+  await menu.keyboard.press('Escape');
   await expect.poll(volume).toBeCloseTo(0.5);
   await mv.restart();
   await expect.poll(volume).toBeCloseTo(0.5);
@@ -731,7 +741,7 @@ test('changes the volume of one stream with the bar, the wheel and the menu', as
 test('leaves the wheel to a page that is shown whole', async ({ mv, site }) => {
   await mv.add(site.match);
   await expect.poll(() => mv.inFrame('/match', FRAME_BOX)).toBe('0,0,0,0');
-  await mv.inTab(0, 'Show the Whole Page');
+  await mv.inTab(0, 'Show the whole page');
   const width = `document.querySelector('iframe').getBoundingClientRect().width`;
   await expect.poll(() => mv.inFrame('/match', width)).toBeLessThan(510);
   const [id = ''] = (await mv.snapshot()).state.streams.map((s) => s.id);
@@ -740,6 +750,121 @@ test('leaves the wheel to a page that is shown whole', async ({ mv, site }) => {
   await wheel(mv, '/match', -360);
   await expect.poll(() => mv.inFrame<number>('/match', 'scrollY')).toBeGreaterThan(100);
   expect((await mv.snapshot()).state.streams[0]?.volume).toBe(1);
+});
+
+const buttonsIn = (page: Page, place: string) =>
+  page
+    .locator(`${place} [data-id]`)
+    .evaluateAll((all) => all.map((b) => (b as HTMLElement).dataset.id).join());
+
+test('goes back, forward and to another address in the strip above a whole page', async ({
+  mv,
+  site,
+}) => {
+  await mv.add(site.other.replace('/elsewhere', '/'));
+  const [id = ''] = (await mv.snapshot()).state.streams.map((s) => s.id);
+  const full = (await mv.snapshot()).tiles[id]?.rect;
+  const strip = mv.ui.locator('.strip');
+  await expect(strip).toHaveCount(0);
+  await mv.inTab(0, 'Show the whole page');
+  await expect(strip).toBeVisible();
+  // It takes its room from the page, and covers nothing.
+  const { rect } = (await mv.snapshot()).tiles[id] ?? {};
+  expect(rect).toEqual({ ...full, y: (full?.y ?? 0) + 30, height: (full?.height ?? 0) - 30 });
+  const { x, y, width, height } = (await strip.boundingBox()) ?? {};
+  expect({ x, y, width, height }).toEqual({ ...full, height: 30 });
+
+  const address = strip.locator('.address');
+  await expect(address).toHaveText('http://localhost');
+  await expect(strip.getByRole('button', { name: /^Back/ })).toBeDisabled();
+  await expect.poll(() => mv.inFrame('localhost', `location.href = '/scores'; 0`)).toBe(0);
+  await expect(address).toHaveText('http://localhost/scores');
+  await strip.getByRole('button', { name: 'Back' }).click();
+  await expect(address).toHaveText('http://localhost');
+  await strip.getByRole('button', { name: 'Forward' }).click();
+  await expect(address).toHaveText('http://localhost/scores');
+
+  await address.click();
+  const menu = await mv.streamMenu();
+  const input = menu.getByRole('textbox', { name: 'Address of this stream' });
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue(/\/scores$/);
+  await input.fill('no link');
+  await input.press('Enter');
+  await expect(menu.getByText('That is not a web link.')).toBeVisible();
+  await input.fill(site.match);
+  await input.press('Enter');
+  await expect(input).toBeHidden();
+  await expect.poll(() => site.hits('/match')).toBe(1);
+  await expect(address).toHaveText('http://127.0.0.1/match');
+  // The same stream, with its settings and its way back.
+  expect((await mv.snapshot()).state.streams).toMatchObject([{ id, fill: false }]);
+  expect((await mv.snapshot()).state.recent[0]).toBe(new URL('/', site.match).href);
+  await strip.getByRole('button', { name: 'Back' }).click();
+  await expect(address).toHaveText('http://localhost/scores');
+
+  await strip.getByRole('button', { name: 'Show only the video' }).click();
+  await expect(strip).toHaveCount(0);
+  await expect.poll(async () => (await mv.snapshot()).tiles[id]?.rect).toEqual(full);
+});
+
+test('has the same buttons in the corner and in the strip, as the user chose them', async ({
+  mv,
+  site,
+}) => {
+  for (const url of [site.match, site.other]) await mv.add(url);
+  await mv.inTab(0, 'Show the whole page');
+  const strip = () => buttonsIn(mv.ui, '.strip');
+  await expect.poll(strip).toBe('back,forward,reload,address,sound,star,whole');
+  await mv.ui.getByRole('button', { name: 'More for this stream' }).click();
+  const menu = await mv.streamMenu();
+  const pin = (id: string) => menu.locator(`#controls [data-id="${id}"] .icon`).last();
+  // A button that comes back takes the place that it had.
+  await pin('forward').click();
+  await expect.poll(strip).toBe('back,reload,address,sound,star,whole');
+  await pin('forward').click();
+  await expect.poll(strip).toBe('back,forward,reload,address,sound,star,whole');
+  await pin('ads').click();
+  await expect.poll(strip).toBe('back,forward,reload,address,sound,star,whole,ads');
+  // A click beside the menu only closes it.
+  await menu.mouse.click(5, 300);
+  await expect(menu.locator('#menu')).toBeHidden();
+
+  await untilDone(async () => {
+    if ((await strip()).startsWith('star')) return;
+    const star = await mv.ui.locator('.strip [data-id="star"]').boundingBox();
+    const back = await mv.ui.locator('.strip [data-id="back"]').boundingBox();
+    if (!star || !back) throw new Error('No button');
+    await mv.ui.mouse.move(star.x + 10, star.y + 10);
+    await mv.ui.mouse.down();
+    await mv.ui.mouse.move(back.x + 4, back.y + 10, { steps: 4 });
+    await mv.ui.mouse.up();
+    await expect
+      .poll(strip, { timeout: 3_000 })
+      .toBe('star,back,forward,reload,address,sound,whole,ads');
+  });
+  // Letting go was not a click.
+  expect((await mv.snapshot()).state.favourites).toEqual([]);
+
+  await mv.restart();
+  const ids = 'star,back,forward,reload,address,sound,whole,ads';
+  await expect.poll(strip).toBe(ids);
+  const id = (await mv.snapshot()).state.streams[1]?.id ?? '';
+  const corner = mv.app.windows().find((p) => p.url().endsWith('/corner.html')) as Page;
+  await untilDone(async () => {
+    // Its menu keeps the corner in view, wherever the pointer is.
+    await mv.bar.locator('.tab').nth(1).click({ button: 'right' });
+    await mv.streamMenu();
+    await expect.poll(async () => (await mv.snapshot()).corner, { timeout: 3_000 }).toBe(id);
+  });
+  const shown = await buttonsIn(corner, '#corner');
+  expect(ids.replace(',address', '').startsWith(shown)).toBe(true);
+  await expect(corner.getByRole('button', { name: 'More for this stream' })).toBeInViewport({
+    ratio: 1,
+  });
+  await (await mv.streamMenu()).getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(mv.bar.locator('.tab')).toHaveCount(1);
+  expect((await mv.snapshot()).menu).toBe(null);
 });
 
 test('reloads a page that the server failed to deliver', async ({ mv, site }) => {
@@ -863,7 +988,7 @@ test('obeys its keyboard shortcuts while a stream has the focus', async ({ mv, s
 test('leaves a playing stream, and a page shown whole, alone', async ({ mv, site }) => {
   await mv.add(site.match);
   await mv.add(site.errors);
-  await mv.inTab(1, 'Show the Whole Page');
+  await mv.inTab(1, 'Show the whole page');
   await expect.poll(() => mv.inFrame('/player', VIDEO_BOX)).toBe('0,0,0,0');
   await mv.ui.waitForTimeout(11_000);
   expect(site.hits('/match')).toBe(1);
@@ -1777,7 +1902,7 @@ test('keeps clicks in a stream from reaching the clipboard, dialogs and other wi
   }
   expect(await mv.app.evaluate(({ clipboard }) => clipboard.readText())).toBe('mine');
   // The user's own copying goes past the page.
-  await mv.inTab(0, 'Show the Whole Page');
+  await mv.inTab(0, 'Show the whole page');
   await mv.ui.waitForTimeout(500);
   await mv.inFrame(
     '/match',

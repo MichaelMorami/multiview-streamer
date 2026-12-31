@@ -259,7 +259,9 @@ export interface App {
   press(where: string, key: string, ...modifiers: 'shift'[]): Promise<void>;
   /** Lets `open` bring up a menu of the system, and picks an item from it or from a menu inside it. */
   pick(open: () => Promise<void>, item: string): Promise<void>;
-  /** Picks an item from the menu of a tab. */
+  /** The menu of a stream that is open in one of the windows. */
+  streamMenu(): Promise<Page>;
+  /** Picks an item from the menu of a tab, and closes it. */
   inTab(index: number, item: string, bar?: Page): Promise<void>;
   restart(): Promise<void>;
 }
@@ -505,8 +507,29 @@ export const test = base.extend<{ site: Site; mv: App }>({
         }, item);
         if (!labels.includes(item)) throw new Error(`No ${item} among ${labels}`);
       },
-      inTab: (index, item, bar = mv.bar) =>
-        mv.pick(() => bar.locator('.tab').nth(index).click({ button: 'right' }), item),
+      async streamMenu() {
+        const pages = mv.app.windows().filter((p) => p.url().endsWith('/menu.html'));
+        const isOpen = (page: Page) =>
+          page
+            .locator('.list:visible')
+            .count()
+            .catch(() => 0);
+        let open: Page | undefined;
+        await expect
+          .poll(async () => {
+            for (const page of pages) if (await isOpen(page)) open = page;
+            return open !== undefined;
+          })
+          .toBe(true);
+        return open as Page;
+      },
+      async inTab(index, item, bar = mv.bar) {
+        await bar.locator('.tab').nth(index).click({ button: 'right' });
+        const page = await mv.streamMenu();
+        await page.locator('#menu').getByRole('button', { name: item, exact: true }).click();
+        if (await page.locator('#menu').isVisible()) await page.keyboard.press('Escape');
+        await expect(page.locator('#menu')).toBeHidden();
+      },
       snapshot: () => mv.ui.evaluate(() => (window as unknown as { last: Snapshot }).last),
       inFrame: (where, code) =>
         mv.app.evaluate(

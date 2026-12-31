@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { BUTTONS } from '../../src/shared/bar';
 import { practiceState } from '../../src/shared/practice';
 import { EMPTY_STATE, parseState, reduce } from '../../src/shared/state';
 import {
@@ -55,8 +56,12 @@ test('offers the tour only to people who are new', () => {
 
 test('has everything in view that the tour points at', () => {
   const bar = { side: 'left', width: 200, hiding: true } as const;
-  const practice = practiceState({ ...EMPTY_STATE, bar, buttons: ['side'] });
+  const practice = practiceState({
+    ...EMPTY_STATE,
+    bar,
+    buttons: { order: BUTTONS, shown: ['side'] },
+  });
   expect(practice.streams).toHaveLength(4);
   expect(practice.bar).toEqual({ ...bar, hiding: false });
-  expect(practice.buttons).toEqual(['side', 'sound', 'arrange']);
+  expect(practice.buttons.shown).toEqual(['sound', 'arrange', 'side']);
 });

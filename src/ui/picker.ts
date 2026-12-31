@@ -123,6 +123,8 @@ interface PickerOptions {
   input: HTMLInputElement;
   send(command: Command): void;
   open(input: string): void;
+  /** What picking a site does, for its tooltip. */
+  opens?(host: string): string;
   /** How many icons there is room for, if these are the sites. */
   room(sites: OwnSites): Room;
   /** Its size may have changed. */
@@ -135,6 +137,8 @@ export class Picker {
   /** The whole list shows, instead of the icons. */
   private all = false;
   private kind: keyof OwnSites = 'favourites';
+  /** What the app put in the field. All sites show until the user changes it. */
+  private given = '';
 
   constructor(
     private readonly place: HTMLElement,
@@ -145,7 +149,12 @@ export class Picker {
 
   /** What Enter opens. */
   get meant(): string {
-    return meantBy(this.everything, this.options.input.value);
+    return this.typed ? meantBy(this.everything, this.typed) : this.given;
+  }
+
+  private get typed(): string {
+    const { value } = this.options.input;
+    return value === this.given ? '' : value.trim();
   }
 
   /** How many sites there are to pick from. */
@@ -168,15 +177,15 @@ export class Picker {
   }
 
   /** Back to the icons, with nothing typed. */
-  reset(): void {
-    this.options.input.value = '';
+  reset(given = ''): void {
+    this.given = given;
+    this.options.input.value = given;
     this.all = false;
     this.draw();
   }
 
   private draw(): void {
-    const { sites, looks, all, kind } = this;
-    const typed = this.options.input.value.trim();
+    const { sites, looks, all, kind, typed } = this;
     const total = this.everything.length;
     const room = this.options.room(sites);
     redraw(this.place, [sites, looks, all, kind, typed, room], () => {
@@ -237,7 +246,7 @@ export class Picker {
         const host = hostOf(site);
         const content = [siteSign(this.looks[site]), span('title', host)];
         const open = () => this.options.open(site);
-        return row(`Open ${host} as a new stream`, content, open, this.star(site)).element;
+        return row(this.opens(host), content, open, this.star(site)).element;
       }),
     );
     return rows;
@@ -250,11 +259,15 @@ export class Picker {
     return tile(
       this.looks[site],
       host,
-      `Open ${host} as a new stream`,
+      this.opens(host),
       open,
       [forgetButton(host, forget), this.star(site)],
       plain,
     );
+  }
+
+  private opens(host: string): string {
+    return this.options.opens?.(host) ?? `Open ${host} as a new stream`;
   }
 
   private star(site: string): HTMLButtonElement {

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:"
+    />
+    <title>Menu of a stream</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="list.css" />
+    <link rel="stylesheet" href="stream-bar.css" />
+    <link rel="stylesheet" href="menu.css" />
+  </head>
+  <body>
+    <div id="shade"></div>
+    <section id="menu" class="list" aria-label="Menu of the stream" hidden>
+      <div id="where"></div>
+      <div id="controls"></div>
+      <div id="close"></div>
+    </section>
+    <section id="address" class="list" aria-label="Another address for this stream" hidden>
+      <form id="add-form">
+        <input
+          id="add-input"
+          type="text"
+          placeholder="Paste a link, or pick a site"
+          aria-label="Address of this stream"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <button type="submit" class="primary">Go</button>
+      </form>
+      <p id="add-error" role="alert"></p>
+      <div id="sites"></div>
+    </section>
+    <script src="menu.js"></script>
+  </body>
+</html>

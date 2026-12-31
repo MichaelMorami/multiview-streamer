@@ -58,6 +58,7 @@ const ICONS = {
   arrange: 'M8 2v12M2 8h12M6 4l2-2 2 2M6 12l2 2 2-2M4 6L2 8l2 2M12 6l2 2-2 2',
   back: 'M10 3L5 8l5 5',
   close: 'M4.5 4.5l7 7M11.5 4.5l-7 7',
+  edit: 'M3 13l.6-2.8L10.7 3.1l2.2 2.2-7.1 7.1z',
   focus: 'M2 3h12v10H2zM10.5 3v10M10.5 8H14',
   forward: 'M6 3l5 5-5 5',
   globe:
@@ -82,7 +83,9 @@ const ICONS = {
   soundCustom: 'M2 6h2.5L8 3v10L4.5 10H2zM12.5 3v10M10.8 6h3.4',
   star: 'M8 2l1.8 3.9 4.2.5-3.1 2.9.8 4.2L8 11.4l-3.7 2.1.8-4.2L2 6.4l4.2-.5z',
   topTabs: 'M2 3h12v10H2zM2 6h12M4 4.5h1M7 4.5h1',
+  video: 'M2 3h12v10H2zM6.8 5.8v4.4l3.6-2.2z',
   warning: 'M8 2.5L14.5 13.5h-13zM8 6.5v3.5M8 11.8h.01',
+  whole: 'M2 3h12v10H2zM2 6h12M4.5 8.5h4M4.5 10.7h7',
 };
 export type Icon = keyof typeof ICONS;
 

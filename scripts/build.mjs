@@ -1,7 +1,7 @@
 import { cp, mkdir, rm } from 'node:fs/promises';
 import { build } from 'esbuild';
 
-const pages = ['toolbar', 'corner', 'board', 'panel', 'hint', 'tour'];
+const pages = ['toolbar', 'corner', 'menu', 'board', 'panel', 'hint', 'tour'];
 
 await rm('dist', { recursive: true, force: true });
 await mkdir('dist', { recursive: true });
@@ -46,7 +46,7 @@ await Promise.all([
     cp(`src/practice/${name}`, `dist/practice/${name}`),
   ),
   cp('src/ui/index.html', 'dist/index.html'),
-  cp('src/ui/style.css', 'dist/style.css'),
+  ...['style', 'list', 'stream-bar'].map((name) => cp(`src/ui/${name}.css`, `dist/${name}.css`)),
   ...pages.flatMap((name) =>
     ['html', 'css'].map((type) => cp(`src/ui/${name}.${type}`, `dist/${name}.${type}`)),
   ),

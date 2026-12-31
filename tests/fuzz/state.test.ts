@@ -22,6 +22,7 @@ import {
   soundFor,
   viewOf,
 } from '../../src/shared/state';
+import { STREAM_BUTTONS } from '../../src/shared/stream-bar';
 import { expectTidy } from '../unit/tidy';
 
 const NAMES = ['Left', 'Right', 'Left (2)'];
@@ -47,7 +48,7 @@ const KINDS = [
     'toggleFavourite',
     'forgetSite',
     ...['visitPage', 'namePage', 'togglePage', 'forgetPage'],
-    'buttons',
+    ...['pin', 'moveButton', 'goTo'],
     'bar',
     'panel',
     'trust',
@@ -124,8 +125,17 @@ function actionOf(step: Step, state: AppState, area: Rect, count: number): Actio
       return { type: 'toggleFavourite', url };
     case 'forgetSite':
       return { type: 'forgetSite', url };
-    case 'buttons':
-      return { type: 'buttons', buttons: BUTTONS.slice(step.other % BUTTONS.length) };
+    case 'goTo':
+      return { type: 'goTo', id, url };
+    case 'pin':
+    case 'moveButton': {
+      const bar = flag ? 'buttons' : 'streamButtons';
+      const all: readonly string[] = flag ? BUTTONS : STREAM_BUTTONS;
+      const button = all[step.other % all.length] ?? 'none';
+      return kind === 'pin'
+        ? { type: kind, bar, button, on: x > 0.5 }
+        : { type: kind, bar, button, before: all[step.stream % all.length] ?? null };
+    }
     case 'bar':
       return { type: 'bar', change: { width: x * 300, hiding: flag }, screen };
     case 'visitPage':
@@ -256,6 +266,9 @@ const layout = {
     ),
   ),
 };
+const someOf = (all: readonly string[]) => fc.array(mostly(fc.constantFrom(...all)));
+const pinsOf = (all: readonly string[]) =>
+  fc.record({ order: mostly(someOf(all)), shown: mostly(someOf(all)) }, { requiredKeys: [] });
 const saved = fc.record(
   {
     ...layout,
@@ -266,7 +279,8 @@ const saved = fc.record(
     quiet: mostly(share),
     favourites: mostly(fc.array(mostly(web))),
     recent: mostly(fc.array(mostly(web))),
-    buttons: mostly(fc.array(mostly(fc.constantFrom(...BUTTONS)))),
+    buttons: mostly(fc.oneof(someOf(BUTTONS), pinsOf(BUTTONS))),
+    streamButtons: mostly(pinsOf(STREAM_BUTTONS)),
     trusted: mostly(fc.array(mostly(fc.string()))),
     previews: mostly(fc.boolean()),
     home: mostly(fc.constantFrom(...NAMES)),

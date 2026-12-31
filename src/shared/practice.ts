@@ -1,6 +1,7 @@
 // The matches that the tour is played on. Their pages are in src/practice and come from the app itself.
 import { DEFAULT_BAR } from './bar';
 import { DEFAULT_PANEL } from './panel';
+import { pin } from './pins';
 import { type AppState, EMPTY_STATE, MAX_FAVOURITES, type Stream } from './state';
 import { hostname, siteOf } from './url';
 
@@ -38,7 +39,6 @@ export function practiceState(own: AppState): AppState {
     }),
   );
   // The tour points at these, so they have to be there.
-  const missing = (['sound', 'arrange'] as const).filter((b) => !own.buttons.includes(b));
   return {
     ...EMPTY_STATE,
     streams,
@@ -49,7 +49,8 @@ export function practiceState(own: AppState): AppState {
     trusted: own.trusted,
     previews: own.previews,
     home: own.home,
-    buttons: [...own.buttons, ...missing],
+    buttons: pin(pin(own.buttons, 'sound', true), 'arrange', true),
+    streamButtons: own.streamButtons,
     bar: { ...(own.bar ?? DEFAULT_BAR), hiding: false },
     panel: { ...DEFAULT_PANEL, url: address('scores') },
   };

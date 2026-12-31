@@ -1,4 +1,5 @@
 import type { Rect } from './layout';
+import type { Pins } from './pins';
 
 /** What can be in the toolbar besides the tabs. The menu behind the three dots always has them all. */
 export const BUTTONS = [
@@ -12,7 +13,10 @@ export const BUTTONS = [
   'hiding',
 ] as const;
 export type BarButton = (typeof BUTTONS)[number];
-export const DEFAULT_BUTTONS: BarButton[] = ['layout', 'sound', 'arrange', 'screens'];
+export const DEFAULT_BUTTONS: Pins<BarButton> = {
+  order: BUTTONS,
+  shown: ['layout', 'sound', 'arrange', 'screens'],
+};
 
 /** How one screen keeps its toolbar. */
 export interface BarSettings {
@@ -70,10 +74,4 @@ export function parseBar(raw: unknown): BarSettings {
     width: Number.isFinite(width) ? barWidth(width as number) : DEFAULT_BAR.width,
     hiding: hiding === true,
   };
-}
-
-/** An empty list is a choice too. Anything else that is not a list gets the usual buttons. */
-export function parseButtons(raw: unknown): BarButton[] {
-  if (!Array.isArray(raw)) return DEFAULT_BUTTONS;
-  return [...new Set(raw)].filter((b): b is BarButton => BUTTONS.includes(b));
 }

@@ -9,8 +9,9 @@ When two ideas conflict, the one higher on this list wins.
 1. **The picture comes first.** Every pixel that is not video needs a reason. Controls live in one
    slim bar beside the streams, or out of sight until the pointer goes to its edge. What lies over a
    stream is there because you are using it, and leaves by itself: the hidden bar and the stats panel
-   while they are out, an open list, the layer for arranging, and a few small buttons in the corner of
-   the stream under a moving pointer. Only a faint mark stays, at an edge where something is hidden.
+   while they are out, an open list or menu, the layer for arranging, and a few small buttons in the corner of
+   the stream under a moving pointer. Only a faint mark stays, at an edge where something is hidden. The strip above a page
+   shown whole lies beside the page and not over it, and goes when only the video shows.
 2. **Any host.** The app works on what every player has in common, a video in a web page. Support
    for a particular site may add convenience, but no feature may depend on one.
 3. **Switching is instant.** Attention moves between matches all the time, so changing the main

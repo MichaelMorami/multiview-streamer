@@ -20,7 +20,7 @@ install. Electron was picked because its engine is Chrome's, which is what playe
 ```
 main process (src/main)         owns the state, the windows and the streams
  ├─ main.ts    commands, permissions, where each tile goes
- ├─ menu.ts    the menu bar and its shortcuts, and the menus of streams and sound
+ ├─ menu.ts    the menu bar and its shortcuts, and the menu for sound
  ├─ guide.ts   the bubble of the tour
  ├─ practice.ts serves the tour's practice matches
  ├─ screens.ts windows that fill the other screens
@@ -35,6 +35,7 @@ main process (src/main)         owns the state, the windows and the streams
  ├─ panel.ts   the stats panel of a screen, which holds one more tile
  ├─ drawer.ts  how both of those hide behind an edge
  ├─ corner.ts  the buttons on the stream under the pointer
+ ├─ stream-menu.ts  the menu of a stream
  ├─ icon.ts    the icon of the site that a stream is on
  ├─ looks.ts   site-icons.json: the icons of favourites and visited sites
  ├─ tile.ts    one stream: its view, what its page may do, when to reload it
@@ -110,7 +111,8 @@ view of its own above the streams, because it can lie over them.
   toolbar stays, because "Done" is in it and streams are dragged to the edge that it comes from.
 - **Tabs** show a name, and signs only when something is up: muted, reconnecting or failed (a click reloads), or the
   page wants to go elsewhere. The rest is in the stream's menu, behind the three dots on the tab under the pointer, a
-  right click, or the corner of the stream. That menu starts with the real address, because pages choose their names.
+  right click, or the corner of the stream. That menu starts with the real address, because pages choose their names. It is a page of the app's own (`menu.html`) that covers the
+  window while it is open, because a menu of the system can have neither pins nor a volume bar.
 - **Icons** (`icon.ts`) come from the page, never from an icon service, which would learn what is watched. The first one that
   works stays until the tile goes to another site, because some sites blink with theirs. Without one, the tab shows the first
   letter of the site. [security.md](security.md#icons-of-sites) says how they are read.
@@ -122,7 +124,7 @@ view of its own above the streams, because it can lie over them.
   that, and typing is quicker long before. The box is under **+** and not in the new stream's place, because nobody
   can tell where that will be, and going there costs another move of the hand.
 - **The star** for a site is also on its stream, where the user sees whether the site is any good. Going back to **+** for it would
-  cost three more clicks. The stream's menu has it too, for pages shown whole and for the smallest streams.
+  cost three more clicks. The stream's menu has it too, for the smallest streams.
 - **The start page** fills a screen without streams. Its field has the keyboard at once and stays in its place while the
   sites under it change.
 - **Saved icons** (`looks.ts`) are those that a site's own page gave when it was last open, so showing the list asks no
@@ -133,15 +135,16 @@ view of its own above the streams, because it can lie over them.
   share the lists. The panel's start page (`panel.html`) lies over the open page, which stays loaded, so going back
   is instant. Its bar has up to five favourites to switch with one click. A page gets its name from the first title
   that it had when it was opened, because titles change with every goal.
-- **Buttons.** The list behind the three dots has every control and a pin for each. `buttons` in the state holds the
-  pinned ones in order, for all screens. A control that can do nothing now is grey, and its tooltip says why. It does not
+- **Buttons.** The list behind the three dots has every control and a pin for each. `buttons` in the state is for all
+  screens. It holds the order of every button, also of those that are not pinned, so one that is pinned again comes back to its
+  place (`pins.ts`). A control that can do nothing now is grey, and its tooltip says why. It does not
   disappear, because then nobody would know that it exists or where to look for it. A grey one can still be dragged,
   pinned and taken out.
 
   ![The list behind the three dots, with a shortcut and a pin for each control](pictures/controls.png)
 
 - **Lists and menus.** For its own lists the toolbar's page grows to the whole window, so a click beside a list closes
-  it and never reaches a stream. Everything else is a menu of the system.
+  it and never reaches a stream. The stream's menu does the same. Sound and screens are menus of the system.
 
 **Two things about macOS.** Marking parts of the toolbar's page as draggable did not move the window on a Mac, so the
 toolbar says when it is dragged and `main.ts` moves the window. In full screen, the menu bar comes down when the
@@ -151,8 +154,22 @@ moves up when the menu bar leaves.
 **On Windows and Linux** the window keeps the system's title bar, and Alt shows the menu bar, which costs no room
 otherwise.
 
-`corner.ts` puts back, forward, mute, the volume bar, a star for the site, reload and the menu on the stream under the pointer, until the pointer has rested for two
-seconds. A stream that shows its whole page gets none, because sites have their own buttons there.
+## Buttons of a stream
+
+`streamButtons` in the state says which buttons every stream has, and in which order. It is one choice for all streams, because
+nobody wants to look for the same button in another place on each. They show in one of two places:
+
+- **In the corner** (`corner.ts`) of a stream that shows only its video, while the pointer is on it and has moved in the last two
+  seconds. With the stream's menu open they stay, so the user sees at once what a pin does.
+- **In a strip above a page shown whole** (`strip.ts`), 30 pixels high. The page gets less height instead of being covered, because
+  sites have their own buttons at the top. Nobody shows a whole page to watch, so the pixels are not missed. The window's own page
+  draws the strip in the room that the stream leaves. Only the strip has the address, which cannot be taken out.
+
+`fitStreamBar()` leaves out what a small stream has no room for: the volume's number, then its bar, then the last buttons. All
+of them are in the menu.
+
+A click on the address, in the strip or in the menu, opens the box from under **+** in its place. The page opens in the same
+tile, which keeps its volume, its place and its way back.
 
 Back and forward are grey while there is no page to go to. They are in the stream's menu too, and a stream that failed
 or asks about another site offers "Go back" in its place. `step()` in `tile.ts` uses the engine's own history of the tile,

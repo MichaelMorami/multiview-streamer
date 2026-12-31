@@ -1,5 +1,3 @@
-/** What the menus offer. The bar and scrolling reach everything in between. */
-export const VOLUMES = [1, 0.75, 0.5, 0.25, 0.15, 0.1, 0.05];
 /** How loud the others can be beside the main stream, for all of them at once. */
 export const QUIET_VOLUMES = [0.05, 0.1, 0.15, 0.25, 0.4];
 /** One notch of most mouse wheels is 120 pixels, which makes 5%. */

@@ -82,7 +82,8 @@ On Windows and Linux, press Ctrl where this says Cmd.
 | Mute or reload one stream                                  | the corner of the stream             | Cmd+Shift+M, Cmd+R (main) |
 | Change the volume of one stream                            | the bar in its corner                | scroll on the stream      |
 | Go back, or forward again, after a link in the page        | the corner of the stream             | Cmd+[ and Cmd+] (main)    |
-| Show the whole page, to log in or use the site's controls  | the stream's menu                    | Cmd+E (main)              |
+| Show the whole page, to log in or use the site's controls  | the corner of the stream             | Cmd+E (main)              |
+| Open another address in the place of a stream              | the address in its menu              |                           |
 | Allow adverts, if a player needs them, or block them again | the stream's menu                    | Cmd+Shift+A (main)        |
 | Reload all streams                                         | ⋯                                    | Cmd+Shift+R               |
 | Bring back the last stream you closed                      | ⋯                                    | Cmd+Shift+T               |
@@ -115,16 +116,22 @@ there are more than fit, **Show all** lists them.
 
 ![The same window with tabs at the side and a page with live scores kept open at the right](docs/pictures/side-tabs-stats.png)
 
-**A stream's menu** opens with a right click on its tab, or with the three dots on the tab or in the corner of the
-stream. The corner has buttons and a volume bar while the pointer moves over a stream that shows only its video. A tab shows a round
-arrow when its stream is dead. Click that to reload it at once. Each tab has the icon of its site, or the site's first letter.
+**A stream's buttons** are in its corner while the pointer moves over it. While it shows its whole page, they are in a strip
+above the page, together with its address. Click the address to go somewhere else in the same place.
+
+**A stream's menu** opens with the three dots there or on its tab, or with a right click on the tab. The pins choose which
+buttons all streams have. You can drag those buttons to reorder them, and one that you take out comes back to its old place.
+
+![A stream that shows its whole page, with the strip above it and the menu open](docs/pictures/stream-menu.png)
+
+**A tab** shows a round arrow when its stream is dead. Click that to reload it at once. Each tab has the icon of its site, or the site's first letter.
 
 **Volume.** Each stream keeps two volumes, one as the main stream and one as a quiet one beside it. How loud the quiet ones
 usually are is under **Sound**. The Sound button then says that it is
-custom, and picking a choice there sets all streams back. On a page shown whole, scrolling moves the page, so use **Volume** in the stream's menu.
+custom, and picking a choice there sets all streams back. On a page shown whole, scrolling moves the page, so use the bar in the strip above it.
 
 **The toolbar** has the buttons you want. The three dots at its end list them all: the pin puts one in the toolbar or
-takes it out, and you can drag those in the toolbar to reorder them. Tabs at the side can be made wider or narrower at
+takes it out, and you can drag those in the toolbar to reorder them. Each keeps its place while it is out. Tabs at the side can be made wider or narrower at
 their edge. A grey button cannot do anything now, and its tooltip says why. A hidden toolbar slides out when the pointer rests at its edge, where a faint mark shows.
 
 With several screens, the main stream first stays in the app's window and the others share the rest.

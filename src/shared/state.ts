@@ -1,11 +1,4 @@
-import {
-  type BarButton,
-  type BarSettings,
-  DEFAULT_BAR,
-  DEFAULT_BUTTONS,
-  parseBar,
-  parseButtons,
-} from './bar';
+import { type BarButton, type BarSettings, DEFAULT_BAR, DEFAULT_BUTTONS, parseBar } from './bar';
 import {
   type Column,
   isTiled,
@@ -29,7 +22,9 @@ import {
   togglePage,
   visitPage,
 } from './panel';
+import { moveButton, type Pins, parsePins, pin } from './pins';
 import { areShares } from './resize';
+import { DEFAULT_STREAM_BUTTONS, type StreamButton } from './stream-bar';
 import { isWebUrl, siteOf } from './url';
 import { isVolume, toVolume } from './volume';
 
@@ -110,8 +105,10 @@ export interface AppState extends ScreenLayout {
   recent: string[];
   /** The user's pages for the stats panels. */
   pages: StatsPages;
-  /** What the toolbars have besides tabs, in this order. */
-  buttons: BarButton[];
+  /** What the toolbars have besides tabs. */
+  buttons: Pins<BarButton>;
+  /** What every stream has in its corner, or in the strip above its whole page. */
+  streamButtons: Pins<StreamButton>;
   /** Removed streams, the latest last. */
   closed: ClosedStream[];
   /** Whether to offer alphas and betas. Null until the user or a preview version decided. */
@@ -128,6 +125,9 @@ export interface AppState extends ScreenLayout {
   screens: Record<string, ScreenLayout>;
 }
 
+/** The bars whose buttons the user chooses. */
+export type PinnedBar = 'buttons' | 'streamButtons';
+
 export type Action =
   | { type: 'add'; id: string; url: string; screen?: number }
   | { type: 'remove'; id: string }
@@ -135,6 +135,8 @@ export type Action =
   | { type: 'promote'; id: string }
   | { type: 'swap'; id: string; with: string }
   | { type: 'navigated'; id: string; url: string }
+  /** The user typed another address for a stream. */
+  | { type: 'goTo'; id: string; url: string }
   | { type: 'toggleFill'; id: string }
   | { type: 'toggleMute'; id: string }
   | { type: 'toggleAds'; id: string }
@@ -164,7 +166,9 @@ export type Action =
   | { type: 'forgetPage'; url: string }
   | { type: 'panel'; change: Partial<PanelSettings>; screen: number }
   | { type: 'bar'; change: Partial<BarSettings>; screen: number }
-  | { type: 'buttons'; buttons: BarButton[] }
+  /** Puts a button in a bar, or takes it out. */
+  | { type: 'pin'; bar: PinnedBar; button: string; on: boolean }
+  | { type: 'moveButton'; bar: PinnedBar; button: string; before: string | null }
   | { type: 'layout'; layout: Layout; screen?: number }
   | { type: 'previews'; on: boolean }
   | { type: 'welcomed' }
@@ -191,6 +195,7 @@ export const EMPTY_STATE: AppState = {
   recent: [],
   pages: { favourites: [], visited: [] },
   buttons: DEFAULT_BUTTONS,
+  streamButtons: DEFAULT_STREAM_BUTTONS,
   closed: [],
   previews: null,
   trusted: [],
@@ -491,6 +496,13 @@ function change(state: AppState, action: Action): AppState {
       return isWebUrl(action.url)
         ? edit(state, action.id, (s) => ({ ...s, url: action.url }))
         : state;
+    case 'goTo':
+      return isWebUrl(action.url) && state.streams.some((s) => s.id === action.id)
+        ? {
+            ...edit(state, action.id, (s) => ({ ...s, url: action.url })),
+            recent: withRecent(state.recent, action.url),
+          }
+        : state;
     case 'toggleFill':
       return edit(state, action.id, (s) => ({ ...s, fill: !s.fill }));
     case 'toggleMute':
@@ -568,8 +580,18 @@ function change(state: AppState, action: Action): AppState {
       const { screen, change } = action;
       return setLayout(state, screen, { bar: parseBar({ ...barOf(state, screen), ...change }) });
     }
-    case 'buttons':
-      return { ...state, buttons: parseButtons(action.buttons) };
+    case 'pin':
+    case 'moveButton': {
+      const { bar, button } = action;
+      if (bar !== 'buttons' && bar !== 'streamButtons') return state;
+      const change = <T extends string>(pins: Pins<T>) =>
+        action.type === 'pin'
+          ? pin(pins, button, action.on)
+          : moveButton(pins, button, action.before);
+      return bar === 'buttons'
+        ? { ...state, buttons: change(state.buttons) }
+        : { ...state, streamButtons: change(state.streamButtons) };
+    }
     case 'layout':
       return setLayout(state, action.screen ?? 0, { layout: action.layout });
     case 'trust':
@@ -869,7 +891,8 @@ export function parseState(raw: unknown): AppState {
     favourites: parseSites(data.favourites, MAX_FAVOURITES),
     recent: parseSites(data.recent, MAX_RECENT),
     pages: parseStatsPages(data),
-    buttons: parseButtons(data.buttons),
+    buttons: parsePins(data.buttons, DEFAULT_BUTTONS),
+    streamButtons: parsePins(data.streamButtons, DEFAULT_STREAM_BUTTONS),
     closed: parseClosed(data.closed),
     trusted: parseTrusted(data.trusted),
     previews: typeof data.previews === 'boolean' ? data.previews : null,

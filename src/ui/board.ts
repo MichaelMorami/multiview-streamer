@@ -6,6 +6,7 @@ import type { Snapshot } from '../shared/ipc';
 import type { Rect } from '../shared/layout';
 import type { Edge } from '../shared/resize';
 import { type Action, screenOf, viewOf } from '../shared/state';
+import { withStrip } from '../shared/stream-bar';
 import { hostOf } from '../shared/url';
 import { byId, setPlace, showWanted } from './dom';
 
@@ -229,13 +230,14 @@ function render(snapshot: Snapshot): void {
     boxes.delete(id);
     if (held?.id === id) held = undefined;
   }
-  for (const { id, url, column } of snapshot.state.streams) {
+  for (const { id, url, column, fill } of snapshot.state.streams) {
     const info = snapshot.tiles[id];
     if (!info || !here.has(id)) continue;
     const box = boxes.get(id) ?? createBox(id);
     box.classList.toggle('column', !!column);
     const { x, y } = snapshot.stage;
-    setPlace(box, { ...info.rect, x: info.rect.x - x, y: info.rect.y - y });
+    const rect = fill ? info.rect : withStrip(info.rect);
+    setPlace(box, { ...rect, x: rect.x - x, y: rect.y - y });
     const label = box.querySelector('span');
     if (label) label.textContent = info.title || hostOf(url);
   }

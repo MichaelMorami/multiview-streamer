@@ -57,11 +57,15 @@ test('shows a new user around, and ends with their own stream', async ({ mv, sit
   await expect.poll(async () => (await mv.snapshot()).corner).toBe('practice-tennis');
   const dots = corner.getByRole('button', { name: 'More for this stream' });
   await expect(dots).toHaveCSS('box-shadow', /inset/);
-  await mv.pick(() => dots.click(), 'Show the Whole Page');
+  await dots.click();
+  const menu = (await mv.streamMenu()).locator('#menu');
+  await menu.getByRole('button', { name: 'Show the whole page' }).click();
   await expect(title(tour)).toHaveText('Here is the whole page again');
   await expect.poll(() => mv.inFrame('tennis?wait', FILLED)).toBe(false);
-  // Without a pointer on the tab, because the tour points at them.
-  await mv.pick(() => bar.locator('.tab.main .act').first().click(), 'Show the Whole Page');
+  const above = ui.getByRole('button', { name: 'More for this stream' });
+  await expect(above).toHaveCSS('box-shadow', /inset/);
+  await above.click();
+  await menu.getByRole('button', { name: 'Show only the video' }).click();
   await expect(title(tour)).toHaveText('Only the video again');
   await next(tour);
 
