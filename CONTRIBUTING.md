@@ -32,24 +32,27 @@ Issues and ideas need no agreement.
 We work in sprints. Before one starts, we agree on what goes into it and on the version it ends as. Then:
 
 1. **Build.** Each piece is tried out from its branch and merged when a spot test went well. Nothing is published yet.
-2. **Alpha**, once everything is in. For people who like to try unfinished things. We use it for a short while,
-   to find what is plainly wrong.
-3. **Beta**, with that fixed. From here on, only fixes go in. We use it for longer, on real matches. When it comes out, we
-   agree on the day that this ends, and collect the bugs as issues until then.
-4. **Stable**, for everyone, with the collected bugs fixed.
+2. **Alpha**, once everything is in: for a few people who like to try unfinished things, to find what is plainly wrong. It
+   can also bring one feature early to somebody who needs it soon. If the sprint already looks solid, skip it and start
+   with the beta.
+3. **Beta**, the forerunner of the stable version, for a larger group on real matches. From here on, only fixes go in. When it
+   comes out, we agree on the day that the test ends, and collect the bugs as issues until then.
+4. **Stable**, for everyone, once the beta was used for that time and every urgent bug found is fixed. The other bugs go on the list for
+   the next sprint.
 
-One alpha and one beta are the rule. Another one comes out only if a fix is too large to go to everyone untried, or if the
-first one was too broken to use. To try a single piece, use a copy of its branch, not an alpha.
+One alpha and one beta are the rule, so they have no number: `0.8.0-alpha`, then `0.8.0-beta`. Another one comes out only if the
+first was too broken to use, or a fix is too large to go to everyone untried. It is then `0.8.0-beta.2`. To try a single
+piece, use a copy of its branch, not an alpha.
 
 Versions follow [Semantic Versioning](https://semver.org):
 
-| Version | Example         | When                                                             |
-| ------- | --------------- | ---------------------------------------------------------------- |
-| Patch   | `0.6.1`         | A sprint with only fixes, or an [urgent fix](#an-urgent-fix)     |
-| Minor   | `0.7.0`         | A sprint with anything new. Before 1.0 it may also break things  |
-| Major   | `1.0.0`         | First: solid enough to give to friends. Later: a breaking change |
-| Alpha   | `0.7.0-alpha.1` | The sprint is built, and gets its first use                      |
-| Beta    | `0.7.0-beta.1`  | Only fixes from here on                                          |
+| Version | Example       | When                                                             |
+| ------- | ------------- | ---------------------------------------------------------------- |
+| Patch   | `0.6.1`       | A sprint with only fixes, or an [urgent fix](#an-urgent-fix)     |
+| Minor   | `0.7.0`       | A sprint with anything new. Before 1.0 it may also break things  |
+| Major   | `1.0.0`       | First: solid enough to give to friends. Later: a breaking change |
+| Alpha   | `0.8.0-alpha` | The sprint is built, and a few people try it. Can be skipped     |
+| Beta    | `0.8.0-beta`  | Only fixes from here on. A larger group uses it                  |
 
 - A version gets its number when it is about to be published, never earlier. So no numbers are skipped.
 - Work for the next sprint merges only after the stable version is on `main`. Otherwise it would become part of it.
@@ -60,7 +63,7 @@ Versions follow [Semantic Versioning](https://semver.org):
 
 1. In a pull request, set the version with `npm version <x.y.z> --no-git-tag-version` and move everything under
    **Unreleased** in [CHANGELOG.md](CHANGELOG.md) into the version's section.
-   - The sprint has one section. The first alpha starts it, and the beta and the stable version add to it and rename it. So
+   - The sprint has one section. The alpha starts it, and the beta and the stable version add to it and rename it. So
      it always says what is new since the last stable version, and no alphas or betas pile up. Leave out fixes for
      bugs that no stable version had.
    - It starts with **In short**: points that begin with `New:`, `Better:` or `Fixed:`, each up to 120 characters. Installed
@@ -90,7 +93,7 @@ The script then:
 - **If a test fails**, it is repeated once, right away. If it fails again, everything stops there, and the next try starts
   with that test. If it passes, the release goes on and names the test at the end. One that keeps coming back needs a
   fix. `npm run test:mac` does the same. CI runs all tests to the end and repeats none.
-- `npm run release 0.7.0-beta.1` publishes just that version.
+- `npm run release 0.8.0-beta` publishes just that version.
 - It refuses a version that lacks the fixes in the newest stable one, or that leaves notes under **Unreleased**.
 - It says so when a sprint is about to end without a beta.
 - `npm run test:install` repeats step 3, for the newest version or the one you name.

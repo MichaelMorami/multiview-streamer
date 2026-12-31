@@ -216,7 +216,7 @@ for i in "${chosen[@]}"; do
   fi
   echo "v${versions[$i]} has these changes${previous:+ since $previous}:"
   git --no-pager log --no-merges --format='  %h %an: %s' "$since${commits[$i]}"
-  if [[ ${versions[$i]} = *.0 ]] && ! grep -qF "refs/tags/v${versions[$i]}-beta." <<< "$published"; then
+  if [[ ${versions[$i]} = *.0 ]] && ! grep -qF "refs/tags/v${versions[$i]}-beta" <<< "$published"; then
     echo "NOTE: v${versions[$i]} was never out as a beta, so nobody has tried it in real life."
   fi
 done
