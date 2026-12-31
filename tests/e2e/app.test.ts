@@ -666,6 +666,20 @@ test('makes a small tile look like a window of its own to its page', async ({ mv
   await expect.poll(() => mv.inFrame('/player', gap)).toBe('0,0');
 });
 
+test('introduces itself to sites the same way everywhere', async ({ mv, site }) => {
+  await mv.add(site.other);
+  // A shared worker does not follow the setting of the page's own session.
+  const names = `new Promise((done) => {
+    const code = 'onconnect = (e) => e.ports[0].postMessage(navigator.userAgent)';
+    const worker = new SharedWorker(URL.createObjectURL(new Blob([code])));
+    worker.port.onmessage = (e) => done({ page: navigator.userAgent, worker: e.data });
+  })`;
+  const own = / AppleWebKit\/[\d.]+ \(KHTML, like Gecko\) Chrome\/\d+\.0\.0\.0 Safari\/[\d.]+$/;
+  await expect
+    .poll(() => mv.inFrame('/elsewhere', names))
+    .toEqual({ page: expect.stringMatching(own), worker: expect.stringMatching(own) });
+});
+
 test('reopens removed streams from the menu', async ({ mv, site }) => {
   for (const url of [site.match, site.other]) await mv.add(url);
   // Removed any sooner, its page may never have been asked for.
