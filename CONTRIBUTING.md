@@ -1,6 +1,7 @@
 # How we work
 
 1. **Issue.** Features and bugs start as an issue that says what the user gets. Proposals live there too, not in `docs/`.
+   [Fill in its fields](#planning-a-sprint) when you open it.
 2. **Branch and pull request.** One topic each. Nothing goes straight to `main`.
 3. **Checks.** CI must pass before merging. It also fails for code, files and dependencies that nothing uses, and for new
    packages with a serious known weakness. Changes to nothing but text skip the app's tests.
@@ -11,6 +12,27 @@
 
 Commit subjects follow [Conventional Commits](https://www.conventionalcommits.org): `feat:`,
 `fix:`, `docs:`, `test:`, `ci:`, `chore:`.
+
+## Planning a sprint
+
+Every issue is in the [project](https://github.com/MichaelMorami?tab=projects) and has these:
+
+| Field         | When                         | What                                                                                         |
+| ------------- | ---------------------------- | -------------------------------------------------------------------------------------------- |
+| Type          | When it is opened            | Bug: something broken. Feature: something users get. Task: the rest, such as research        |
+| Label         | When it is opened            | One or two: what it is about                                                                 |
+| Relationships | When it is opened, if any    | Parent: part of a larger issue. Blocked by: cannot be finished before another one            |
+| Estimate      | Before it goes into a sprint | Its size in points: 1, 2, 3, 5 or 8                                                          |
+| Milestone     | When it goes into a sprint   | The version that the sprint ends as. Ideas that nobody has planned have none                 |
+| Minutes       | When it is closed            | The `Work-Seconds` of its commits, in minutes. If a commit serves several issues, split them |
+
+Points compare issues with each other: a 2 is about twice the work of a 1. An 8 is a lot for one issue, so split anything larger.
+Do not change an estimate once the work has begun, or it says nothing about how well we estimate.
+
+`npm run velocity` prints the points and minutes of every sprint. Our sprints differ in length, so plan the next one by the points
+of the last few, and look at the minutes per point to see whether the estimates hold. Estimates up to 0.7.0 were made afterwards.
+
+`node scripts/planning.mjs setup` makes the fields and the project, and adds issues that are missing there. The owner runs it.
 
 ## License of contributions
 

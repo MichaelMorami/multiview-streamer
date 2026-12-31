@@ -25,6 +25,7 @@
     "dist": "npm run build && electron-builder --publish never",
     "dist:others": "npm run build && electron-builder --win --linux --publish never",
     "worklog": "node scripts/worklog.mjs report",
+    "velocity": "node scripts/planning.mjs velocity",
     "test:mac": "scripts/test-mac.sh",
     "test:install": "scripts/test-install.sh",
     "try:update": "npm ci && npm run dist && node scripts/test-update.mjs --by-hand",
