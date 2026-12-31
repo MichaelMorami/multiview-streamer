@@ -20,7 +20,7 @@ import { compareVersions, isAtLeast, isVersion } from '../../src/shared/version'
 describe('versions', () => {
   it('are ordered as semver.org says', () => {
     const order =
-      '0.4.0 0.5.0-alpha 0.5.0-alpha.2 0.5.0-alpha.10 0.5.0-beta 0.5.0-beta.2 0.5.0 0.5.1 0.10.0 1.0.0';
+      '0.4.0 0.5.0-alpha.1 0.5.0-alpha.2 0.5.0-alpha.10 0.5.0-beta.1 0.5.0-rc.1 0.5.0-rc.2 0.5.0 0.5.1 0.10.0 1.0.0';
     const shuffled = order.split(' ').reverse();
     expect(shuffled.sort(compareVersions).join(' ')).toBe(order);
     expect(compareVersions('1.2.3', '1.2.3')).toBe(0);

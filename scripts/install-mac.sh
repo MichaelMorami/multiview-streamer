@@ -46,7 +46,7 @@ main() {
     my ($version, $arch, $file) = @ARGV;
     open my $in, "<", $file or die;
     # GitHub lists by date, so a fix to a stable version can come before a newer alpha.
-    # "stable" sorts after "alpha" and "beta".
+    # "stable" sorts after "alpha", "beta" and "rc".
     my $order = sub {
       my ($numbers, $stage) = split /-/, $_[0]{tag_name} =~ s/^v//r, 2;
       join " ", map { /^\d+$/ ? sprintf "%09d", $_ : $_ } split(/\./, $numbers), split(/\./, $stage // "stable");

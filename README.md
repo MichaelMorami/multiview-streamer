@@ -30,7 +30,7 @@ the file for your computer. You do not need a terminal.
 For which chip a Mac has, see the Apple menu → **About This Mac**.
 
 To try what is coming next, look among [all releases](https://github.com/MichaelMorami/multiview-streamer/releases) for
-an alpha or beta, marked **Pre-release**.
+an alpha, beta or release candidate (`rc`), marked **Pre-release**.
 
 **Your computer will warn you.** Apple and Microsoft vouch only for developers who are registered with them, and this
 project is not. The warning says that they do not know the app, not that they found something. Get it only from
