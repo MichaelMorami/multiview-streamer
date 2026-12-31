@@ -236,6 +236,8 @@ export interface Site {
   still: string;
   /** The server never answers. */
   silent: string;
+  /** The server answers after two seconds. */
+  slow: string;
   dark: string;
   refuses: string;
   errors: string;
@@ -337,6 +339,10 @@ async function serve(): Promise<{ server: Server; site: Site }> {
       return;
     }
     if (path === '/silent') return;
+    if (path === '/slow') {
+      setTimeout(() => res.end('slow'), 2000);
+      return;
+    }
     const html = pages[path];
     const status = html === undefined ? 404 : path === '/flaky' && hit === 1 ? 503 : 200;
     res.writeHead(status, { 'content-type': 'text/html' });
@@ -364,6 +370,7 @@ async function serve(): Promise<{ server: Server; site: Site }> {
       dark: `${own}/dark`,
       still: `${own}/still`,
       silent: `${own}/silent`,
+      slow: `${own}/slow`,
       errors: `${own}/errors`,
       hostile: `${own}/hostile?seed=`,
       adverts: `${own}/adverts`,

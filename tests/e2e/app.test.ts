@@ -851,6 +851,7 @@ test('goes back to the page that is still there while another address loads', as
   await expect.poll(() => mv.inFrame('localhost', '1')).toBe(1);
   await go(site.silent);
   await expect(address).toHaveText('http://127.0.0.1/silent');
+  await expect.poll(() => site.hits('/silent')).toBe(1);
   await back.click();
   await expect(address).toHaveText('http://localhost');
   await expect(back).toBeDisabled();
@@ -866,6 +867,29 @@ test('goes back to the page that is still there while another address loads', as
   // It never went away, so nothing was loaded again.
   expect(site.hits('/scores')).toBe(1);
   await back.click();
+  await expect(address).toHaveText('http://localhost');
+});
+
+test('goes back also when it is too late to stop the page that loads', async ({ mv, site }) => {
+  await mv.add(site.other.replace('/elsewhere', '/'));
+  await mv.inTab(0, 'Show the whole page');
+  const strip = mv.ui.locator('.strip');
+  const address = strip.locator('.address');
+  await expect.poll(() => mv.inFrame('localhost', '1')).toBe(1);
+  // A page that is about to show no longer listens to being stopped. This makes sure of that moment.
+  await mv.app.evaluate(({ webContents }) => {
+    const tile = webContents.getAllWebContents().find((w) => w.getURL().includes('localhost'));
+    if (tile) tile.stop = () => {};
+  });
+  await address.click();
+  const input = (await mv.streamMenu()).getByRole('textbox');
+  await input.fill(site.slow);
+  await input.press('Enter');
+  await expect.poll(() => site.hits('/slow')).toBe(1);
+  await strip.getByRole('button', { name: /^Back/ }).click();
+  await expect(address).toHaveText('http://localhost');
+  // The page arrives, and the stream leaves it again.
+  await expect(strip.getByRole('button', { name: 'Forward' })).toBeEnabled();
   await expect(address).toHaveText('http://localhost');
 });
 
