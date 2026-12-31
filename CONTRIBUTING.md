@@ -102,7 +102,7 @@ The script then:
 - It refuses a version that lacks the fixes in the newest stable one, or that leaves notes under **Unreleased**.
 - It says so when a sprint is about to end without a beta or a release candidate, or with an app that differs from the last
   candidate.
-- `npm run test:install` repeats step 3, for the newest version or the one you name.
+- `npm run test:install` repeats step 3, for the newest stable version or the one you name.
 
 GitHub shows alphas, betas and release candidates as pre-releases.
 

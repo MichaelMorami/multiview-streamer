@@ -30,7 +30,7 @@ the file for your computer. You do not need a terminal.
 For which chip a Mac has, see the Apple menu → **About This Mac**.
 
 To try what is coming next, look among [all releases](https://github.com/MichaelMorami/multiview-streamer/releases) for
-an alpha, beta or release candidate (`rc`), marked **Pre-release**.
+a beta or release candidate (`rc`), marked **Pre-release**.
 
 **Your computer will warn you.** Apple and Microsoft vouch only for developers who are registered with them, and this
 project is not. The warning says that they do not know the app, not that they found something. Get it only from
@@ -44,8 +44,8 @@ the page above.
   the Mac. The installer puts the app in the **Applications** folder inside your home folder.
 - **Linux:** open the file with your software center, or run `sudo apt install ./MultiView-Streamer.deb`.
 
-**Mac without an administrator password.** In Terminal, this installs the newest version, alphas included, and
-macOS does not ask anything. For one version, end the line with `| bash -s 0.6.0`.
+**Mac without an administrator password.** In Terminal, this installs the newest stable version, and
+macOS does not ask anything. For a certain version, end the line with `| bash -s 0.6.0`.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/MichaelMorami/multiview-streamer/main/scripts/install-mac.sh | bash

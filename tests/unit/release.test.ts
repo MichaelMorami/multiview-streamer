@@ -311,11 +311,11 @@ describe('with a fix to the stable version beside alphas', () => {
 
   // It is a script for the Mac, but finding the version works anywhere that has Perl.
   it.skipIf(process.platform === 'win32').each([
-    ['the newest version', tags, '', '0.7.0-alpha.10'],
-    ['a stable version over its betas', ['0.6.0-beta.1', '0.6.0'], '', '0.6.0'],
-    ['a candidate over the betas', ['0.8.0-rc.1', '0.8.0-beta.2'], '', '0.8.0-rc.1'],
-    ['a stable version over its candidates', ['0.8.0-rc.2', '0.8.0'], '', '0.8.0'],
+    ['the newest stable version, not a newer alpha', tags, '', '0.6.1'],
+    ['no beta or candidate either', ['0.8.0-rc.1', '0.8.0-beta.2', '0.7.0'], '', '0.7.0'],
+    ['the highest number, not the latest date', ['0.9.1', '0.10.0', '0.9.0'], '', '0.10.0'],
     ['the version that is named', tags, '0.6.0', '0.6.0'],
+    ['an alpha that is named', tags, '0.7.0-alpha.9', '0.7.0-alpha.9'],
   ])('the install command takes %s', (_, versions, wanted, expected) => {
     const releases = versions.map((version) => ({
       tag_name: `v${version}`,

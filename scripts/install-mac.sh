@@ -1,7 +1,7 @@
 #!/bin/bash
 # Installs a published version into your own Applications folder, without a browser or an admin
-# account. Without a version it takes the newest one, alphas included. A second argument names
-# another folder to install in, which test-install.sh uses.
+# account. Without a version it takes the newest stable one, never an alpha, beta or candidate. A
+# second argument names another folder to install in, which test-install.sh uses.
 #
 # Browsers mark what they download, and macOS can freeze a marked app that is not notarized before
 # any of its code runs. curl adds no mark. In place of the check that this skips, the file has to
@@ -45,14 +45,12 @@ main() {
   found=$(perl -MJSON::PP -0777 -e '
     my ($version, $arch, $file) = @ARGV;
     open my $in, "<", $file or die;
-    # GitHub lists by date, so a fix to a stable version can come before a newer alpha.
-    # "stable" sorts after "alpha", "beta" and "rc".
-    my $order = sub {
-      my ($numbers, $stage) = split /-/, $_[0]{tag_name} =~ s/^v//r, 2;
-      join " ", map { /^\d+$/ ? sprintf "%09d", $_ : $_ } split(/\./, $numbers), split(/\./, $stage // "stable");
-    };
+    # GitHub lists by date, so a fix to an older version can come before a newer version.
+    my $order = sub { join " ", map { sprintf "%09d", $_ } $_[0]{tag_name} =~ /\d+/g };
     for my $release (sort { $order->($b) cmp $order->($a) } @{ decode_json(<$in>) }) {
-      next if $release->{draft} || ($version ne "" && $release->{tag_name} ne "v$version");
+      next if $release->{draft};
+      # Whoever did not ask for an unfinished version must not get one.
+      next unless $version eq "" ? $release->{tag_name} =~ /^v\d+\.\d+\.\d+$/ : $release->{tag_name} eq "v$version";
       for my $asset (@{ $release->{assets} }) {
         next unless $asset->{name} =~ /-\Q$arch\E\.zip$/;
         print join("\t", $release->{tag_name}, $asset->{browser_download_url}, $asset->{digest} // "");

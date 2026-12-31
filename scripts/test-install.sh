@@ -1,6 +1,6 @@
 #!/bin/bash
 # Installs a published version with install-mac.sh and checks that it opens. Without a version it
-# takes the newest one. Everything happens in a temporary folder, so the copy in your Applications
+# takes the newest stable one. Everything happens in a temporary folder, so the copy in your Applications
 # folder, its streams and its settings are left alone, also while it is open.
 set -euo pipefail
 scripts=$(cd "$(dirname "$0")" && pwd)
