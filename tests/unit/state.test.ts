@@ -111,6 +111,11 @@ describe('favourites', () => {
   });
 
   it('reads saved ones without trusting them', () => {
+    const kept = { ...EMPTY_STATE, favourites: [url('a')], recent: [url('b'), url('a')] };
+    expect(reduce(kept, { type: 'forgetSite', url: 'https://a.example/x' })).toEqual({
+      ...EMPTY_STATE,
+      recent: ['https://b.example/'],
+    });
     const favourites = ['https://a.example/x', 'https://a.example/', 5, 'javascript:1', null];
     expect(parseState({ favourites }).favourites).toEqual(['https://a.example/']);
   });

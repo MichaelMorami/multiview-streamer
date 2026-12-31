@@ -62,15 +62,16 @@ describe('the toolbar', () => {
 it('remembers the sites that streams were added from, the latest first', () => {
   let state = EMPTY_STATE;
   const add = (url: string) => {
-    state = reduce(state, { type: 'add', id: `${state.streams.length}`, url });
+    state = reduce(state, { type: 'add', id: 'a', url });
+    state = reduce(state, { type: 'remove', id: 'a' });
   };
-  for (let i = 0; i < 8; i++) add(`https://site${i}.example/match`);
+  for (let i = 0; i < MAX_RECENT + 2; i++) add(`https://site${i}.example/match`);
   add('https://site5.example/other');
   expect(state.recent).toHaveLength(MAX_RECENT);
   expect(state.recent.slice(0, 3)).toEqual([
     'https://site5.example/',
-    'https://site7.example/',
-    'https://site6.example/',
+    'https://site31.example/',
+    'https://site30.example/',
   ]);
   expect(parseState(JSON.parse(JSON.stringify(state))).recent).toEqual(state.recent);
 });

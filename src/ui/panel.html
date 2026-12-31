@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'"
+      content="default-src 'none'; script-src 'self'; img-src data:; style-src 'self' 'unsafe-inline'"
     />
     <title>Stats panel</title>
     <link rel="stylesheet" href="style.css" />
@@ -13,25 +13,32 @@
   <body>
     <div id="handle" title="Drag to change the width"></div>
     <header id="bar">
+      <button id="pages" type="button"></button>
       <button id="back" type="button"></button>
-      <button id="home" type="button"></button>
-      <form id="page-form">
-        <button id="page-name" type="button" title="Click to choose another page"></button>
-        <input
-          id="page-input"
-          type="text"
-          placeholder="Paste a link, such as a live scores page"
-          aria-label="Page for this panel"
-          autocomplete="off"
-          spellcheck="false"
-          hidden
-        />
-      </form>
+      <nav id="quick" aria-label="Favourite pages"></nav>
+      <button id="page-name" type="button" title="Click to see or change its link"></button>
       <button id="follow" type="button" hidden></button>
+      <button id="star" type="button"></button>
       <button id="reload" type="button"></button>
       <button id="pin" type="button"></button>
     </header>
-    <main>
+    <main id="start" hidden>
+      <h1>Scores, stats and more</h1>
+      <form id="page-form">
+        <input
+          id="page-input"
+          type="text"
+          placeholder="Type a page or paste a link"
+          aria-label="Page or link"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <button type="submit" class="primary">Open</button>
+      </form>
+      <p id="page-error" role="alert"></p>
+      <div id="own-pages"></div>
+    </main>
+    <main id="state">
       <p id="message" role="status"></p>
       <button id="again" type="button" hidden>Try again</button>
     </main>

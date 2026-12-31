@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:"
     />
     <title>MultiView Streamer</title>
     <link rel="stylesheet" href="style.css" />
@@ -19,13 +19,15 @@
           <path d="M120 22.500h40v21h-40z" fill="#3b6fc4" />
           <path d="M120 45h40v21h-40z" fill="#b9d4e6" />
         </svg>
-        <h1 id="empty-title">Nothing playing yet</h1>
-        <p id="empty-hint">Add the link of any page that plays video. Add more and they share the window.</p>
-        <div id="empty-actions">
-          <button id="empty-tour" type="button" class="primary">Show me around</button>
-          <button id="empty-add" type="button">Add stream</button>
-        </div>
-        <nav id="favourites" aria-label="Favourite sites"></nav>
+        <h1 id="empty-title">What are you watching?</h1>
+        <form id="home-form">
+          <input id="home-input" type="text" aria-label="Site or link" autocomplete="off" spellcheck="false" />
+          <button type="submit" class="primary">Open</button>
+        </form>
+        <p id="home-error" role="alert"></p>
+        <div id="home-sites"></div>
+        <p id="empty-hint"></p>
+        <button id="empty-tour" type="button">Show me around with four practice matches</button>
       </section>
       <div id="placeholders"></div>
     </main>

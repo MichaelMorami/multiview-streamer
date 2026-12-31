@@ -451,9 +451,13 @@ export const test = base.extend<{ site: Site; mv: App }>({
       const bar = await barOf(app, 0);
       await ui.evaluate(() => {
         const w = window as unknown as { last: unknown };
-        window.multiview.onSnapshot((s) => {
-          w.last = s;
-        });
+        // The first one takes a moment, and a test may ask for it at once.
+        return new Promise<void>((done) =>
+          window.multiview.onSnapshot((s) => {
+            w.last = s;
+            done();
+          }),
+        );
       });
       return { app, ui, bar };
     };

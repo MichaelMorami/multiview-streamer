@@ -2,6 +2,7 @@ import type { BarButton, BarSettings } from './bar';
 import type { Side } from './columns';
 import type { Rect } from './layout';
 import type { Edge } from './resize';
+import type { SiteLooks } from './sites';
 import type { AppState, Layout, SoundMode } from './state';
 import type { Tour } from './tour';
 import type { UpdateInfo } from './update';
@@ -31,6 +32,8 @@ export interface PanelInfo {
   /** It is hidden, and the pointer is near the edge that it comes from. */
   near: boolean;
   pinned: boolean;
+  /** Shows the user's pages, also over the page that is open. */
+  start: boolean;
   page: {
     url: string;
     title: string;
@@ -121,12 +124,14 @@ export type Command =
   | { type: 'columnWidth' | 'columnHeight'; id: string; to: number }
   | { type: 'resize'; id: string; edges: { edge: Edge; to: number }[] }
   | { type: 'resetSizes' }
-  | { type: 'toggleFavourite'; url: string }
-  | { type: 'arranging' | 'panelPin' | 'panelHold'; on: boolean }
+  | { type: 'toggleFavourite' | 'forgetSite'; url: string }
+  /** About the user's pages for the stats panel. */
+  | { type: 'togglePage' | 'forgetPage'; url: string }
+  | { type: 'arranging' | 'panelPin' | 'panelHold' | 'panelStart'; on: boolean }
   | { type: 'panelPage'; input: string }
   /** While the user drags the edge of the panel, and at the end. */
   | { type: 'panelWidth'; width: number; done: boolean }
-  | { type: 'panelShow' | 'panelHome' | 'panelBack' | 'panelReload' }
+  | { type: 'panelShow' | 'panelBack' | 'panelReload' }
   /** From the start, on to the next step, or out of it. */
   | { type: 'tour'; to: 'start' | 'next' | 'skip' }
   /** How high the bubble has to be for its text. */
@@ -137,6 +142,8 @@ export type Command =
 export interface UiApi {
   send(command: Command): Promise<boolean>;
   onSnapshot(listener: (snapshot: Snapshot) => void): void;
+  /** Comes before the first snapshot, and again when the user's sites or their icons change. */
+  onLooks(listener: (looks: SiteLooks) => void): void;
   onOpenAdd(listener: () => void): void;
 }
 

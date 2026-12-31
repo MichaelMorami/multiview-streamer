@@ -26,6 +26,10 @@ export interface PanelHost extends PageHost {
   /** Whether the panel may come out now. */
   free(): boolean;
   changed(): void;
+  /** It has a new tile. */
+  made(tile: Tile): void;
+  /** A page that the app opened here says what it is called. */
+  named(url: string, title: string): void;
 }
 
 /**
@@ -41,6 +45,10 @@ export class StatsPanel {
   private header: WebContentsView | undefined;
   private tile: Tile | undefined;
   private url = '';
+  /** The user's pages show, over the page that is open. */
+  private starting = false;
+  /** The page that the app is opening. */
+  private opening: string | null = null;
   private settings = DEFAULT_PANEL;
   /** What the window has for the streams and the panel together. */
   private area: Rect = { x: 0, y: 0, width: 0, height: 0 };
@@ -76,6 +84,11 @@ export class StatsPanel {
     return [this.hint, this.header].flatMap((view) => view?.webContents ?? []);
   }
 
+  /** What the panel shows, once it has a page. */
+  get current(): Tile | undefined {
+    return this.tile;
+  }
+
   /** Whether this is the site in the panel. */
   holds(contents: WebContents): boolean {
     return this.tile?.view.webContents === contents;
@@ -87,6 +100,7 @@ export class StatsPanel {
       out: drawer.out,
       near: drawer.near,
       pinned: settings.pinned,
+      start: !tile || this.starting,
       page: tile
         ? {
             url: this.url,
@@ -125,7 +139,8 @@ export class StatsPanel {
     this.load();
     this.drawer.open(focus);
     this.raise();
-    if (focus) (this.tile?.contents ?? this.header?.webContents)?.focus();
+    const site = this.starting ? undefined : this.tile;
+    if (focus) (site?.contents ?? this.header?.webContents)?.focus();
     this.host.changed();
   }
 
@@ -167,6 +182,8 @@ export class StatsPanel {
   /** `typed` when the user has just entered the link. */
   open(url: string, typed = false): void {
     this.url = url;
+    this.opening = url;
+    this.start(false);
     if (this.tile) {
       this.tile.open(url, typed);
       return;
@@ -184,15 +201,38 @@ export class StatsPanel {
       },
     };
     this.tile = new Tile(url, this.host.session(), SILENT, events, typed);
+    this.host.made(this.tile);
+    this.listen(this.tile.contents);
     this.view.addChildView(this.tile.view);
     this.draw();
     this.host.changed();
+  }
+
+  /** Shows the user's pages, or the open page again. That stays loaded meanwhile. */
+  start(on: boolean): void {
+    if (this.starting === on) return;
+    this.starting = on;
+    this.draw();
+    this.host.changed();
+  }
+
+  /** Only the first page after a link was opened is the one that the user knows by that link. */
+  private listen(contents: WebContents): void {
+    let arrived: string | null = null;
+    contents.on('did-navigate', () => {
+      arrived = this.opening;
+      this.opening = null;
+    });
+    contents.on('page-title-updated', (_event, title) => {
+      if (arrived) this.host.named(arrived, title);
+    });
   }
 
   /** Goes in and lets go of its page. The next time, it starts with the one in the settings. */
   forget(): void {
     this.hide();
     this.url = '';
+    this.starting = false;
     if (!this.tile) return;
     this.view.removeChildView(this.tile.view);
     this.tile.close();
@@ -236,6 +276,7 @@ export class StatsPanel {
     });
     this.view.setBounds({ x: Math.round(x + width * (1 - this.drawer.slid)), y, width, height });
     this.header?.setBounds({ x: 0, y: 0, width, height });
+    this.tile?.view.setVisible(!this.starting);
     this.tile?.setRect({
       x: HANDLE_WIDTH,
       y: BAR_HEIGHT,

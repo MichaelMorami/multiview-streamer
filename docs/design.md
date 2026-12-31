@@ -36,6 +36,7 @@ main process (src/main)         owns the state, the windows and the streams
  ├─ drawer.ts  how both of those hide behind an edge
  ├─ corner.ts  the buttons on the stream under the pointer
  ├─ icon.ts    the icon of the site that a stream is on
+ ├─ looks.ts   site-icons.json: the icons of favourites and visited sites
  ├─ tile.ts    one stream: its view, what its page may do, when to reload it
  ├─ update.ts  finds, checks and installs newer versions of the app
  └─ store.ts   streams.json in the app's data folder
@@ -113,6 +114,25 @@ view of its own above the streams, because it can lie over them.
 - **Icons** (`icon.ts`) come from the page, never from an icon service, which would learn what is watched. The first one that
   works stays until the tile goes to another site, because some sites blink with theirs. Without one, the tab shows the first
   letter of the site. [security.md](security.md#icons-of-sites) says how they are read.
+- **Sites** (`picker.ts`) are the user's favourites and those visited last, on the start page and in the box under **+**.
+  Both draw them the same way: large icons first, everything as a list on request, and a search while the user types.
+  Enter opens the site that the typed text means (`sites.ts`), unless it is a whole link. The favourites have the large
+  icons, and those visited last have small ones under a heading, so the two cannot be mistaken for each other. Without
+  any favourites, those visited last are the large ones. The stats panel does the same with its pages. There are at most 50 favourites and 30 visited sites: nobody browses more than
+  that, and typing is quicker long before. The box is under **+** and not in the new stream's place, because nobody
+  can tell where that will be, and going there costs another move of the hand.
+- **The star** for a site is also on its stream, where the user sees whether the site is any good. Going back to **+** for it would
+  cost three more clicks. The stream's menu has it too, for pages shown whole and for the smallest streams.
+- **The start page** fills a screen without streams. Its field has the keyboard at once and stays in its place while the
+  sites under it change.
+- **Saved icons** (`looks.ts`) are those that a site's own page gave when it was last open, so showing the list asks no
+  server for anything. A site that has never been open with an icon gets its letter. The icons travel to the app's pages
+  apart from the state, which is sent too often to carry them.
+- **Pages for the stats panel** (`shared/panel.ts`) are lists of their own, because score sheets and betting sites have
+  nothing to do with the sites of streams. A star there keeps the exact page, and not the front page of its site. All screens
+  share the lists. The panel's start page (`panel.html`) lies over the open page, which stays loaded, so going back
+  is instant. Its bar has up to five favourites to switch with one click. A page gets its name from the first title
+  that it had when it was opened, because titles change with every goal.
 - **Buttons.** The list behind the three dots has every control and a pin for each. `buttons` in the state holds the
   pinned ones in order, for all screens. A control that can do nothing now is grey, and its tooltip says why. It does not
   disappear, because then nobody would know that it exists or where to look for it. A grey one can still be dragged,
@@ -131,7 +151,7 @@ moves up when the menu bar leaves.
 **On Windows and Linux** the window keeps the system's title bar, and Alt shows the menu bar, which costs no room
 otherwise.
 
-`corner.ts` puts back, forward, mute, the volume bar, reload and the menu on the stream under the pointer, until the pointer has rested for two
+`corner.ts` puts back, forward, mute, the volume bar, a star for the site, reload and the menu on the stream under the pointer, until the pointer has rested for two
 seconds. A stream that shows its whole page gets none, because sites have their own buttons there.
 
 Back and forward are grey while there is no page to go to. They are in the stream's menu too, and a stream that failed

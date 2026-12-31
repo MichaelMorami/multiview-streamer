@@ -25,7 +25,7 @@ import { columnHeightsAt, columnWidthAt, sideAt } from '../shared/drop';
 import type { Command, Goal, Snapshot, TileConfig } from '../shared/ipc';
 import { contains, type Rect } from '../shared/layout';
 import { panelRect } from '../shared/panel';
-import { isPlaying, practiceState, waitingPage } from '../shared/practice';
+import { isPlaying, practiceState, waitingPage, whyNoStar } from '../shared/practice';
 import { dragEdge, type Edge, toShares } from '../shared/resize';
 import { siteName } from '../shared/site';
 import {
@@ -58,6 +58,7 @@ import { DangerList } from './danger';
 import { Guide } from './guide';
 import { HomeGuard } from './home';
 import { pageOfIcon, SiteIcon } from './icon';
+import { SavedLooks } from './looks';
 import { buildMenu, soundMenu, streamMenu } from './menu';
 import { appPage, type PageHost } from './page';
 import { StatsPanel } from './panel';
@@ -71,7 +72,7 @@ import {
   retire,
   screensMenu,
 } from './screens';
-import { loadState, saveState } from './store';
+import { loadState, save as saveFile } from './store';
 import { Tile } from './tile';
 import { Updater } from './update';
 
@@ -110,7 +111,7 @@ interface Pane {
 
 /** What the user decides during the tour that is not about the practice matches. */
 const LASTING = new Set<Action['type']>([
-  ...(['bar', 'buttons', 'toggleFavourite'] as const),
+  ...(['bar', 'buttons', 'toggleFavourite', 'forgetSite'] as const),
   ...(['previews', 'trust', 'distrustAll'] as const),
 ]);
 
@@ -140,6 +141,7 @@ let updater: Updater | undefined;
 let restarting = false;
 let distrustAll = () => {};
 let dangers: DangerList;
+let looks: SavedLooks;
 const tiles = new Map<string, Tile>();
 const icons = new WeakMap<Tile, SiteIcon>();
 const scrolling = new Scrolling();
@@ -176,6 +178,8 @@ function dispatch(action: Action): void {
   state = reduce(state, action);
   if (state === previous) return;
   noticeForTour(action);
+  if ((['favourites', 'recent', 'pages'] as const).some((key) => state[key] !== previous[key]))
+    publishLooks();
   // Dragging an edge or the volume changes the state many times a second, so that is saved when it pauses.
   clearTimeout(saveTimer);
   // A page can change its address just as often.
@@ -187,7 +191,7 @@ function dispatch(action: Action): void {
 
 function save(): void {
   clearTimeout(saveTimer);
-  if (!saveState(stateFile, aside ?? state)) saveTimer = setTimeout(save, 500);
+  if (!saveFile(stateFile, aside ?? state)) saveTimer = setTimeout(save, 500);
 }
 
 function resize(index: number, id: string, edges: { edge: Edge; to: number }[]): void {
@@ -247,7 +251,7 @@ function sync(): void {
         },
         stream.id === added,
       );
-    if (!existing) icons.set(tile, new SiteIcon(tile.contents, profile, publish));
+    if (!existing) watchIcon(tile, profile);
     tiles.set(stream.id, tile);
     house(stream.id, tile, panes[screenOf(state, stream)] ?? (panes[0] as Pane));
   }
@@ -255,6 +259,33 @@ function sync(): void {
   if (!canArrange(state)) arranging = false;
   layBoards();
   arrange();
+}
+
+function watchIcon(tile: Tile, profile: Session): void {
+  const icon = new SiteIcon(tile.contents, profile, () => {
+    keepIcon(icon);
+    publish();
+  });
+  icons.set(tile, icon);
+}
+
+/** Saves the icon of a site for the lists that the site is in. */
+function keepIcon({ site, image }: SiteIcon): void {
+  if (!image || !mySites().some((front) => siteName(front) === site)) return;
+  if (looks.set(site, { icon: image.large, hue: image.hue })) publishLooks();
+}
+
+function mySites(): string[] {
+  // The practice of the tour has no pages of the user, and their icons are needed again after it.
+  const { favourites, visited } = (aside ?? state).pages;
+  const pages = [...favourites, ...visited].map(({ url }) => url);
+  return [...new Set([...state.favourites, ...state.recent, ...pages])];
+}
+
+/** Apart from the snapshots, which are sent many times a second while the user drags something. */
+function publishLooks(): void {
+  const all = looks.of(mySites());
+  for (const page of panes.flatMap(ownPages)) if (!page.isDestroyed()) page.send('ui:looks', all);
 }
 
 /** A page closed itself. Its stream gets a new view, though not at once, or it could do this in a loop. */
@@ -354,15 +385,30 @@ function closePane({ board, panel, bar, corner, guide }: Pane): void {
 }
 
 function createPanel(window: BrowserWindow): StatsPanel {
+  const session = () => (aside ? practiceSession() : streamSession);
   return new StatsPanel(window, {
     ...pageHost(),
-    session: () => (aside ? practiceSession() : streamSession),
+    session,
     free: () => !arranging,
     changed: () => {
       if (panes[0]?.panel.isOut) tourSaw('statsOut');
       publish();
     },
+    made: (tile) => watchIcon(tile, session()),
+    named: (url, name) => dispatch({ type: 'namePage', url, name }),
   });
+}
+
+/** Stars a page of the stats panel, or takes the star away. */
+function togglePage(index: number, url: string): void {
+  const page = panes[index]?.panel.current;
+  const { favourites, visited } = state.pages;
+  const known = [...favourites, ...visited].find((p) => p.url === url)?.name;
+  const isOpen = page !== undefined && panes[index]?.panel.info.page?.url === url;
+  dispatch({ type: 'togglePage', url, name: known || (isOpen ? page.title : '') });
+  // Its icon came before anyone wanted to keep it.
+  const icon = isOpen && icons.get(page);
+  if (icon) keepIcon(icon);
 }
 
 /** Like the Dock, a panel that stays open goes away when it is told to hide. */
@@ -383,6 +429,7 @@ function setPanelPage(index: number, input: string): boolean {
   const url = parseStreamUrl(input);
   if (!url) return false;
   panes[index]?.panel.open(url, true);
+  dispatch({ type: 'visitPage', url });
   dispatch({ type: 'panel', change: { url }, screen: index });
   return true;
 }
@@ -457,7 +504,7 @@ function publish(): void {
         {
           title: t.title,
           site: sites.get(id) ?? '',
-          icon: icons.get(t)?.image ?? null,
+          icon: icons.get(t)?.image?.small ?? null,
           status: t.status,
           blockedPopups: t.blockedPopups,
           blockedUrl: t.blockedUrl,
@@ -555,6 +602,16 @@ function openScreensMenu(from: number): void {
   popUp(from, screensMenu(state.home, state.chosen, choose));
 }
 
+function toggleFavourite(url: string): void {
+  if (whyNoStar(state, url) !== null) return;
+  dispatch({ type: 'toggleFavourite', url });
+  // The icon of an open site came before anyone wanted to keep it.
+  for (const tile of tiles.values()) {
+    const icon = icons.get(tile);
+    if (icon) keepIcon(icon);
+  }
+}
+
 function openStreamMenu(from: number, id: string): void {
   const stream = state.streams.find((s) => s.id === id);
   if (!stream) return;
@@ -566,6 +623,7 @@ function openStreamMenu(from: number, id: string): void {
     reload: () => tiles.get(id)?.reload(),
     toggleFill: () => dispatch({ type: 'toggleFill', id }),
     toggleAds: () => toggleAds(id),
+    toggleFavourite: () => toggleFavourite(stream.url),
     remove: () => dispatch({ type: 'remove', id }),
   };
   popUp(from, streamMenu(state, stream, tiles.get(id), actions));
@@ -991,7 +1049,10 @@ function run(command: Command, from: number): boolean {
       dispatch({ type: 'buttons', buttons: command.buttons });
       return true;
     case 'toggleFavourite':
-      dispatch({ type: 'toggleFavourite', url: String(command.url) });
+      toggleFavourite(String(command.url));
+      return true;
+    case 'forgetSite':
+      dispatch({ type: 'forgetSite', url: String(command.url) });
       return true;
     case 'arranging':
       setArranging(command.on === true, from);
@@ -1010,11 +1071,15 @@ function run(command: Command, from: number): boolean {
     case 'panelShow':
       panel?.show(false);
       return true;
-    case 'panelHome': {
-      const { url } = panelOf(state, from);
-      if (url) panel?.open(url);
+    case 'panelStart':
+      panel?.start(command.on === true);
       return true;
-    }
+    case 'togglePage':
+      togglePage(from, String(command.url));
+      return true;
+    case 'forgetPage':
+      dispatch({ type: 'forgetPage', url: String(command.url) });
+      return true;
     case 'panelBack':
       panel?.back();
       return true;
@@ -1173,7 +1238,9 @@ function registerIpc(): void {
     return from >= 0 && run(command, from);
   });
   ipcMain.handle('ui:ready', (event) => {
-    if (senderScreen(event) >= 0) publish();
+    if (senderScreen(event) < 0) return;
+    publishLooks();
+    publish();
   });
   // Stream pages can only ask for their own tile's settings and say how their video is doing.
   ipcMain.handle('tile:hello', (event) => tileOf(event.sender.id)?.getConfig() ?? null);
@@ -1192,7 +1259,8 @@ function registerIpc(): void {
   ipcMain.handle('tile:trusted', (event) => passwords.knows(event));
   ipcMain.handle('tile:ask-password', (event) => passwords.ask(event));
   ipcMain.on('tile:icon', (event, id: unknown, pixels: unknown) => {
-    const tile = tileOf(event.sender.id);
+    const inPanel = panes.find(({ panel }) => panel.holds(event.sender))?.panel.current;
+    const tile = tileOf(event.sender.id) ?? inPanel;
     if (tile && event.senderFrame === event.sender.mainFrame) icons.get(tile)?.onRead(id, pixels);
   });
   ipcMain.on('tile:scroll', (event, pixels: unknown) => scrolledOn(event.sender.id, pixels));
@@ -1305,7 +1373,7 @@ function createWindow(): void {
     win = undefined;
     panes = [];
     clearTimeout(saveTimer);
-    saveState(stateFile, aside ?? state, 20);
+    saveFile(stateFile, aside ?? state, 20);
     clearTimeout(screensTimer);
     for (const pane of [own, ...others]) if (pane) closePane(pane);
     for (const { window } of others) if (!window.isDestroyed()) window.destroy();
@@ -1398,6 +1466,7 @@ if (app.requestSingleInstanceLock()) {
   void app.whenReady().then(() => {
     stateFile = join(app.getPath('userData'), 'streams.json');
     state = loadState(stateFile);
+    looks = new SavedLooks(join(app.getPath('userData'), 'site-icons.json'));
     streamSession = createStreamSession();
     registerIpc();
     updater = createUpdater();

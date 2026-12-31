@@ -2,6 +2,41 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), plus a section on what is broken.
 
+## [0.7.0-alpha.4] - 2026-12-31
+
+### In short
+
+- New: The start page shows your sites as large icons. One click opens one, or type a part of its name
+- Better: The list under + shows icons too, with your favourites first and the sites you visited last after them
+- New: The stats panel has favourites of its own, for scores, score sheets and bets. One click switches between them
+
+### Added
+
+- **A start page with your own sites**, while nothing plays: favourites as large icons, and under them those visited last, smaller. Its field
+  takes a link or a part of a site's name, and Enter opens the site with the frame around it.
+- **Search and the whole list** on the start page and under **+**. **Show all** lists your favourites and visited sites.
+- **A star in the corner of each stream**, which keeps its site as a favourite without going back to **+**. The stream's menu
+  has it too.
+- **A × on each icon** takes the site off the list. It shows while the pointer is on the icon.
+- Icons are kept on your computer, so they show before a site is open.
+- **Favourite pages for the stats panel**, apart from the sites of your streams. The star keeps the exact page.
+- **Your favourites in the panel's bar**, up to five, to switch with one click.
+- **A start page in the panel**, behind the button with four squares: your favourites, the pages you visited last, and a field that takes
+  a link or a part of a page's name. The page that was open stays as it was, and the same button goes back to it.
+
+### Changed
+
+- The app remembers the last 30 sites you visited, up from 6.
+- With 50 favourites, the star of other sites is grey and says why.
+- The page that your panel already had is among the visited ones.
+- The button for the panel's own page is gone. A click on the favourite does the same.
+
+### Broken or limited
+
+- A favourite gets its icon the next time you open it. Until then it has its first letter.
+- A page keeps the name that it had when you first opened it, even if its title was about one match.
+- Switching to another page in the panel loads it again.
+
 ## [0.7.0-alpha.3] - 2026-12-30
 
 ### In short

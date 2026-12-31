@@ -66,8 +66,10 @@ A tab shows the icon that the page names, or else `/favicon.ico` of its site. Ei
 - The app fetches at most eight for each page that loads, each up to 512 KB. The rules for dangerous sites and the home network hold, also
   when a server forwards the request, and no cookies are sent.
 - The app itself never reads the file, because a flaw in reading pictures would then be a way out of the sandbox. The page helper
-  does it, in the sandbox of the page that named it, and answers with 32 × 32 plain pixels. The app checks their number and makes
-  a picture of its own from them for the toolbar.
+  does it, in the sandbox of the page that named it, and answers with 64 × 64 plain pixels. The app checks their number and makes
+  a picture of its own from them for the toolbar and the start page.
+- Those pictures are saved for favourites and visited sites. Showing them fetches nothing, and what is read back from the
+  file is used only if it looks like such a picture.
 - A page can still show the icon of another site, as in any browser. The real address is in the tab's tooltip and the stream's menu.
 
 ## The stats panel
@@ -122,9 +124,10 @@ A page made to look different from any sign-in form can avoid the question, so i
 
 ## Data
 
-`streams.json`, in the app's data folder, holds the links, the stats page, favourite and recent sites, sites trusted with
+`streams.json`, in the app's data folder, holds the links, the favourite and visited pages of the stats panel, favourite and recent sites, sites trusted with
 passwords, the last 20 removed links, the names of the screens, and the settings. On macOS and Linux only the user's
-account can read it, and on Windows it is in the user's own profile. A link can contain a personal
+account can read it, and on Windows it is in the user's own profile. The same goes for `site-icons.json` beside it, with the icons of favourite and visited sites and pages. An icon
+leaves that file when its site leaves the lists. A link can contain a personal
 token, so do not post that file in an issue. Cookies stay in the app's own profile, shared between
 stream tiles but not with your normal browser. The app sends nothing about you
 anywhere. Its only requests of its own go to GitHub: for the lists of adverts and dangerous sites once a day, and for the list

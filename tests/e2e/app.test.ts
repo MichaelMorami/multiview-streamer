@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import type { Snapshot } from '../../src/shared/ipc';
+import type { Command, Snapshot } from '../../src/shared/ipc';
 import type { Rect } from '../../src/shared/layout';
 import { type App, barOf, expect, test, untilDone } from './fixtures';
 
@@ -16,7 +16,10 @@ async function closeTab(bar: Page, index: number): Promise<void> {
 
 test('adds streams, tells bad links apart, and remembers everything', async ({ mv, site }) => {
   await expect(mv.ui.getByText('Watch every match at once')).toBeVisible();
-  await mv.ui.locator('#empty-add').click();
+  await mv.ui.locator('#home-input').fill('not a link');
+  await mv.ui.locator('#home-input').press('Enter');
+  await expect(mv.ui.getByRole('alert')).toHaveText('That is not a web link.');
+  await mv.bar.locator('#add').click();
   await mv.bar.locator('#add-input').fill('not a link');
   await mv.bar.locator('#add-input').press('Enter');
   await expect(mv.bar.getByRole('alert')).toHaveText('That is not a web link.');
@@ -394,6 +397,13 @@ test('shows buttons on the stream under the pointer, and none on a page shown wh
   const corner = mv.app.windows().find((p) => p.url().endsWith('/corner.html')) as Page;
   await corner.getByRole('button', { name: 'Mute' }).click();
   await expect(corner.getByRole('button', { name: 'Unmute' })).toBeVisible();
+  // The star is about the site that the stream is on now.
+  const favourites = async () => (await mv.snapshot()).state.favourites;
+  await corner.getByRole('button', { name: /^Add .* to favourites$/ }).click();
+  expect(await favourites()).toEqual([new URL('/', site.other).href]);
+  await expect(corner.getByRole('button', { name: /^Remove .* from favourites$/ })).toBeVisible();
+  await mv.inTab(1, `Keep ${new URL(site.other).hostname} as a Favourite`);
+  expect(await favourites()).toEqual([]);
   await expect(mv.bar.getByRole('button', { name: /^Muted/ })).toHaveCount(1);
   // They go when the pointer has been still for a while, and come back with it.
   await expect.poll(shown).toBe(null);
@@ -610,6 +620,12 @@ test('changes the volume of one stream with the bar, the wheel and the menu', as
 }) => {
   await mv.add(site.other);
   await mv.add(site.match);
+  // As on a small screen, where the bar has just enough room on the small stream.
+  await mv.app.evaluate(({ BrowserWindow }) => {
+    for (const window of BrowserWindow.getAllWindows())
+      window.setContentBounds({ x: 0, y: 0, width: 1008, height: 690 });
+  });
+  await expect.poll(async () => (await mv.snapshot()).stage.width).toBe(1008);
   const [main = '', id = ''] = (await mv.snapshot()).state.streams.map((s) => s.id);
   const volume = () => mv.inFrame<number>('/player', `document.querySelector('video').volume`);
   const stream = async () => (await mv.snapshot()).state.streams.find((s) => s.id === id);
@@ -1017,7 +1033,7 @@ test('keeps favourite sites, and follows their links to a match', async ({ mv, s
   await closeTab(mv.bar, 0);
 
   await mv.restart();
-  await expect(mv.ui.getByText('Nothing playing yet')).toBeVisible();
+  await expect(mv.ui.getByText('What are you watching?')).toBeVisible();
   await mv.ui.locator('#empty').getByRole('button', { name: '127.0.0.1', exact: true }).click();
   await expect.poll(() => site.hits('/')).toBe(1);
   await expect
@@ -1038,6 +1054,62 @@ test('keeps favourite sites, and follows their links to a match', async ({ mv, s
   // Sites used lately stay in the list, and open with a click too.
   await mv.bar.locator('#sites').getByText('127.0.0.1').click();
   await expect(mv.bar.locator('.tab')).toHaveCount(2);
+});
+
+test('finds a site by a part of its name, and keeps its icon for the start page', async ({
+  mv,
+  site,
+}) => {
+  await mv.ui.locator('#home-input').fill(`${site.icons}?at=/icon.svg`);
+  await mv.ui.locator('#home-input').press('Enter');
+  await expect(mv.bar.locator('.tab img.site')).toBeVisible();
+  for (const name of ['first', 'second', 'third']) {
+    await mv.add(`http://${name}.test:1/`);
+    await closeTab(mv.bar, 1);
+  }
+  await closeTab(mv.bar, 0);
+  await mv.restart();
+
+  const faces = mv.ui.locator('#home-sites .face');
+  await expect(faces.locator('.title')).toHaveText([
+    'third.test',
+    'second.test',
+    'first.test',
+    '127.0.0.1',
+  ]);
+  await expect(faces.last().locator('img')).toBeVisible();
+  await expect(faces.first().locator('.letter')).toHaveText('T');
+
+  const third = mv.ui.locator('.tile').first();
+  await third.hover();
+  await third.getByRole('button', { name: 'Take third.test off this list' }).click();
+  await expect(faces).toHaveCount(3);
+
+  const before = await mv.ui.locator('#home-input').boundingBox();
+  await mv.ui.locator('#home-input').fill('sec');
+  await expect(mv.ui.locator('#home-sites .row .title')).toHaveText(['second.test']);
+  expect(await mv.ui.locator('#home-input').boundingBox()).toEqual(before);
+  await mv.ui.locator('#home-input').press('Escape');
+  await expect(faces).toHaveCount(3);
+  await mv.ui.locator('#home-input').fill('127');
+  await mv.ui.locator('#home-input').press('Enter');
+  await expect.poll(() => site.hits('/')).toBe(1);
+});
+
+test('shows as many sites as fit, and all of them on request', async ({ mv }) => {
+  const send = (command: Command) => mv.ui.evaluate((c) => window.multiview.send(c), command);
+  for (let i = 1; i <= 25; i++)
+    await send({ type: 'toggleFavourite', url: `http://site-${i}.test/` });
+  // The start page has room for 18 at most, and the box under the plus sign for 8.
+  await expect(mv.ui.getByRole('button', { name: 'Show all 25' })).toBeVisible();
+  await mv.bar.locator('#add').click();
+  await expect(mv.bar.locator('#sites .face')).toHaveCount(8);
+  await mv.bar.getByRole('button', { name: 'Show all 25' }).click();
+  await expect(mv.bar.locator('#sites .row')).toHaveCount(25);
+  await mv.bar.getByRole('button', { name: 'Visited last (0)' }).click();
+  await expect(mv.bar.locator('#sites .row')).toHaveCount(0);
+  await mv.bar.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(mv.bar.locator('#sites .face')).toHaveCount(8);
 });
 
 const isPanel = (p: Page) => p.url().endsWith('/panel.html');
@@ -1118,7 +1190,8 @@ test('slides the stats out at the edge, like the Dock, and keeps their place', a
   await pointAt(mv, 300, 300);
 
   await mv.menu('View', 'Show or Hide Stats');
-  await panel.locator('#home').click();
+  await panel.getByRole('button', { name: 'All your pages' }).click();
+  await panel.locator('#own-pages .face').click();
   await expect.poll(() => site.hits('/scores')).toBe(2);
 });
 
@@ -1150,6 +1223,57 @@ test('goes back, reloads and leaves the site with the buttons of the stats panel
   await mv.inFrame('/scores', `location.href = '${site.other}'; 1`);
   await panel.getByRole('button', { name: /tried to go to/ }).click();
   await expect.poll(() => mv.inFrame('/elsewhere', '1')).toBe(1);
+});
+
+test('keeps pages for the stats panel apart from the sites of the streams', async ({
+  mv,
+  site,
+}) => {
+  await pointAt(mv, 300, 300);
+  const open = async () => {
+    const opened = mv.app.waitForEvent('window', { predicate: isPanel });
+    await mv.menu('View', 'Show or Hide Stats');
+    return opened;
+  };
+  let panel = await open();
+  await panel.locator('#page-input').fill(site.scores);
+  await panel.locator('#page-input').press('Enter');
+  await expect.poll(() => mv.inFrame('/scores', '1')).toBe(1);
+
+  // The star keeps the page itself, and not the front page of its site.
+  await mv.inFrame('/scores', `location.href = '/icons?at=/icon.svg'; 1`);
+  await expect(panel.locator('#star')).toBeEnabled();
+  await expect.poll(async () => (await mv.snapshot()).panel.page?.url).toContain('/icons');
+  await panel.getByRole('button', { name: 'Add this page to favourites' }).click();
+  await expect(panel.locator('#quick .go[aria-current]')).toHaveCount(1);
+  await expect(panel.locator('#quick img.site')).toBeVisible();
+  await expect(mv.ui.locator('#home-sites .face')).toHaveCount(0);
+
+  // The start page lies over the open page, which stays as it is.
+  expect(await mv.inFrame('/icons', 'window.old = 1')).toBe(1);
+  await panel.getByRole('button', { name: 'All your pages' }).click();
+  // The page that was opened first is apart from the favourite.
+  await expect(panel.locator('#own-pages .face')).toHaveCount(2);
+  await expect(panel.locator('#own-pages .small .face')).toHaveCount(1);
+  await panel.getByRole('button', { name: 'Back to the page' }).click();
+  await expect(panel.locator('#start')).toBeHidden();
+  expect(await mv.inFrame('/icons', 'window.old')).toBe(1);
+
+  // Its name shows the link.
+  await panel.locator('#page-name').click();
+  await expect(panel.locator('#page-input')).toHaveValue(/icons/);
+  await panel.locator('#page-input').press('Escape');
+  await expect(panel.locator('#start')).toBeHidden();
+
+  await mv.restart();
+  panel = await open();
+  await expect(panel.locator('#quick img.site')).toBeVisible();
+  await panel.getByRole('button', { name: 'All your pages' }).click();
+  await panel.locator('#own-pages .tile').first().hover();
+  await panel.locator('#own-pages .tile .forget').first().click();
+  await expect(panel.locator('#own-pages .face')).toHaveCount(1);
+  await expect(panel.locator('#quick .go')).toHaveCount(0);
+  await expect(panel.locator('#own-pages .small')).toHaveCount(0);
 });
 
 test('keeps working while the page of a stream is down', async ({ mv, site }) => {

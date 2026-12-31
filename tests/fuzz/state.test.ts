@@ -45,6 +45,8 @@ const KINDS = [
     'openScreens',
     'home',
     'toggleFavourite',
+    'forgetSite',
+    ...['visitPage', 'namePage', 'togglePage', 'forgetPage'],
     'buttons',
     'bar',
     'panel',
@@ -120,10 +122,20 @@ function actionOf(step: Step, state: AppState, area: Rect, count: number): Actio
       return { type: 'home', name: names[0] ?? 'Laptop' };
     case 'toggleFavourite':
       return { type: 'toggleFavourite', url };
+    case 'forgetSite':
+      return { type: 'forgetSite', url };
     case 'buttons':
       return { type: 'buttons', buttons: BUTTONS.slice(step.other % BUTTONS.length) };
     case 'bar':
       return { type: 'bar', change: { width: x * 300, hiding: flag }, screen };
+    case 'visitPage':
+      return { type: 'visitPage', url };
+    case 'forgetPage':
+      return { type: 'forgetPage', url };
+    case 'namePage':
+      return { type: 'namePage', url, name: `n${count}` };
+    case 'togglePage':
+      return { type: 'togglePage', url, name: `n${count}` };
     case 'panel':
       return { type: 'panel', change: { width: x * 900, pinned: flag }, screen };
     case 'volume':

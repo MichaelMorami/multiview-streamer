@@ -72,18 +72,25 @@ On Windows and Linux, press Ctrl where this says Cmd.
 
 **Streams**
 
-| To do this                                                 | Click                    | Or press                  |
-| ---------------------------------------------------------- | ------------------------ | ------------------------- |
-| Add a stream                                               | **+**                    | Cmd+N                     |
-| Keep a site as a favourite, at the top of that list        | **+**, then its star     |                           |
-| Make a stream the main one                                 | its tab                  | Cmd+1 to Cmd+9            |
-| Mute or reload one stream                                  | the corner of the stream | Cmd+Shift+M, Cmd+R (main) |
-| Change the volume of one stream                            | the bar in its corner    | scroll on the stream      |
-| Go back, or forward again, after a link in the page        | the corner of the stream | Cmd+[ and Cmd+] (main)    |
-| Show the whole page, to log in or use the site's controls  | the stream's menu        | Cmd+E (main)              |
-| Allow adverts, if a player needs them, or block them again | the stream's menu        | Cmd+Shift+A (main)        |
-| Reload all streams                                         | ⋯                        | Cmd+Shift+R               |
-| Bring back the last stream you closed                      | ⋯                        | Cmd+Shift+T               |
+| To do this                                                 | Click                                | Or press                  |
+| ---------------------------------------------------------- | ------------------------------------ | ------------------------- |
+| Add a stream                                               | **+**                                | Cmd+N                     |
+| Open one of your sites again                               | **+**, then its icon                 | a part of its name, Enter |
+| Keep a site as a favourite, before the others              | the star in the corner of its stream |                           |
+| Take a site off the list                                   | the **×** on its icon                |                           |
+| Make a stream the main one                                 | its tab                              | Cmd+1 to Cmd+9            |
+| Mute or reload one stream                                  | the corner of the stream             | Cmd+Shift+M, Cmd+R (main) |
+| Change the volume of one stream                            | the bar in its corner                | scroll on the stream      |
+| Go back, or forward again, after a link in the page        | the corner of the stream             | Cmd+[ and Cmd+] (main)    |
+| Show the whole page, to log in or use the site's controls  | the stream's menu                    | Cmd+E (main)              |
+| Allow adverts, if a player needs them, or block them again | the stream's menu                    | Cmd+Shift+A (main)        |
+| Reload all streams                                         | ⋯                                    | Cmd+Shift+R               |
+| Bring back the last stream you closed                      | ⋯                                    | Cmd+Shift+T               |
+
+Your favourites, up to 50, and the last 30 sites you visited are also on the start page, which shows while nothing plays. If
+there are more than fit, **Show all** lists them.
+
+![The start page: a field for a site or a link, and under it large icons of the user's sites](docs/pictures/start-page.png)
 
 **Layout, sound and screens**
 
@@ -97,12 +104,14 @@ On Windows and Linux, press Ctrl where this says Cmd.
 
 **Stats page and toolbar**
 
-| To do this                                              | Click          | Or press    |
-| ------------------------------------------------------- | -------------- | ----------- |
-| Show a stats page, such as live scores                  | the right edge | Cmd+I       |
-| Keep the stats page open beside the streams, or hide it | its pin        | Cmd+Shift+I |
-| Put the tabs at the side or at the top                  | ⋯              | Cmd+Shift+B |
-| Hide the toolbar when not in use, or keep it in view    | ⋯              | Cmd+B       |
+| To do this                                              | Click                         | Or press    |
+| ------------------------------------------------------- | ----------------------------- | ----------- |
+| Show a stats page, such as live scores                  | the right edge                | Cmd+I       |
+| Go to another of your pages there                       | its icon, or the four squares |             |
+| Keep that page as a favourite, apart from the streams   | its star                      |             |
+| Keep the stats page open beside the streams, or hide it | its pin                       | Cmd+Shift+I |
+| Put the tabs at the side or at the top                  | ⋯                             | Cmd+Shift+B |
+| Hide the toolbar when not in use, or keep it in view    | ⋯                             | Cmd+B       |
 
 ![The same window with tabs at the side and a page with live scores kept open at the right](docs/pictures/side-tabs-stats.png)
 
