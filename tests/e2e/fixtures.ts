@@ -40,6 +40,20 @@ const UPRIGHT = PLAYER.replace('width="320" height="180"', 'width="180" height="
 </script><script>`,
 );
 
+/**
+ * A site that shows a list and a video in one document, as YouTube does. The player stays, hidden, behind the list.
+ * Each entry of the list has a video that previews it.
+ */
+const BROWSE = PLAYER.replace(
+  '<script>',
+  `<main id="list" hidden><a href="#watch"><video id="teaser" autoplay muted style="width:500px;height:280px"></video></a></main>
+<script>
+  const player = v.parentNode;
+  const show = () => { player.hidden = location.hash === '#list'; list.hidden = !player.hidden; };
+  addEventListener('hashchange', show); show();
+</script><script>`,
+).concat('<script>teaser.srcObject = stream;</script>');
+
 /** A live stream that stops sending: two seconds of video in a buffer that is never ended. */
 const FREEZES = `<!doctype html><title>Freezes</title><body style="margin:0">
 <video id="v" muted style="width:400px;height:225px"></video><canvas id="c" width="320" height="180" hidden></canvas>
@@ -203,6 +217,7 @@ export interface Site {
   freezes: string;
   stubborn: string;
   upright: string;
+  browse: string;
   adverts: string;
   adLists: string;
   dangerList: string;
@@ -269,6 +284,7 @@ async function serve(): Promise<{ server: Server; site: Site }> {
       '/freezes': FREEZES,
       '/stubborn': STUBBORN,
       '/upright': UPRIGHT,
+      '/browse': BROWSE,
       '/still': STILL,
       '/dark': DARK,
       '/refuses': page('')
@@ -338,6 +354,7 @@ async function serve(): Promise<{ server: Server; site: Site }> {
       freezes: `${own}/freezes`,
       stubborn: `${own}/stubborn`,
       upright: `${own}/upright`,
+      browse: `${own}/browse`,
       refuses: `${own}/refuses`,
       dark: `${own}/dark`,
       still: `${own}/still`,

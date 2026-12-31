@@ -122,6 +122,22 @@ test('keeps showing a video that its site moves within the page', async ({ mv, s
   await expect.poll(() => middleOf(mv, '/upright')).toBe('video');
 });
 
+test('shows the list of a site again when its player is hidden behind it', async ({ mv, site }) => {
+  await mv.add(site.browse);
+  await expect.poll(() => mv.inFrame('/browse', VIDEO_BOX)).toBe('0,0,0,0');
+  await mv.inFrame('/browse', `window.sameDocument = true; location.hash = '#list'; 1`);
+
+  const list = `getComputedStyle(document.getElementById('list')).visibility`;
+  await expect.poll(() => mv.inFrame('/browse', list)).toBe('visible');
+  // Neither the preview in the list nor the missing video may change that. A dead player is reloaded sooner.
+  await mv.ui.waitForTimeout(5_000);
+  expect(await mv.inFrame('/browse', list)).toBe('visible');
+  expect(await mv.inFrame('/browse', `!teaser.paused && window.sameDocument`)).toBe(true);
+
+  await mv.inFrame('/browse', `location.hash = '#watch'; 1`);
+  await expect.poll(() => mv.inFrame('/browse', VIDEO_BOX)).toBe('0,0,0,0');
+});
+
 test('refuses requests to advert addresses, unless they are allowed', async ({ mv, site }) => {
   await expect.poll(() => site.hits('/list.txt')).toBe(1);
   await mv.add(site.adverts);

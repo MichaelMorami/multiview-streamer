@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com), plus a sectio
 - New: The start page shows your sites as large icons. One click opens one, or type a part of its name
 - Better: The list under + shows icons too, with your favourites first and the sites you visited last after them
 - New: The stats panel has favourites of its own, for scores, score sheets and bets. One click switches between them
+- Fixed: YouTube no longer turns black when you go back to a list or point at a thumbnail
 
 ### Added
 
@@ -30,6 +31,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com), plus a sectio
 - With 50 favourites, the star of other sites is grey and says why.
 - The page that your panel already had is among the visited ones.
 - The button for the panel's own page is gone. A click on the favourite does the same.
+
+### Fixed
+
+- YouTube turning black before a video plays, as in 0.6.1.
 
 ### Broken or limited
 
@@ -105,6 +110,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com), plus a sectio
 - The **i** first shows with the update after this one, because the version that you have now does not know it.
 - Copies older than 0.5.0 do not look for new versions, so they cannot tell their users either.
 - Tested by machines on Linux and Windows, not yet by people or on a Mac.
+
+## [0.6.1] - 2026-12-31
+
+### Fixed
+
+- On YouTube, the whole tile could turn black before any video played: after going back from a video to a list, and after
+  the pointer rested on a thumbnail, whose preview the app enlarged.
+- After going back from a video to a list, the app no longer loads the page again because the video is gone.
+
+### Broken or limited
+
+- A video inside a link counts as a preview of another page, and is not enlarged.
 
 ## [0.6.0] - 2026-12-29
 
