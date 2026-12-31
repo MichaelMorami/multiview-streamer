@@ -1,4 +1,11 @@
-import { type BarButton, type BarSettings, DEFAULT_BAR, DEFAULT_BUTTONS, parseBar } from './bar';
+import {
+  type BarButton,
+  type BarSettings,
+  DEFAULT_BAR,
+  DEFAULT_BUTTONS,
+  parseBar,
+  parseButtons,
+} from './bar';
 import {
   type Column,
   isTiled,
@@ -891,7 +898,7 @@ export function parseState(raw: unknown): AppState {
     favourites: parseSites(data.favourites, MAX_FAVOURITES),
     recent: parseSites(data.recent, MAX_RECENT),
     pages: parseStatsPages(data),
-    buttons: parsePins(data.buttons, DEFAULT_BUTTONS),
+    buttons: parseButtons(data.buttons),
     streamButtons: parsePins(data.streamButtons, DEFAULT_STREAM_BUTTONS),
     closed: parseClosed(data.closed),
     trusted: parseTrusted(data.trusted),

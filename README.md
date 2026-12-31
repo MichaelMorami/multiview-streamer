@@ -72,21 +72,21 @@ On Windows and Linux, press Ctrl where this says Cmd.
 
 **Streams**
 
-| To do this                                                 | Click                                | Or press                  |
-| ---------------------------------------------------------- | ------------------------------------ | ------------------------- |
-| Add a stream                                               | **+**                                | Cmd+N                     |
-| Open one of your sites again                               | **+**, then its icon                 | a part of its name, Enter |
-| Keep a site as a favourite, before the others              | the star in the corner of its stream |                           |
-| Take a site off the list                                   | the **×** on its icon                |                           |
-| Make a stream the main one                                 | its tab                              | Cmd+1 to Cmd+9            |
-| Mute or reload one stream                                  | the corner of the stream             | Cmd+Shift+M, Cmd+R (main) |
-| Change the volume of one stream                            | the bar in its corner                | scroll on the stream      |
-| Go back, or forward again, after a link in the page        | the corner of the stream             | Cmd+[ and Cmd+] (main)    |
-| Show the whole page, to log in or use the site's controls  | the corner of the stream             | Cmd+E (main)              |
-| Open another address in the place of a stream              | the address in its menu              |                           |
-| Allow adverts, if a player needs them, or block them again | the stream's menu                    | Cmd+Shift+A (main)        |
-| Reload all streams                                         | ⋯                                    | Cmd+Shift+R               |
-| Bring back the last stream you closed                      | ⋯                                    | Cmd+Shift+T               |
+| To do this                                                 | Click                         | Or press                  |
+| ---------------------------------------------------------- | ----------------------------- | ------------------------- |
+| Add a stream                                               | **+**                         | Cmd+N                     |
+| Open one of your sites again                               | **+**, then its icon          | a part of its name, Enter |
+| Keep a site as a favourite, before the others              | the star in the stream's menu |                           |
+| Take a site off the list                                   | the **×** on its icon         |                           |
+| Make a stream the main one                                 | its tab                       | Cmd+1 to Cmd+9            |
+| Mute or reload one stream                                  | the corner of the stream      | Cmd+Shift+M, Cmd+R (main) |
+| Change the volume of one stream                            | the bar in its corner         | scroll on the stream      |
+| Go back, or forward again, after a link in the page        | the corner of the stream      | Cmd+[ and Cmd+] (main)    |
+| Show the whole page, to log in or use the site's controls  | the corner of the stream      | Cmd+E (main)              |
+| Open another address in the place of a stream              | the address in its menu       |                           |
+| Allow adverts, if a player needs them, or block them again | the stream's menu             | Cmd+Shift+A (main)        |
+| Reload all streams                                         | ⋯                             | Cmd+Shift+R               |
+| Bring back the last stream you closed                      | ⋯                             | Cmd+Shift+T               |
 
 Your favourites, up to 50, and the last 30 sites you visited are also on the start page, which shows while nothing plays. If
 there are more than fit, **Show all** lists them.

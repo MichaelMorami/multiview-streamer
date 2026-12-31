@@ -82,6 +82,13 @@ function controlsOf(snapshot: Snapshot): Record<BarButton, Control> {
       key: 'Shift+S',
       command: { type: 'chooseSound' },
     },
+    screens: {
+      icon: 'screens',
+      label: `Screens: ${state.openScreens.length} of ${snapshot.displays}`,
+      key: 'Shift+F',
+      command: { type: 'chooseScreens' },
+      off: snapshot.displays < 2 && 'Connect another screen to use it too',
+    },
     arrange: {
       icon: 'arrange',
       label: 'Arrange: move and resize streams',
@@ -90,13 +97,6 @@ function controlsOf(snapshot: Snapshot): Record<BarButton, Control> {
       off:
         !canArrange(state) &&
         `Add ${state.streams.length === 0 ? 'streams' : 'another stream'} first`,
-    },
-    screens: {
-      icon: 'screens',
-      label: `Screens: ${state.openScreens.length} of ${snapshot.displays}`,
-      key: 'Shift+F',
-      command: { type: 'chooseScreens' },
-      off: snapshot.displays < 2 && 'Connect another screen to use it too',
     },
     reloadAll: {
       icon: 'reloadAll',

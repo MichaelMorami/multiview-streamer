@@ -123,8 +123,8 @@ view of its own above the streams, because it can lie over them.
   any favourites, those visited last are the large ones. The stats panel does the same with its pages. There are at most 50 favourites and 30 visited sites: nobody browses more than
   that, and typing is quicker long before. The box is under **+** and not in the new stream's place, because nobody
   can tell where that will be, and going there costs another move of the hand.
-- **The star** for a site is also on its stream, where the user sees whether the site is any good. Going back to **+** for it would
-  cost three more clicks. The stream's menu has it too, for the smallest streams.
+- **The star** for a site is also in the menu of its stream, where the user sees whether the site is any good. Going back to **+** for it would
+  cost three more clicks. Its pin puts it among the stream's buttons.
 - **The start page** fills a screen without streams. Its field has the keyboard at once and stays in its place while the
   sites under it change.
 - **Saved icons** (`looks.ts`) are those that a site's own page gave when it was last open, so showing the list asks no

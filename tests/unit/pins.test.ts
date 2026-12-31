@@ -43,13 +43,22 @@ describe('the buttons in a bar', () => {
     let state = reduce(EMPTY_STATE, {
       type: 'moveButton',
       bar: 'streamButtons',
-      button: 'star',
+      button: 'whole',
       before: 'back',
     });
     state = reduce(state, { type: 'pin', bar: 'buttons', button: 'sound', on: false });
     const again = parseState(JSON.parse(JSON.stringify(state)));
-    expect(again.streamButtons.shown[0]).toBe('star');
-    expect(again.buttons.shown).toEqual(['layout', 'arrange', 'screens']);
+    expect(again.streamButtons.shown[0]).toBe('whole');
+    expect(again.buttons.shown).toEqual(['layout', 'screens', 'arrange']);
+  });
+
+  it('start in the new order for whoever never changed them', () => {
+    const shown = (buttons: unknown) => parseState({ streams: [], buttons }).buttons.shown;
+    expect(shown(['layout', 'sound', 'arrange', 'screens'])).toEqual(EMPTY_STATE.buttons.shown);
+    expect(shown(['sound', 'arrange', 'screens'])).toEqual(['sound', 'arrange', 'screens']);
+    // Chosen again in a version that knows the new order.
+    const { order } = EMPTY_STATE.buttons;
+    expect(shown({ order, shown: ['layout'] })).toEqual(['layout']);
   });
 });
 
@@ -59,10 +68,10 @@ describe('the buttons of a stream', () => {
 
   it('lose the number of the volume first, then its bar, and then the last buttons', () => {
     expect(fit(400)).toMatchObject({ volume: 66, percent: true });
-    expect(fit(300)).toMatchObject({ volume: 40, percent: true });
-    expect(fit(260)).toMatchObject({ volume: 40, percent: false });
-    expect(fit(210)).toMatchObject({ volume: 0, percent: false, buttons: { length: 6 } });
-    expect(fit(150).buttons).toEqual(['back', 'forward', 'reload', 'sound']);
+    expect(fit(270)).toMatchObject({ volume: 40, percent: true });
+    expect(fit(240)).toMatchObject({ volume: 40, percent: false });
+    expect(fit(210)).toMatchObject({ volume: 0, percent: false, buttons: { length: 5 } });
+    expect(fit(150).buttons).toEqual(['back', 'forward', 'reload', 'whole']);
     expect(fit(10).buttons).toEqual([]);
     for (let room = 40; room < 500; room++) expect(fit(room).width).toBeLessThanOrEqual(room);
   });

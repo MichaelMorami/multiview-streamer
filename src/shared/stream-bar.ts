@@ -8,17 +8,17 @@ export const STREAM_BUTTONS = [
   'forward',
   'reload',
   'address',
-  'sound',
-  'star',
   'whole',
+  'star',
   'ads',
+  'sound',
 ] as const;
 export type StreamButton = (typeof STREAM_BUTTONS)[number];
 export type StreamControlName = Exclude<StreamButton, 'address'>;
 
 export const DEFAULT_STREAM_BUTTONS: Pins<StreamButton> = {
   order: STREAM_BUTTONS,
-  shown: ['back', 'forward', 'reload', 'sound', 'star', 'whole'],
+  shown: ['back', 'forward', 'reload', 'whole', 'sound'],
 };
 
 /** Between the corner of a stream and its buttons. */

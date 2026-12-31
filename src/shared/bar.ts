@@ -1,12 +1,12 @@
 import type { Rect } from './layout';
-import type { Pins } from './pins';
+import { type Pins, parsePins } from './pins';
 
 /** What can be in the toolbar besides the tabs. The menu behind the three dots always has them all. */
 export const BUTTONS = [
   'layout',
   'sound',
-  'arrange',
   'screens',
+  'arrange',
   'reloadAll',
   'reopen',
   'side',
@@ -15,8 +15,17 @@ export const BUTTONS = [
 export type BarButton = (typeof BUTTONS)[number];
 export const DEFAULT_BUTTONS: Pins<BarButton> = {
   order: BUTTONS,
-  shown: ['layout', 'sound', 'arrange', 'screens'],
+  shown: ['layout', 'sound', 'screens', 'arrange'],
 };
+
+/** What the toolbar started with before 0.7.0, which every file of those versions has. */
+const OLD_BUTTONS = 'layout,sound,arrange,screens';
+
+/** Whoever never changed the buttons gets the ones that a new user gets. */
+export function parseButtons(raw: unknown): Pins<BarButton> {
+  const untouched = Array.isArray(raw) && raw.join() === OLD_BUTTONS;
+  return untouched ? DEFAULT_BUTTONS : parsePins(raw, DEFAULT_BUTTONS);
+}
 
 /** How one screen keeps its toolbar. */
 export interface BarSettings {

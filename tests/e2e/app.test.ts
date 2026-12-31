@@ -337,18 +337,18 @@ test('lets the user choose and order the buttons of the toolbar', async ({ mv, s
     mv.bar
       .locator('#buttons button')
       .evaluateAll((all) => all.map((b) => (b as HTMLElement).dataset.id).join());
-  await expect.poll(ids).toBe('layout,sound,arrange,screens');
+  await expect.poll(ids).toBe('layout,sound,screens,arrange');
   await mv.bar.locator('#more').click();
   const row = mv.bar.locator('#controls [data-id="reloadAll"]');
   await row.getByRole('button', { name: 'Put in the toolbar' }).click();
-  await expect.poll(ids).toBe('layout,sound,arrange,screens,reloadAll');
+  await expect.poll(ids).toBe('layout,sound,screens,arrange,reloadAll');
   await expect(row.getByRole('button', { name: 'Take out of the toolbar' })).toBeVisible();
   // A button that comes back takes the place that it had.
   const sound = mv.bar.locator('#controls [data-id="sound"]');
   await sound.getByRole('button', { name: 'Take out of the toolbar' }).click();
-  await expect.poll(ids).toBe('layout,arrange,screens,reloadAll');
+  await expect.poll(ids).toBe('layout,screens,arrange,reloadAll');
   await sound.getByRole('button', { name: 'Put in the toolbar' }).click();
-  await expect.poll(ids).toBe('layout,sound,arrange,screens,reloadAll');
+  await expect.poll(ids).toBe('layout,sound,screens,arrange,reloadAll');
   await mv.bar.keyboard.press('Escape');
   await expect(mv.bar.locator('#more-list')).toBeHidden();
 
@@ -369,7 +369,7 @@ test('lets the user choose and order the buttons of the toolbar', async ({ mv, s
     });
     const during = await ids();
     await mv.bar.mouse.up();
-    expect(during).toBe('reloadAll,layout,sound,arrange,screens');
+    expect(during).toBe('reloadAll,layout,sound,screens,arrange');
     expect(moved).toBeGreaterThan(to.x + 20);
     await expect.poll(ids, { timeout: 3_000 }).toBe(during);
   });
@@ -385,13 +385,13 @@ test('lets the user choose and order the buttons of the toolbar', async ({ mv, s
     const during = await ids();
     await button(mv.bar, 'screens').dispatchEvent('pointercancel');
     await mv.bar.mouse.up();
-    expect(during).not.toBe('reloadAll,layout,sound,arrange,screens');
-    expect(await ids()).toBe('reloadAll,layout,sound,arrange,screens');
+    expect(during).not.toBe('reloadAll,layout,sound,screens,arrange');
+    expect(await ids()).toBe('reloadAll,layout,sound,screens,arrange');
   });
   await button(mv.bar, 'sound').click({ button: 'right' });
-  await expect.poll(ids).toBe('reloadAll,layout,arrange,screens');
+  await expect.poll(ids).toBe('reloadAll,layout,screens,arrange');
   await mv.restart();
-  await expect.poll(ids).toBe('reloadAll,layout,arrange,screens');
+  await expect.poll(ids).toBe('reloadAll,layout,screens,arrange');
   await button(mv.bar, 'reloadAll').click();
   await expect.poll(() => site.hits('/match')).toBeGreaterThan(2);
 });
@@ -440,7 +440,10 @@ test('shows buttons on the stream under the pointer, and none on a page shown wh
   const corner = mv.app.windows().find((p) => p.url().endsWith('/corner.html')) as Page;
   await corner.getByRole('button', { name: 'Mute' }).click();
   await expect(corner.getByRole('button', { name: 'Unmute' })).toBeVisible();
-  // The star is about the site that the stream is on now.
+  // The star is about the site that the stream is on now. The user has to want it there first.
+  await mv.ui.evaluate(() =>
+    window.multiview.send({ type: 'pin', bar: 'streamButtons', button: 'star', on: true }),
+  );
   const favourites = async () => (await mv.snapshot()).state.favourites;
   await corner.getByRole('button', { name: /^Add .* to favourites$/ }).click();
   expect(await favourites()).toEqual([new URL('/', site.other).href]);
@@ -873,17 +876,18 @@ test('has the same buttons in the corner and in the strip, as the user chose the
   for (const url of [site.match, site.other]) await mv.add(url);
   await mv.inTab(0, 'Show the whole page');
   const strip = () => buttonsIn(mv.ui, '.strip');
-  await expect.poll(strip).toBe('back,forward,reload,address,sound,star,whole');
+  await expect.poll(strip).toBe('back,forward,reload,address,whole,sound');
   await mv.ui.getByRole('button', { name: 'More for this stream' }).click();
   const menu = await mv.streamMenu();
   const pin = (id: string) => menu.locator(`#controls [data-id="${id}"] .icon`).last();
   // A button that comes back takes the place that it had.
   await pin('forward').click();
-  await expect.poll(strip).toBe('back,reload,address,sound,star,whole');
+  await expect.poll(strip).toBe('back,reload,address,whole,sound');
   await pin('forward').click();
-  await expect.poll(strip).toBe('back,forward,reload,address,sound,star,whole');
+  await expect.poll(strip).toBe('back,forward,reload,address,whole,sound');
   await pin('ads').click();
-  await expect.poll(strip).toBe('back,forward,reload,address,sound,star,whole,ads');
+  await pin('star').click();
+  await expect.poll(strip).toBe('back,forward,reload,address,whole,star,ads,sound');
   // A click beside the menu only closes it.
   await menu.mouse.click(5, 300);
   await expect(menu.locator('#menu')).toBeHidden();
@@ -899,13 +903,13 @@ test('has the same buttons in the corner and in the strip, as the user chose the
     await mv.ui.mouse.up();
     await expect
       .poll(strip, { timeout: 3_000 })
-      .toBe('star,back,forward,reload,address,sound,whole,ads');
+      .toBe('star,back,forward,reload,address,whole,ads,sound');
   });
   // Letting go was not a click.
   expect((await mv.snapshot()).state.favourites).toEqual([]);
 
   await mv.restart();
-  const ids = 'star,back,forward,reload,address,sound,whole,ads';
+  const ids = 'star,back,forward,reload,address,whole,ads,sound';
   await expect.poll(strip).toBe(ids);
   const id = (await mv.snapshot()).state.streams[1]?.id ?? '';
   const corner = mv.app.windows().find((p) => p.url().endsWith('/corner.html')) as Page;
