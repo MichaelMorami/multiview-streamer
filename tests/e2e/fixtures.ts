@@ -234,6 +234,8 @@ export interface Site {
   /** The same, in a frame from another site. */
   framed: string;
   still: string;
+  /** The server never answers. */
+  silent: string;
   dark: string;
   refuses: string;
   errors: string;
@@ -334,6 +336,7 @@ async function serve(): Promise<{ server: Server; site: Site }> {
       res.writeHead(302, { location: `${other}/elsewhere` }).end();
       return;
     }
+    if (path === '/silent') return;
     const html = pages[path];
     const status = html === undefined ? 404 : path === '/flaky' && hit === 1 ? 503 : 200;
     res.writeHead(status, { 'content-type': 'text/html' });
@@ -360,6 +363,7 @@ async function serve(): Promise<{ server: Server; site: Site }> {
       refuses: `${own}/refuses`,
       dark: `${own}/dark`,
       still: `${own}/still`,
+      silent: `${own}/silent`,
       errors: `${own}/errors`,
       hostile: `${own}/hostile?seed=`,
       adverts: `${own}/adverts`,

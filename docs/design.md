@@ -173,7 +173,8 @@ tile, which keeps its volume, its place and its way back.
 
 Back and forward are grey while there is no page to go to. They are in the stream's menu too, and a stream that failed
 or asks about another site offers "Go back" in its place. `step()` in `tile.ts` uses the engine's own history of the tile,
-which skips pages that sent the user on without a click. When a link turns out to be dead, the app returns to the page
+which skips pages that sent the user on without a click. While an address that the user typed still loads, going back
+stops that and keeps the page that is still there. When a link turns out to be dead, the app returns to the page
 with the link by itself, also as a step back. The history is not kept after a restart.
 
 ## Tour

@@ -829,6 +829,43 @@ test('goes back, forward and to another address in the strip above a whole page'
   await expect.poll(async () => (await mv.snapshot()).tiles[id]?.rect).toEqual(full);
 });
 
+test('goes back to the page that is still there while another address loads', async ({
+  mv,
+  site,
+}) => {
+  await mv.add(site.other.replace('/elsewhere', '/'));
+  await mv.inTab(0, 'Show the whole page');
+  const strip = mv.ui.locator('.strip');
+  const address = strip.locator('.address');
+  const back = strip.getByRole('button', { name: /^Back/ });
+  const go = async (url: string) => {
+    await address.click();
+    const input = (await mv.streamMenu()).getByRole('textbox');
+    await input.fill(url);
+    await input.press('Enter');
+  };
+  // Also from the first page, where there is no earlier one.
+  await expect.poll(() => mv.inFrame('localhost', '1')).toBe(1);
+  await go(site.silent);
+  await expect(address).toHaveText('http://127.0.0.1/silent');
+  await back.click();
+  await expect(address).toHaveText('http://localhost');
+  await expect(back).toBeDisabled();
+
+  await expect.poll(() => mv.inFrame('localhost', `location.href = '/scores'; 0`)).toBe(0);
+  await expect(address).toHaveText('http://localhost/scores');
+  await go(site.silent);
+  await expect.poll(() => site.hits('/silent')).toBe(2);
+  await back.click();
+  await expect(address).toHaveText('http://localhost/scores');
+  await mv.ui.waitForTimeout(500);
+  await expect(address).toHaveText('http://localhost/scores');
+  // It never went away, so nothing was loaded again.
+  expect(site.hits('/scores')).toBe(1);
+  await back.click();
+  await expect(address).toHaveText('http://localhost');
+});
+
 test('has the same buttons in the corner and in the strip, as the user chose them', async ({
   mv,
   site,
