@@ -46,6 +46,8 @@ export class Tile {
   private closed = false;
   /** The next page that starts to load is one from the history. */
   private stepping = false;
+  /** The user went back while a page was on its way. It can still arrive, if it was too late to stop it. */
+  private leftBehind = false;
   /** The page being loaded is one that the user typed, and a short link may lead to another site. */
   private typed: boolean;
 
@@ -146,6 +148,7 @@ export class Tile {
     this.loadFailed = false;
     if (by === -1 && this.isWaiting()) {
       // The page before is still there, at most hidden.
+      this.leftBehind = this.status === 'loading';
       this.contents.stop();
       this.typed = false;
       this.wanted = '';
@@ -349,7 +352,9 @@ export class Tile {
     // Only here is it known which page a step in the history leads to: the engine skips those that
     // sent the user on by themselves. If it does not load, it is the one to try again.
     wc.on('did-start-navigation', ({ url, isMainFrame, isSameDocument }) => {
-      if (!isMainFrame || !this.stepping) return;
+      if (!isMainFrame) return;
+      if (!isSameDocument) this.leftBehind = false;
+      if (!this.stepping) return;
       this.stepping = false;
       this.typed = false;
       this.url = url;
@@ -358,6 +363,11 @@ export class Tile {
       this.events.changed();
     });
     wc.on('did-navigate', (_event, url, code) => {
+      if (this.leftBehind) {
+        this.leftBehind = false;
+        this.step(-1);
+        return;
+      }
       this.typed = false;
       this.wanted = '';
       if (code >= 500) {

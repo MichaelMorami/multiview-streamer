@@ -16,6 +16,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com), plus a sectio
   you get alphas, and there you can go back to stable versions or betas.
 - An update that was already downloaded is dropped if you choose versions that leave it out.
 
+### Fixed
+
+- **Back**, pressed at the moment that another page arrives, sometimes left you on that page.
+
 ## [0.7.0-alpha.4] - 2026-12-31
 
 Compared with 0.6.2:
