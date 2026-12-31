@@ -137,7 +137,7 @@ view of its own above the streams, because it can lie over them.
   that it had when it was opened, because titles change with every goal.
 - **Buttons.** The list behind the three dots has every control and a pin for each. `buttons` in the state is for all
   screens. It holds the order of every button, also of those that are not pinned, so one that is pinned again comes back to its
-  place (`pins.ts`). A control that can do nothing now is grey, and its tooltip says why. It does not
+  place (`pins.ts`). While one is dragged, the others slide aside and leave a gap where it will land (`drag.ts`). A control that can do nothing now is grey, and its tooltip says why. It does not
   disappear, because then nobody would know that it exists or where to look for it. A grey one can still be dragged,
   pinned and taken out.
 

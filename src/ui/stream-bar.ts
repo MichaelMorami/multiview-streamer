@@ -156,6 +156,8 @@ export function scrollable(element: HTMLElement, id: () => string, send: Send): 
 /** The user's choice of buttons, in their order, and the button of the menu at the end. */
 export class StreamButtons {
   private readonly volume: VolumeBar;
+  /** The volume belongs to its button, also while that is dragged. */
+  private readonly sound = document.createElement('div');
   private readonly more: HTMLElement;
   private readonly buttons = new Map<StreamButton, HTMLElement>();
   private controls: Record<StreamControlName, StreamControl> | undefined;
@@ -171,6 +173,7 @@ export class StreamButtons {
       send(menuUnder(this.more, this.id)),
     );
     this.more.classList.add('more');
+    this.sound.className = 'sound';
     if (options.address) this.buttons.set('address', options.address);
     scrollable(place, () => this.id, send);
   }
@@ -182,11 +185,16 @@ export class StreamButtons {
     const { buttons, volume, percent } = bar;
     const { place } = this;
     redraw(place, [buttons, volume > 0, percent], () => [
-      ...buttons.flatMap((b) => {
+      ...buttons.map((b) => {
         const button = this.button(b);
-        if (b !== 'sound') return [button];
+        if (b !== 'sound') return button;
         const { bar, number } = this.volume;
-        return [button, ...(volume > 0 ? [bar] : []), ...(percent ? [number] : [])];
+        this.sound.replaceChildren(
+          button,
+          ...(volume > 0 ? [bar] : []),
+          ...(percent ? [number] : []),
+        );
+        return this.sound;
       }),
       this.more,
     ]);
@@ -204,7 +212,8 @@ export class StreamButtons {
       if (control && !control.off) this.send(control.command);
     };
     const { send } = this;
-    sortable(button, id, { bar: 'streamButtons', act, send, held: this.options.held });
+    const item = id === 'sound' ? this.sound : button;
+    sortable(button, id, { bar: 'streamButtons', act, send, item, held: this.options.held });
     this.buttons.set(id, button);
     return button;
   }

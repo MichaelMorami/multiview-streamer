@@ -34,6 +34,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com), plus a sectio
   stream keeps its volume and its place, and Back returns to the page before.
 - **Pins in the stream's menu**, which choose the buttons in the corner and in the strip, for all streams at once. Drag the buttons there to
   reorder them, or take one out with a right click.
+- **Buttons make room** for the one that you drag, in the toolbar and on the streams, so you see where it will land.
 - **A button for the whole page** in the corner of each stream.
 
 ### Changed

@@ -362,11 +362,32 @@ test('lets the user choose and order the buttons of the toolbar', async ({ mv, s
     await mv.bar.mouse.move(from.x + 10, from.y + 10);
     await mv.bar.mouse.down();
     await mv.bar.mouse.move(to.x + 4, to.y + 10, { steps: 4 });
+    // The others make room before it is dropped.
+    const moved = await button(mv.bar, 'layout').evaluate(async (b) => {
+      await Promise.all(b.getAnimations().map((a) => a.finished));
+      return b.getBoundingClientRect().x;
+    });
+    const during = await ids();
     await mv.bar.mouse.up();
-    await expect.poll(ids, { timeout: 3_000 }).toBe('reloadAll,layout,sound,arrange,screens');
+    expect(during).toBe('reloadAll,layout,sound,arrange,screens');
+    expect(moved).toBeGreaterThan(to.x + 20);
+    await expect.poll(ids, { timeout: 3_000 }).toBe(during);
   });
   // Letting go was not a click.
   expect(site.hits('/match')).toBe(1);
+  // A drag that something breaks up leaves everything as it was.
+  await untilDone(async () => {
+    const box = await button(mv.bar, 'screens').boundingBox();
+    if (!box) throw new Error('No button');
+    await mv.bar.mouse.move(box.x + 10, box.y + 10);
+    await mv.bar.mouse.down();
+    await mv.bar.mouse.move(box.x - 100, box.y + 10, { steps: 4 });
+    const during = await ids();
+    await button(mv.bar, 'screens').dispatchEvent('pointercancel');
+    await mv.bar.mouse.up();
+    expect(during).not.toBe('reloadAll,layout,sound,arrange,screens');
+    expect(await ids()).toBe('reloadAll,layout,sound,arrange,screens');
+  });
   await button(mv.bar, 'sound').click({ button: 'right' });
   await expect.poll(ids).toBe('reloadAll,layout,arrange,screens');
   await mv.restart();
