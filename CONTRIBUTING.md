@@ -49,7 +49,7 @@ worked on at the same time both count in full.
 2. Look at "took / estimate". At 1.3, issues took 30% longer than planned. If two sprints in a row are off in the same direction by more
    than 20%, correct the estimates of the open issues by that much, and change the examples above. The 15 minutes stay, so that sprints
    can be compared.
-3. Plan the next sprint with no more points than were done in the last ones. To get a date, divide the hours by those you have in a week.
+3. Plan the next sprint with no more points than were done in the last ones.
 
 Do not change an estimate once the work has begun, or it says nothing about how well we estimate. Issues finished before
 2026-12-31 have minutes, and no estimate, because nobody made one.
