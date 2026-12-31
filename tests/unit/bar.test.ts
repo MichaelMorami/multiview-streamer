@@ -1,14 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  barRect,
-  besideBar,
-  DEFAULT_BAR,
-  DEFAULT_BUTTONS,
-  menuCover,
-  NARROW,
-  parseBar,
-  parseButtons,
-} from '../../src/shared/bar';
+import { barRect, besideBar, DEFAULT_BAR, menuCover, NARROW, parseBar } from '../../src/shared/bar';
 import { barOf, EMPTY_STATE, MAX_RECENT, parseState, reduce } from '../../src/shared/state';
 
 const area = { x: 0, y: 0, width: 1440, height: 900 };
@@ -29,9 +20,6 @@ describe('the toolbar', () => {
 
   it('drops what makes no sense in saved settings', () => {
     expect(parseBar({ side: 'bottom', width: 'wide', hiding: 1 })).toEqual(DEFAULT_BAR);
-    expect(parseButtons(['sound', 'nonsense', 'sound', 4, 'layout'])).toEqual(['sound', 'layout']);
-    expect(parseButtons([])).toEqual([]);
-    expect(parseButtons('sound')).toEqual(DEFAULT_BUTTONS);
   });
 
   it('comes out below the menu bar of macOS in full screen', () => {
@@ -50,12 +38,13 @@ describe('the toolbar', () => {
     expect(barOf(state, 1).side).toBe('left');
     state = reduce(state, { type: 'bar', change: { hiding: true }, screen: 1 });
     state = reduce(state, { type: 'bar', change: { side: 'top' }, screen: 0 });
-    state = reduce(state, { type: 'buttons', buttons: ['sound'] });
+    for (const button of ['layout', 'arrange', 'screens'])
+      state = reduce(state, { type: 'pin', bar: 'buttons', button, on: false });
     const saved = parseState(JSON.parse(JSON.stringify(state)));
     const again = reduce(saved, { type: 'openScreens', others: ['Second'] });
     expect(barOf(again, 0)).toEqual(DEFAULT_BAR);
     expect(barOf(again, 1)).toEqual({ ...DEFAULT_BAR, side: 'left', hiding: true });
-    expect(again.buttons).toEqual(['sound']);
+    expect(again.buttons.shown).toEqual(['sound']);
   });
 });
 

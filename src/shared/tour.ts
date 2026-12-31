@@ -21,6 +21,7 @@ type Wanted =
   | 'sound'
   | 'tab-menu'
   | 'stream-menu'
+  | 'strip-menu'
   | 'arrange'
   | 'tile'
   | 'edge'
@@ -80,14 +81,14 @@ const STEPS = {
     },
     {
       title: 'Now only the video is left',
-      text: 'To log in or use something else on the page, click the three dots on the stream or on its tab, and choose Show the Whole Page.',
+      text: 'To log in or use something else on the page, click the three dots on the stream or on its tab, and choose Show the whole page.',
       wanted: ['tab-menu', 'stream-menu'],
       on: { wholePage: 2 },
     },
     {
       title: 'Here is the whole page again',
-      text: 'You can scroll and use everything on it. To go back, open the three dots on the tab and choose Show the Whole Page once more.',
-      wanted: ['tab-menu'],
+      text: 'You can use everything on it, and the strip above it has back, forward and its address. To leave it, click the three dots there and choose Show only the video.',
+      wanted: ['strip-menu'],
       on: { videoOnly: 3 },
     },
     {

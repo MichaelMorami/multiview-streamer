@@ -1,21 +1,20 @@
 import type { BrowserWindow, WebContents, WebContentsView } from 'electron';
 import { contains, type Rect } from '../shared/layout';
+import type { Pins } from '../shared/pins';
+import { CORNER_GAP, fitStreamBar, type StreamButton } from '../shared/stream-bar';
 import { appPage, type PageHost } from './page';
 
 const HEIGHT = 30;
-/** With everything, with a shorter volume bar, without the bar, also without its number, and also without the star. See src/ui/corner.css. */
-const WIDTHS = [286, 260, 212, 178, 152] as const;
-const GAP = 8;
 /** They leave when the pointer has not moved for this long, as the controls of players do. */
 const IDLE_MS = 2_000;
 
 /** The buttons in the corner of the stream that the pointer is on. */
 export class Corner {
   private readonly view: WebContentsView;
-  private rect: Rect = { x: 0, y: 0, width: WIDTHS[0], height: HEIGHT };
+  private rect: Rect = { x: 0, y: 0, width: 0, height: HEIGHT };
   private at = { x: 0, y: 0 };
   private movedAt = 0;
-  /** The user is dragging the volume bar. */
+  /** The user is dragging the volume bar or a button. */
   held = false;
   /** The stream they are for. They are out of sight without one. */
   stream: string | null = null;
@@ -40,6 +39,7 @@ export class Corner {
   follow(
     at: { x: number; y: number },
     under: { id: string; rect: Rect } | null,
+    pins: Pins<StreamButton>,
     stay = false,
   ): boolean {
     const now = Date.now();
@@ -51,8 +51,13 @@ export class Corner {
       under && (stay || this.held || onButtons || now - this.movedAt < IDLE_MS) ? under : null;
     if (wanted) {
       const { x, y, width } = wanted.rect;
-      const own = WIDTHS.find((w) => w + 2 * GAP <= width) ?? WIDTHS[4];
-      const next = { x: x + width - own - GAP, y: y + GAP, width: own, height: HEIGHT };
+      const own = fitStreamBar(pins, width - 2 * CORNER_GAP, 'corner').width;
+      const next = {
+        x: x + width - own - CORNER_GAP,
+        y: y + CORNER_GAP,
+        width: own,
+        height: HEIGHT,
+      };
       if (next.x !== rect.x || next.y !== rect.y || next.width !== rect.width || !this.stream)
         this.view.setBounds(next);
       this.rect = next;

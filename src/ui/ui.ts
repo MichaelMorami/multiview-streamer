@@ -3,8 +3,9 @@ import type { Command, Snapshot, TileInfo } from '../shared/ipc';
 import { type OwnSites, ownSites, type Room } from '../shared/sites';
 import { type Stream, viewOf } from '../shared/state';
 import { hostOf } from '../shared/url';
-import { byId, DANGEROUS, setPlace, whyNotAdded } from './dom';
+import { byId, DANGEROUS, setPlace, showWanted, whyNotAdded } from './dom';
 import { Picker } from './picker';
+import { Strip } from './strip';
 
 const api = window.multiview;
 
@@ -25,6 +26,8 @@ const FEW = 8;
 
 let latest: Snapshot | undefined;
 let wasEmpty = false;
+/** Kept while they are in use, so that a button does not change under the pointer. */
+const strips = new Map<string, Strip>();
 
 /** The row of those visited last, with its heading. */
 const SMALL = { width: 112, height: 126 };
@@ -100,6 +103,7 @@ function placeholder(stream: Stream, info: TileInfo) {
 
 function render(snapshot: Snapshot): void {
   latest = snapshot;
+  showWanted(snapshot);
   const { state, tiles, screen, stage, tour } = snapshot;
   const view = viewOf(state, screen);
   // The end of the tour asks for the first link itself.
@@ -138,6 +142,25 @@ function render(snapshot: Snapshot): void {
       return info ? [placeholder(s, info)] : [];
     }),
   );
+  drawStrips(snapshot, view.streams);
+}
+
+function drawStrips(snapshot: Snapshot, streams: Stream[]): void {
+  const whole = streams.filter((s) => !s.fill);
+  for (const [id, { element }] of strips) {
+    if (whole.some((s) => s.id === id)) continue;
+    element.remove();
+    strips.delete(id);
+  }
+  for (const stream of whole) {
+    const info = snapshot.tiles[stream.id];
+    if (!info) continue;
+    const strip =
+      strips.get(stream.id) ?? new Strip(stream.id, (command) => void api.send(command));
+    if (!strips.has(stream.id)) byId('strips').append(strip.element);
+    strips.set(stream.id, strip);
+    strip.update(snapshot, stream, info);
+  }
 }
 
 tourButton.addEventListener('click', () => void api.send({ type: 'tour', to: 'start' }));

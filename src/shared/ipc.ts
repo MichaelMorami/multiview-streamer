@@ -1,9 +1,9 @@
-import type { BarButton, BarSettings } from './bar';
+import type { BarSettings } from './bar';
 import type { Side } from './columns';
 import type { Rect } from './layout';
 import type { Edge } from './resize';
 import type { SiteLooks } from './sites';
-import type { AppState, Layout, SoundMode } from './state';
+import type { AppState, Layout, PinnedBar, SoundMode } from './state';
 import type { Tour } from './tour';
 import type { UpdateInfo } from './update';
 
@@ -55,6 +55,8 @@ export interface Snapshot {
   bar: BarInfo;
   /** The stream whose corner has buttons now. */
   corner: string | null;
+  /** The menu of a stream that is open on this screen. */
+  menu: StreamMenuInfo | null;
   /** The screen of the page that this is sent to. 0 is the app's window. */
   screen: number;
   /** How many screens are connected. */
@@ -72,6 +74,16 @@ export interface Snapshot {
   /** Only in the app's own window. */
   tour: Tour | null;
   platform: string;
+}
+
+export interface StreamMenuInfo {
+  /** The stream. */
+  id: string;
+  /** Where its left top corner should be in the window. */
+  x: number;
+  y: number;
+  /** Only the box to type another address in, this wide. */
+  address: number | null;
 }
 
 export interface Goal {
@@ -92,7 +104,7 @@ export type Command =
   | { type: 'volume'; id: string; volume: number }
   /** The wheel turned up by this many pixels, above the volume bar. */
   | { type: 'scroll'; id: string; pixels: number }
-  /** The user has hold of the volume bar, and the pointer can leave the stream meanwhile. */
+  /** The user has hold of the volume bar or a button, and the pointer can leave the stream meanwhile. */
   | { type: 'cornerHold'; on: boolean }
   /** With the address that the user was shown. */
   | { type: 'followBlocked'; id: string; url: string }
@@ -101,9 +113,13 @@ export type Command =
   /** While dragging, and at its end. The position is counted from the sender's stage. */
   | { type: 'dragOver' | 'drop'; id: string; x: number; y: number }
   | { type: 'dragEnd' }
+  /** The user typed another address for this stream, in its menu. */
+  | { type: 'goTo'; id: string; input: string }
   /** These open a menu of the system at the pointer. */
   | { type: 'chooseScreens' | 'chooseSound' }
-  | { type: 'streamMenu'; id: string }
+  /** The place is counted from the sender's page. With a width, it is a box for another address. */
+  | { type: 'streamMenu'; id: string; x: number; y: number; address?: number }
+  | { type: 'closeMenu' }
   | { type: 'openAdd' | 'reloadAll' | 'reopen' }
   /** The toolbar's page covers the window while it shows a list. */
   | { type: 'barCover'; on: boolean; list?: 'more' | 'other' }
@@ -115,7 +131,9 @@ export type Command =
   | { type: 'barHiding'; on: boolean }
   /** While the user drags the edge of the toolbar, and at the end. */
   | { type: 'barWidth'; width: number; done: boolean }
-  | { type: 'buttons'; buttons: BarButton[] }
+  | { type: 'pin'; bar: PinnedBar; button: string; on: boolean }
+  /** The user dragged a button to the place before another one, or to the end. */
+  | { type: 'moveButton'; bar: PinnedBar; button: string; before: string | null }
   /** Gets the newer version, or restarts into it when it is ready. */
   | { type: 'update' }
   | { type: 'swap'; id: string; with: string }

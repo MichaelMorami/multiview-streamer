@@ -1,0 +1,57 @@
+/* The menu of a stream. It covers the window while it is open. Its width is in src/ui/stream-bar.ts too. */
+body {
+  background: transparent;
+}
+#menu {
+  width: 226px;
+}
+#menu .row {
+  align-items: center;
+}
+#menu .row button:not(.icon) {
+  padding: 0 9px;
+  color: var(--text);
+}
+#menu .title {
+  flex: 1;
+  text-align: left;
+}
+#menu svg {
+  color: #aab3c0;
+}
+#menu .on svg {
+  color: var(--accent);
+}
+#menu .off svg {
+  color: var(--warn);
+}
+#menu .star.on svg {
+  color: #f2c94c;
+}
+#menu .ads.on svg {
+  fill: none;
+}
+#menu .row button[aria-disabled="true"] svg {
+  color: #6d7785;
+}
+#menu .row button[aria-disabled="true"]:not(.icon) {
+  color: #6d7785;
+}
+#menu .volume {
+  flex: 1;
+  min-width: 0;
+  margin: 0 0 0 1px;
+}
+#menu .percent {
+  width: 42px;
+  font-size: 12px;
+}
+#menu .sound .icon:first-child {
+  width: 34px;
+}
+#controls,
+#close {
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px solid rgb(255 255 255 / 10%);
+}

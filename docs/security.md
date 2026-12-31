@@ -70,7 +70,8 @@ A tab shows the icon that the page names, or else `/favicon.ico` of its site. Ei
   a picture of its own from them for the toolbar and the start page.
 - Those pictures are saved for favourites and visited sites. Showing them fetches nothing, and what is read back from the
   file is used only if it looks like such a picture.
-- A page can still show the icon of another site, as in any browser. The real address is in the tab's tooltip and the stream's menu.
+- A page can still show the icon of another site, as in any browser. The real address is in the tab's tooltip, at the top of the stream's menu, and in
+  the strip above a page shown whole. All three are drawn by the app, outside the page or over it, and the site's name stands out in the strip.
 
 ## The stats panel
 

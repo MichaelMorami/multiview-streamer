@@ -1,18 +1,6 @@
 import { app, Menu, type MenuItemConstructorOptions } from 'electron';
-import { whyNoStar } from '../shared/practice';
-import {
-  type AppState,
-  heard,
-  isCustom,
-  isSilenced,
-  SOUND_MODES,
-  SOUND_NAMES,
-  type SoundMode,
-  type Stream,
-} from '../shared/state';
-import { hostOf, siteOf } from '../shared/url';
-import { percent, QUIET_VOLUMES, VOLUMES } from '../shared/volume';
-import type { Tile } from './tile';
+import { type AppState, isCustom, SOUND_MODES, SOUND_NAMES, type SoundMode } from '../shared/state';
+import { percent, QUIET_VOLUMES } from '../shared/volume';
 
 export interface MenuActions {
   openAdd(): void;
@@ -171,63 +159,6 @@ export function buildMenu(actions: MenuActions): Menu {
     },
   ];
   return Menu.buildFromTemplate(template);
-}
-
-export interface StreamActions {
-  back(): void;
-  forward(): void;
-  toggleMute(): void;
-  setVolume(volume: number): void;
-  reload(): void;
-  toggleFill(): void;
-  toggleAds(): void;
-  toggleFavourite(): void;
-  remove(): void;
-}
-
-const LONGEST_TITLE = 60;
-
-/** Everything about one stream. It starts with the real address, because pages write their own titles. */
-export function streamMenu(
-  state: AppState,
-  stream: Stream,
-  tile: Tile | undefined,
-  actions: StreamActions,
-): MenuItemConstructorOptions[] {
-  const title = tile?.title ?? '';
-  const short = title.length > LONGEST_TITLE ? `${title.slice(0, LONGEST_TITLE)}…` : title;
-  const tick = (label: string, checked: boolean, click: () => void) =>
-    ({ label, type: 'checkbox', checked, click }) as const;
-  const host = hostOf(stream.url);
-  return [
-    // A single "&" would become a shortcut.
-    ...(title === host ? [] : [{ label: short.replaceAll('&', '&&'), enabled: false }]),
-    { label: host, enabled: false },
-    { type: 'separator' },
-    { label: 'Back', enabled: tile?.canStep(-1) ?? false, click: actions.back },
-    { label: 'Forward', enabled: tile?.canStep(1) ?? false, click: actions.forward },
-    { label: 'Reload', click: actions.reload },
-    tick('Mute', stream.muted, actions.toggleMute),
-    {
-      label: isSilenced(state, stream)
-        ? 'Volume: Silent, as Chosen Under Sound'
-        : `Volume: ${stream.muted ? 'Muted' : percent(heard(state, stream))}`,
-      enabled: !isSilenced(state, stream),
-      submenu: volumes(VOLUMES, heard(state, stream), actions.setVolume),
-    },
-    {
-      ...tick(
-        `Keep ${host} as a Favourite`,
-        state.favourites.includes(siteOf(stream.url) ?? ''),
-        actions.toggleFavourite,
-      ),
-      enabled: whyNoStar(state, stream.url) === null,
-    },
-    tick('Show the Whole Page', !stream.fill, actions.toggleFill),
-    tick('Block Adverts', stream.blockAds, actions.toggleAds),
-    { type: 'separator' },
-    { label: 'Close', click: actions.remove },
-  ];
 }
 
 const volumes = (options: number[], current: number, choose: (volume: number) => void) =>

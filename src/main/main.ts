@@ -17,7 +17,7 @@ import {
   shell,
   systemPreferences,
   type WebContents,
-  type WebContentsView,
+  WebContentsView,
   type WebPreferences,
 } from 'electron';
 import { type BarSettings, barWidth, menuCover } from '../shared/bar';
@@ -48,6 +48,7 @@ import {
   soundFor,
   viewOf,
 } from '../shared/state';
+import { belowStrip } from '../shared/stream-bar';
 import { follow, onward, partOf, type Tour, type TourEvent } from '../shared/tour';
 import { parseStreamUrl } from '../shared/url';
 import { isPreview } from '../shared/version';
@@ -60,7 +61,7 @@ import { Guide } from './guide';
 import { HomeGuard } from './home';
 import { pageOfIcon, SiteIcon } from './icon';
 import { SavedLooks } from './looks';
-import { buildMenu, soundMenu, streamMenu } from './menu';
+import { buildMenu, soundMenu } from './menu';
 import { appPage, type PageHost } from './page';
 import { StatsPanel } from './panel';
 import { PasswordGuard } from './password';
@@ -74,6 +75,7 @@ import {
   screensMenu,
 } from './screens';
 import { loadState, save as saveFile } from './store';
+import { StreamMenu } from './stream-menu';
 import { Tile } from './tile';
 import { Updater } from './update';
 
@@ -106,13 +108,14 @@ interface Pane {
   panel: StatsPanel;
   bar: Toolbar;
   corner: Corner;
+  menu: StreamMenu;
   /** Only in the app's own window, during the tour. */
   guide?: Guide;
 }
 
 /** What the user decides during the tour that is not about the practice matches. */
 const LASTING = new Set<Action['type']>([
-  ...(['bar', 'buttons', 'toggleFavourite', 'forgetSite'] as const),
+  ...(['bar', 'pin', 'moveButton', 'toggleFavourite', 'forgetSite'] as const),
   ...(['previews', 'trust', 'distrustAll'] as const),
 ]);
 
@@ -257,6 +260,7 @@ function sync(): void {
     house(stream.id, tile, panes[screenOf(state, stream)] ?? (panes[0] as Pane));
   }
   keepAwake(state.streams.length > 0);
+  for (const { menu } of panes) if (menu.info && !tiles.has(menu.info.id)) closeMenus();
   if (!canArrange(state)) arranging = false;
   layBoards();
   arrange();
@@ -313,10 +317,11 @@ function house(id: string, tile: Tile, pane: Pane): void {
 }
 
 /** What lies over the streams, the lowest first. */
-function raise({ corner, panel, bar, guide }: Pane): void {
+function raise({ corner, panel, bar, menu, guide }: Pane): void {
   corner.raise();
   panel.raise();
   bar.raise();
+  menu.raise();
   guide?.raise();
 }
 
@@ -348,8 +353,15 @@ function besideToolbar(index: number): Rect {
 const pageHost = (): PageHost => ({ preferences: uiPreferences(), guard: guardUi });
 
 /** The pages of the app itself in a window, which are the only ones that may give commands. */
-function ownPages({ window, board, panel, bar, corner, guide }: Pane): WebContents[] {
-  const views = [board?.webContents, guide?.page, corner.page, ...bar.pages, ...panel.pages];
+function ownPages({ window, board, panel, bar, corner, menu, guide }: Pane): WebContents[] {
+  const views = [
+    board?.webContents,
+    guide?.page,
+    corner.page,
+    menu.page,
+    ...bar.pages,
+    ...panel.pages,
+  ];
   const pages = [window.webContents, ...views];
   return pages.filter((page) => page !== undefined);
 }
@@ -359,6 +371,7 @@ function createPane(window: BrowserWindow, name?: string): Pane {
     window,
     screen: name,
     corner: new Corner(window, pageHost()),
+    menu: new StreamMenu(window, pageHost()),
     panel: createPanel(window),
     bar: new Toolbar(window, {
       ...pageHost(),
@@ -377,10 +390,11 @@ function createPane(window: BrowserWindow, name?: string): Pane {
   };
 }
 
-function closePane({ board, panel, bar, corner, guide }: Pane): void {
+function closePane({ board, panel, bar, corner, menu, guide }: Pane): void {
   guide?.page.close();
   board?.webContents.close();
   corner.page.close();
+  menu.page.close();
   panel.close();
   bar.close();
 }
@@ -486,8 +500,15 @@ function arrange(): void {
     const beside = bar.place(wholeWindow(pane), barSettings(index));
     const area = panel.place(beside, panelOf(state, index));
     board?.setBounds(area);
+    pane.menu.place(wholeWindow(pane));
     if (tour) pane.guide?.place(area, tour, barSettings(index).side);
-    for (const [id, rect] of placeStreams(viewOf(state, index), area)) tiles.get(id)?.setRect(rect);
+    const view = viewOf(state, index);
+    const places = placeStreams(view, area);
+    for (const { id, fill } of view.streams) {
+      const rect = places.get(id);
+      // The window's own page draws the strip in the room above.
+      if (rect) tiles.get(id)?.setRect(fill ? rect : belowStrip(rect));
+    }
   });
   showWindowButtons();
   publish();
@@ -523,7 +544,7 @@ function publish(): void {
     platform: process.platform,
   };
   panes.forEach((pane, index) => {
-    const { window, panel, bar, corner } = pane;
+    const { window, panel, bar, corner, menu } = pane;
     if (window.isDestroyed()) return;
     const snapshot: Snapshot = {
       ...common,
@@ -533,6 +554,7 @@ function publish(): void {
       panel: panel.info,
       bar: bar.info,
       corner: corner.stream,
+      menu: menu.info,
       fullScreen: window.isFullScreen(),
     };
     for (const page of ownPages(pane)) {
@@ -613,21 +635,44 @@ function toggleFavourite(url: string): void {
   }
 }
 
-function openStreamMenu(from: number, id: string): void {
-  const stream = state.streams.find((s) => s.id === id);
-  if (!stream) return;
-  const actions = {
-    toggleMute: () => toggleMute(id),
-    setVolume: (volume: number) => setVolume(id, volume),
-    back: () => tiles.get(id)?.step(-1),
-    forward: () => tiles.get(id)?.step(1),
-    reload: () => tiles.get(id)?.reload(),
-    toggleFill: () => dispatch({ type: 'toggleFill', id }),
-    toggleAds: () => toggleAds(id),
-    toggleFavourite: () => toggleFavourite(stream.url),
-    remove: () => dispatch({ type: 'remove', id }),
-  };
-  popUp(from, streamMenu(state, stream, tiles.get(id), actions));
+function openStreamMenu(
+  from: number,
+  { id, x, y, address }: Extract<Command, { type: 'streamMenu' }>,
+  sender: WebContents,
+): void {
+  const pane = panes[from];
+  if (!pane || !tiles.has(id)) return;
+  closeMenus();
+  const page = pane.window.contentView.children.find(
+    (view) => view instanceof WebContentsView && view.webContents === sender,
+  );
+  const place = page?.getBounds() ?? { x: 0, y: 0 };
+  const count = (n: unknown) => (Number.isFinite(n) ? Math.round(n as number) : 0);
+  pane.bar.hold(true);
+  pane.menu.open({
+    id,
+    x: place.x + count(x),
+    y: place.y + count(y),
+    address: address === undefined ? null : count(address),
+  });
+  raise(pane);
+  publish();
+}
+
+function closeMenus(): void {
+  for (const { menu, bar } of panes) if (menu.close()) bar.hold(false);
+  publish();
+}
+
+/** Opens another page in the place of a stream, which keeps its volume and everything else. */
+function goTo(id: string, input: string): boolean {
+  const url = parseStreamUrl(input);
+  const tile = tiles.get(id);
+  // The practice matches are not on the internet, and neither is anything else during the tour.
+  if (!url || !tile || aside) return false;
+  dispatch({ type: 'goTo', id, url });
+  tile.open(url, true);
+  return true;
 }
 
 /** The screen that the user is working on, for the menu and its shortcuts. */
@@ -751,7 +796,7 @@ function openAdd(index: number): void {
 function followPointer(): void {
   const pointer = screen.getCursorScreenPoint();
   let changed = false;
-  for (const { window, panel, bar, corner } of panes) {
+  for (const { window, panel, bar, corner, menu } of panes) {
     const bounds = window.getContentBounds();
     const [x, y] = [pointer.x - bounds.x, pointer.y - bounds.y];
     // Whoever asked for the whole page wants to use it, and its own buttons are often in that corner.
@@ -761,11 +806,14 @@ function followPointer(): void {
     });
     // The tour points at them, wherever the pointer is.
     const shown = window === win ? tourCorner() : null;
-    const free = !arranging && !panel.covers(x, y) && !bar.covers(x, y);
-    const held = corner.held ? corner.stream : null;
+    const free = !arranging && !menu.info && !panel.covers(x, y) && !bar.covers(x, y);
+    // With its menu open, they show at once what the pins do.
+    const open = state.streams.find((s) => s.id === menu.info?.id && s.fill)?.id;
+    const held = open ?? (corner.held ? corner.stream : null);
     const id = shown ?? held ?? (free ? stream?.id : undefined);
     const rect = id && tiles.get(id)?.rect;
-    if (corner.follow({ x, y }, rect ? { id, rect } : null, !!shown)) changed = true;
+    if (corner.follow({ x, y }, rect ? { id, rect } : null, state.streamButtons, !!(shown ?? open)))
+      changed = true;
   }
   if (changed) publish();
 }
@@ -940,7 +988,7 @@ function next<T>(options: readonly T[], current: T): T {
 }
 
 /** Carries out what a page of the app asks for. `from` is the screen that page is on. */
-function run(command: Command, from: number): boolean {
+function run(command: Command, from: number, sender: WebContents): boolean {
   const { panel, bar } = panes[from] ?? {};
   switch (command.type) {
     case 'add': {
@@ -1013,8 +1061,13 @@ function run(command: Command, from: number): boolean {
       );
       return true;
     case 'streamMenu':
-      openStreamMenu(from, command.id);
+      openStreamMenu(from, command, sender);
       return true;
+    case 'closeMenu':
+      closeMenus();
+      return true;
+    case 'goTo':
+      return goTo(command.id, String(command.input));
     case 'openAdd':
       openAdd(from);
       return true;
@@ -1046,8 +1099,9 @@ function run(command: Command, from: number): boolean {
     case 'barWidth':
       setBarWidth(from, Number(command.width), command.done === true);
       return true;
-    case 'buttons':
-      dispatch({ type: 'buttons', buttons: command.buttons });
+    case 'pin':
+    case 'moveButton':
+      dispatch(command);
       return true;
     case 'toggleFavourite':
       toggleFavourite(String(command.url));
@@ -1236,7 +1290,7 @@ function registerIpc(): void {
 
   ipcMain.handle('ui:command', (event, command: Command) => {
     const from = senderScreen(event);
-    return from >= 0 && run(command, from);
+    return from >= 0 && run(command, from, event.sender);
   });
   ipcMain.handle('ui:ready', (event) => {
     if (senderScreen(event) < 0) return;

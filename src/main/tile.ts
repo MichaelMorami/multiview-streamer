@@ -131,7 +131,7 @@ export class Tile {
     if (this.closed) return false;
     const { navigationHistory } = this.contents;
     if (by === 1) return navigationHistory.canGoForward();
-    return (this.status === 'asking' && this.hasPage()) || navigationHistory.canGoBack();
+    return this.isWaiting() || navigationHistory.canGoBack();
   }
 
   /** Goes back (-1) or forward (1) in the history of this tile. */
@@ -144,11 +144,14 @@ export class Tile {
     this.blockedPopups = 0;
     this.blockedUrl = null;
     this.loadFailed = false;
-    if (by === -1 && this.status === 'asking' && this.hasPage()) {
-      // The page before the question is still there, only hidden.
+    if (by === -1 && this.isWaiting()) {
+      // The page before is still there, at most hidden.
+      this.contents.stop();
+      this.typed = false;
+      this.wanted = '';
       this.status = 'ready';
       this.applyVisibility();
-      this.remember(this.contents.getURL());
+      this.remember(this.arrived);
       this.events.changed();
       return;
     }
@@ -157,8 +160,18 @@ export class Tile {
     else this.contents.navigationHistory.goBack();
   }
 
-  private hasPage(): boolean {
-    return isWebUrl(this.contents.getURL());
+  /** The address of the page that is there now, also while another one loads. */
+  private get arrived(): string {
+    const { navigationHistory } = this.contents;
+    return navigationHistory.getEntryAtIndex(navigationHistory.getActiveIndex())?.url ?? '';
+  }
+
+  /** Whether the page that is still there makes room for one that has not come: the app asks first, or it loads. */
+  private isWaiting(): boolean {
+    const { arrived } = this;
+    if (!isWebUrl(arrived)) return false;
+    const loading = this.typed && this.wanted !== '' && this.wanted !== arrived;
+    return this.status === 'asking' || (loading && this.status === 'loading');
   }
 
   /** The user wants a refused page after all. */

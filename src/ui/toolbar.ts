@@ -16,7 +16,9 @@ import {
   showWanted,
   whyNotAdded,
 } from './dom';
+import { sortable } from './drag';
 import { Picker, row, siteSign, span } from './picker';
+import { menuUnder } from './stream-bar';
 
 const api = window.multiview;
 const send = (command: Command) => () => void api.send(command);
@@ -40,8 +42,6 @@ const addError = byId('add-error');
 const moreList = byId('more-list');
 const controls = byId('controls');
 
-/** How far a button has to be dragged before it counts as more than a click. */
-const DRAG_START = 5;
 /** What is new shows when the pointer rests on its button this long, and goes when it was away this long. */
 const REST_MS = 200;
 const AWAY_MS = 300;
@@ -82,6 +82,13 @@ function controlsOf(snapshot: Snapshot): Record<BarButton, Control> {
       key: 'Shift+S',
       command: { type: 'chooseSound' },
     },
+    screens: {
+      icon: 'screens',
+      label: `Screens: ${state.openScreens.length} of ${snapshot.displays}`,
+      key: 'Shift+F',
+      command: { type: 'chooseScreens' },
+      off: snapshot.displays < 2 && 'Connect another screen to use it too',
+    },
     arrange: {
       icon: 'arrange',
       label: 'Arrange: move and resize streams',
@@ -90,13 +97,6 @@ function controlsOf(snapshot: Snapshot): Record<BarButton, Control> {
       off:
         !canArrange(state) &&
         `Add ${state.streams.length === 0 ? 'streams' : 'another stream'} first`,
-    },
-    screens: {
-      icon: 'screens',
-      label: `Screens: ${state.openScreens.length} of ${snapshot.displays}`,
-      key: 'Shift+F',
-      command: { type: 'chooseScreens' },
-      off: snapshot.displays < 2 && 'Connect another screen to use it too',
     },
     reloadAll: {
       icon: 'reloadAll',
@@ -128,6 +128,11 @@ function controlsOf(snapshot: Snapshot): Record<BarButton, Control> {
 
 const shortcut = (key: string) => keys(latest?.platform ?? '', key);
 
+function menuButton(name: Icon, label: string, id: string, className: string): HTMLElement {
+  const button = iconButton(name, label, () => void api.send(menuUnder(button, id)), className);
+  return button;
+}
+
 /** Shows on the tab, without a need to look at the stream, what keeps it from playing. */
 function troubleSign(id: string, info: TileInfo | undefined): HTMLElement[] {
   const reload = send({ type: 'reload', id });
@@ -137,7 +142,7 @@ function troubleSign(id: string, info: TileInfo | undefined): HTMLElement[] {
     return [iconButton('reload', 'Lost. Reconnecting. Click to reload now', reload, 'off')];
   if (info?.status === 'dangerous') {
     const label = 'Not opened, because its site is on a list of dangerous ones';
-    return [iconButton('warning', label, send({ type: 'streamMenu', id }), 'dead')];
+    return [menuButton('warning', label, id, 'dead')];
   }
   if (!info?.blockedUrl) return [];
   const label = `This page tried to go to ${hostOf(info.blockedUrl)}. Click to allow it.`;
@@ -174,18 +179,14 @@ function tab(stream: Stream, info: TileInfo | undefined, index: number, isMain: 
     ...(stream.muted
       ? [iconButton('muted', 'Muted. Click to unmute', send({ type: 'toggleMute', id }), 'off')]
       : []),
-    iconButton('more', 'Mute, reload, back and more', send({ type: 'streamMenu', id }), 'act'),
+    menuButton('more', 'Mute, reload, back and more', id, 'act'),
     iconButton('close', 'Close', send({ type: 'remove', id }), 'act close'),
   );
   element.addEventListener('contextmenu', (event) => {
     event.preventDefault();
-    void api.send({ type: 'streamMenu', id });
+    void api.send({ type: 'streamMenu', id, x: event.clientX, y: event.clientY });
   });
   return element;
-}
-
-function setButtons(next: BarButton[]): void {
-  void api.send({ type: 'buttons', buttons: next });
 }
 
 /** Not `disabled`, which would also stop the clicks and drags that take a button out or reorder it. */
@@ -196,61 +197,23 @@ function setOff(element: HTMLElement, label: string, { off }: Control): void {
 
 function barButton(id: BarButton, control: Control): HTMLElement {
   const label = `${control.label} (${shortcut(control.key)})`;
-  let dragged = false;
-  const element = iconButton(control.icon, label, () => {
-    if (!dragged && !control.off) void api.send(control.command);
-  });
+  const element = iconButton(control.icon, label, () => {});
   setOff(element, label, control);
-  element.dataset.id = id;
-  element.addEventListener('contextmenu', (event) => {
-    event.preventDefault();
-    setButtons(latest?.state.buttons.filter((b) => b !== id) ?? []);
-  });
-  element.addEventListener('pointerdown', (event) => {
-    dragged = false;
-    if (event.button !== 0) return;
-    element.setPointerCapture(event.pointerId);
-    const move = ({ clientX, clientY }: PointerEvent) => {
-      const [x, y] = [clientX - event.clientX, clientY - event.clientY];
-      if (Math.hypot(x, y) > DRAG_START) dragged = true;
-      if (!dragged) return;
-      element.classList.add('held');
-      element.style.translate = `${x}px ${y}px`;
-    };
-    const end = ({ type, clientX, clientY }: PointerEvent) => {
-      element.removeEventListener('pointermove', move);
-      element.removeEventListener('pointerup', end);
-      element.removeEventListener('pointercancel', end);
-      element.classList.remove('held');
-      element.style.translate = '';
-      if (dragged && type === 'pointerup') moveButton(id, clientX, clientY);
-    };
-    element.addEventListener('pointermove', move);
-    element.addEventListener('pointerup', end);
-    element.addEventListener('pointercancel', end);
-  });
+  const act = () => {
+    if (!control.off) void api.send(control.command);
+  };
+  sortable(element, id, { bar: 'buttons', act, send: (command) => void api.send(command) });
   return element;
 }
 
-/** Puts a button before the first one whose middle is beyond the pointer. */
-function moveButton(id: BarButton, x: number, y: number): void {
-  if (!latest) return;
-  const next = [...buttons.children].find((other) => {
-    const r = other.getBoundingClientRect();
-    const sameRow = y >= r.top && y < r.bottom;
-    return y < r.top || (sameRow && x < r.left + r.width / 2);
-  });
-  const before = (next as HTMLElement | undefined)?.dataset.id as BarButton | undefined;
-  if (before === id) return;
-  const others = latest.state.buttons.filter((b) => b !== id);
-  setButtons(others.toSpliced(before ? others.indexOf(before) : others.length, 0, id));
-}
-
-function drawControls(all: Record<BarButton, Control>, chosen: BarButton[]): HTMLElement[] {
+function drawControls(
+  all: Record<BarButton, Control>,
+  chosen: readonly BarButton[],
+): HTMLElement[] {
   return (Object.entries(all) as [BarButton, Control][]).map(([id, control]) => {
     const pinned = chosen.includes(id);
     const label = pinned ? 'Take out of the toolbar' : 'Put in the toolbar';
-    const flip = () => setButtons(pinned ? chosen.filter((b) => b !== id) : [...chosen, id]);
+    const flip = send({ type: 'pin', bar: 'buttons', button: id, on: !pinned });
     const act = () => {
       if (control.off) return;
       close();
@@ -349,8 +312,9 @@ function render(snapshot: Snapshot): void {
   buttons.hidden = snapshot.arranging;
   moreButton.hidden = snapshot.arranging;
   const all = controlsOf(snapshot);
-  redraw(buttons, [state.buttons, all], () => state.buttons.map((id) => barButton(id, all[id])));
-  redraw(controls, [state.buttons, all], () => drawControls(all, state.buttons));
+  const { shown } = state.buttons;
+  redraw(buttons, [shown, all], () => shown.map((id) => barButton(id, all[id])));
+  redraw(controls, [shown, all], () => drawControls(all, shown));
   picker.update(snapshot);
 }
 

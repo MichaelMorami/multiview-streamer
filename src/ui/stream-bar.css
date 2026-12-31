@@ -1,0 +1,82 @@
+/* The buttons of a stream, in its corner and above its whole page. The widths are in src/shared/stream-bar.ts. */
+.stream-bar {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  background: var(--bar);
+}
+.stream-bar .sound {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 1px;
+  border-radius: 6px;
+}
+.stream-bar .held {
+  position: relative;
+  z-index: 1;
+  background: #343c48;
+  opacity: 0.85;
+}
+.stream-bar .on:not(.star) {
+  color: var(--accent);
+}
+.strip {
+  position: absolute;
+  padding: 0 5px 0 4px;
+}
+.address {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  margin: 0 4px;
+  overflow: hidden;
+  color: var(--dim);
+  text-align: left;
+  text-overflow: ellipsis;
+}
+.address .host {
+  color: #fff;
+}
+.volume {
+  flex: none;
+  height: 24px;
+  appearance: none;
+  background: none;
+}
+.stream-bar .volume {
+  width: var(--volume);
+  margin: 0 4px 0 3px;
+}
+.volume::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--accent) var(--level), #525b68 var(--level));
+}
+.volume::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: #fff;
+}
+.volume:disabled::-webkit-slider-runnable-track {
+  background: #343c48;
+}
+.volume:disabled::-webkit-slider-thumb {
+  background: #525b68;
+}
+.percent {
+  flex: none;
+  width: 32px;
+  color: #aab3c0;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* What the tour points at. */
+[data-wanted~="strip-menu"] .strip .more {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
