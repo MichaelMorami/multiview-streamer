@@ -1865,6 +1865,42 @@ test('says what is new when the pointer rests on the sign beside Update, and mar
   await expect(mark.locator('.waiting')).toHaveAttribute('title', /Version 99\.0\.0 is out/);
 });
 
+test('offers a beta or an alpha only to those who chose it', async ({ site, mv }) => {
+  /** The choices in the menu, with a mark at the current one. Chooses one first, if it is given. */
+  const versions = (choose = '') =>
+    mv.app.evaluate(async ({ Menu }, choose) => {
+      const items = () =>
+        Menu.getApplicationMenu()
+          ?.items.flatMap((top) => top.submenu?.items ?? [])
+          .find((item) => item.label === 'Versions to Get')?.submenu?.items ?? [];
+      if (choose)
+        await betweenSteps(() =>
+          items()
+            .find((i) => i.label.startsWith(choose))
+            ?.click(),
+        );
+      return items().map((i) => `${i.checked ? '*' : ''}${i.label.split(' ')[0]}`);
+    }, choose);
+  const button = mv.bar.locator('#update');
+  site.updates.publish('99.0.0-beta.1');
+  // The version under test can itself be an alpha or a beta, so start from a choice.
+  expect((await versions('Stable'))[0]).toBe('*Stable');
+  await expect(button).toBeHidden();
+  expect((await versions('Beta'))[1]).toBe('*Beta');
+  await expect(button).toHaveAttribute('title', /99\.0\.0-beta\.1/);
+  await versions('Stable');
+  await expect(button).toBeHidden();
+
+  site.updates.publish('99.0.0-alpha.1');
+  const asked = site.hits('/releases.json');
+  await versions('Beta');
+  await expect.poll(() => site.hits('/releases.json')).toBeGreaterThan(asked);
+  await expect(button).toBeHidden();
+  // The choice is kept, also when what runs is an alpha.
+  await mv.restart();
+  expect((await versions())[1]).toBe('*Beta');
+});
+
 test('does not offer a version whose signature is wrong', async ({ site, mv }) => {
   site.updates.publish('99.0.0');
   const path = '/download/v99.0.0/update.json';

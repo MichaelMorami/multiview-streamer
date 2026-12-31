@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SWAP, Updater, type UpdaterOptions } from '../../src/main/update';
+import { CHANNELS, type Channel } from '../../src/shared/channel';
 import { newestRelease, parseManifest } from '../../src/shared/update';
 import { compareVersions, isAtLeast, isVersion } from '../../src/shared/version';
 
@@ -49,19 +50,30 @@ describe('the version on offer', () => {
   const list = ['0.6.0-alpha.1', '0.5.0', '0.5.0-alpha.9', '0.4.0'].map((v) => release(v));
 
   it('is the newest, with alphas only for those who want them', () => {
-    expect(newestRelease(list, '0.4.0', true)).toBe('0.6.0-alpha.1');
-    expect(newestRelease(list, '0.4.0', false)).toBe('0.5.0');
+    expect(newestRelease(list, '0.4.0', 'alpha')).toBe('0.6.0-alpha.1');
+    expect(newestRelease(list, '0.4.0', 'beta')).toBe('0.5.0');
+    expect(newestRelease(list, '0.4.0', 'stable')).toBe('0.5.0');
+  });
+
+  it('is a beta or a candidate only for those who get betas or alphas', () => {
+    const offered = (version: string) =>
+      CHANNELS.filter((channel) => newestRelease([release(version)], '0.1.0', channel));
+    expect(offered('0.7.0')).toEqual(['stable', 'beta', 'alpha']);
+    expect(offered('0.7.0-rc.1')).toEqual(['beta', 'alpha']);
+    expect(offered('0.7.0-beta.1')).toEqual(['beta', 'alpha']);
+    expect(offered('0.7.0-alpha.1')).toEqual(['alpha']);
+    expect(offered('0.7.0-preview.1')).toEqual([]);
   });
 
   it('is never the same or an older one', () => {
-    expect(newestRelease(list, '0.6.0-alpha.1', true)).toBeNull();
-    expect(newestRelease(list, '0.7.0', true)).toBeNull();
+    expect(newestRelease(list, '0.6.0-alpha.1', 'alpha')).toBeNull();
+    expect(newestRelease(list, '0.7.0', 'alpha')).toBeNull();
   });
 
   it('is never a draft, an unsigned release or nonsense', () => {
     const bad = [release('9.0.0', { draft: true }), release('9.0.0', { assets: [] }), null, 5];
-    expect(newestRelease([...bad, release('v../9')], '0.1.0', true)).toBeNull();
-    expect(newestRelease({ message: 'rate limit' }, '0.1.0', true)).toBeNull();
+    expect(newestRelease([...bad, release('v../9')], '0.1.0', 'alpha')).toBeNull();
+    expect(newestRelease({ message: 'rate limit' }, '0.1.0', 'alpha')).toBeNull();
   });
 });
 
@@ -114,7 +126,7 @@ describe('getting an update', () => {
       arch: 'x64',
       system: '15.1',
       bundle,
-      previews: () => false,
+      channel: () => 'stable',
       changed: () => {},
       unpack: async (zip, to) => {
         mkdirSync(to);
@@ -172,6 +184,29 @@ describe('getting an update', () => {
     await updater.download();
     expect(updater.info?.status).toBe('ready');
     expect(readFileSync(join(work(), 'new/content'), 'utf8')).toBe('small x64');
+  });
+
+  it('drops an alpha when the user leaves for stable versions, even one that is ready', async () => {
+    let channel: Channel = 'alpha';
+    options.channel = () => channel;
+    publish('0.6.0-alpha.1');
+    const updater = new Updater(options);
+    await updater.check();
+    await updater.download();
+    expect(updater.info?.status).toBe('ready');
+    channel = 'stable';
+    await updater.check();
+    expect(updater.info).toBeNull();
+    expect(existsSync(work())).toBe(false);
+
+    // The same while it is being downloaded.
+    channel = 'alpha';
+    await updater.check();
+    const downloading = updater.download();
+    channel = 'stable';
+    await downloading;
+    expect(updater.info).toBeNull();
+    expect(existsSync(work())).toBe(false);
   });
 
   it('refuses a version signed by someone else', async () => {

@@ -29,8 +29,8 @@ the file for your computer. You do not need a terminal.
 
 For which chip a Mac has, see the Apple menu → **About This Mac**.
 
-To try what is coming next, look among [all releases](https://github.com/MichaelMorami/multiview-streamer/releases) for
-a beta or release candidate (`rc`), marked **Pre-release**.
+To try what is coming next, choose **Versions to Get → Beta** in the app, in the same menu as
+**Check for Updates…** (see below). You then get betas and release candidates as updates, until you choose **Stable** again.
 
 **Your computer will warn you.** Apple and Microsoft vouch only for developers who are registered with them, and this
 project is not. The warning says that they do not know the app, not that they found something. Get it only from

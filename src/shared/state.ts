@@ -6,6 +6,7 @@ import {
   parseBar,
   parseButtons,
 } from './bar';
+import { CHANNELS, type Channel, joined } from './channel';
 import {
   type Column,
   isTiled,
@@ -33,6 +34,7 @@ import { moveButton, type Pins, parsePins, pin } from './pins';
 import { areShares } from './resize';
 import { DEFAULT_STREAM_BUTTONS, type StreamButton } from './stream-bar';
 import { isWebUrl, siteOf } from './url';
+import { isVersion } from './version';
 import { isVolume, toVolume } from './volume';
 
 export const MAX_STREAMS = 16;
@@ -118,8 +120,10 @@ export interface AppState extends ScreenLayout {
   streamButtons: Pins<StreamButton>;
   /** Removed streams, the latest last. */
   closed: ClosedStream[];
-  /** Whether to offer alphas and betas. Null until the user or a preview version decided. */
-  previews: boolean | null;
+  /** Which versions to offer. */
+  channel: Channel;
+  /** The version that ran last. Empty if it was one that did not note it. */
+  ran: string;
   /** Sites where the user may type a password without being asked. */
   trusted: string[];
   /** The name of the screen that the app's window was last on. */
@@ -177,7 +181,8 @@ export type Action =
   | { type: 'pin'; bar: PinnedBar; button: string; on: boolean }
   | { type: 'moveButton'; bar: PinnedBar; button: string; before: string | null }
   | { type: 'layout'; layout: Layout; screen?: number }
-  | { type: 'previews'; on: boolean }
+  | { type: 'channel'; channel: Channel }
+  | { type: 'ran'; version: string }
   | { type: 'welcomed' }
   | { type: 'trust'; site: string }
   | { type: 'distrustAll' }
@@ -204,7 +209,8 @@ export const EMPTY_STATE: AppState = {
   buttons: DEFAULT_BUTTONS,
   streamButtons: DEFAULT_STREAM_BUTTONS,
   closed: [],
-  previews: null,
+  channel: 'stable',
+  ran: '',
   trusted: [],
   home: '',
   chosen: [],
@@ -607,8 +613,15 @@ function change(state: AppState, action: Action): AppState {
         : { ...state, trusted: [...state.trusted, action.site] };
     case 'distrustAll':
       return state.trusted.length > 0 ? { ...state, trusted: [] } : state;
-    case 'previews':
-      return state.previews === action.on ? state : { ...state, previews: action.on };
+    case 'channel':
+      return state.channel === action.channel ? state : { ...state, channel: action.channel };
+    case 'ran': {
+      const { version } = action;
+      // Only the first time, so that someone on an alpha can choose stable versions for the future.
+      return state.ran === version
+        ? state
+        : { ...state, ran: version, channel: joined(state.channel, version) };
+    }
     case 'welcomed':
       return state.welcome ? { ...state, welcome: false } : state;
     case 'home': {
@@ -902,7 +915,9 @@ export function parseState(raw: unknown): AppState {
     streamButtons: parsePins(data.streamButtons, DEFAULT_STREAM_BUTTONS),
     closed: parseClosed(data.closed),
     trusted: parseTrusted(data.trusted),
-    previews: typeof data.previews === 'boolean' ? data.previews : null,
+    // Older files have one switch for alphas and betas. Whoever turned it on did not ask for alphas in particular.
+    channel: oneOf(CHANNELS, data.channel, data.previews === true ? 'beta' : 'stable'),
+    ran: isVersion(data.ran) ? data.ran : '',
     sound: oneOf(SOUND_MODES, data.sound, EMPTY_STATE.sound),
     quiet: isVolume(data.quiet) ? data.quiet : EMPTY_STATE.quiet,
     home: isScreenName(data.home) ? data.home : EMPTY_STATE.home,

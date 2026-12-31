@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { promisify } from 'node:util';
+import { type Channel, gets } from '../shared/channel';
 import {
   type Build,
   buildFor,
@@ -63,7 +64,7 @@ export interface UpdaterOptions {
   system: string;
   /** The app on disk: on macOS the app itself, on Windows its folder. */
   bundle: string;
-  previews: () => boolean;
+  channel: () => Channel;
   changed: () => void;
   unpack?: (archive: string, folder: string) => Promise<void>;
 }
@@ -101,11 +102,16 @@ export class Updater {
 
   /** False if it could not find out. */
   async check(): Promise<boolean> {
-    if (this.info?.status === 'downloading' || this.info?.status === 'ready') return true;
+    if (this.info?.status === 'downloading') return true;
+    if (this.info && !this.isWanted(this.info.version)) await this.drop();
+    if (this.info?.status === 'ready') return true;
     try {
-      const { list, version, previews } = this.options;
-      const newest = newestRelease(JSON.parse(await this.text(list)), version, previews());
-      this.manifest = newest ? await this.readManifest(newest) : undefined;
+      const { list, version, channel } = this.options;
+      const newest = newestRelease(JSON.parse(await this.text(list)), version, channel());
+      const manifest = newest ? await this.readManifest(newest) : undefined;
+      // The user can choose another channel in the meantime.
+      if (manifest && !this.isWanted(manifest.version)) return this.check();
+      this.manifest = manifest;
       this.build = this.manifest ? buildFor(this.manifest, this.options.platform) : null;
       // An update that needs a newer system would leave the user with an app that does not open.
       if (!this.build || !isAtLeast(this.options.system, this.build.system)) {
@@ -144,6 +150,7 @@ export class Updater {
         await rm(archive);
       }
       this.set('ready');
+      if (!this.isWanted(this.manifest.version)) await this.check();
     } catch (error) {
       console.error('Could not get the update:', error);
       await rm(this.work, { recursive: true, force: true }).catch(() => {});
@@ -167,6 +174,18 @@ export class Updater {
       ['-c', SWAP, 'update', `${process.pid}`, this.work, this.options.bundle, again, ...args],
       { detached: true, stdio: 'ignore', cwd: '/' },
     ).unref();
+  }
+
+  private isWanted(version: string): boolean {
+    return gets(this.options.channel(), version);
+  }
+
+  /** Forgets a version that the user no longer wants. If it was ready, it would install itself at the next quit. */
+  private async drop(): Promise<void> {
+    this.info = null;
+    this.manifest = undefined;
+    this.options.changed();
+    await rm(this.work, { recursive: true, force: true }).catch(() => {});
   }
 
   /** Whether this copy can be replaced. On Linux that takes an administrator, so the app leaves it to the system. */

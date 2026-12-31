@@ -1,6 +1,7 @@
 import * as fc from 'fast-check';
 import { expect, it } from 'vitest';
 import { BUTTONS } from '../../src/shared/bar';
+import { CHANNELS } from '../../src/shared/channel';
 import { columnHeightsAt, columnWidthAt, dividersOf, dropAction } from '../../src/shared/drop';
 import type { Rect } from '../../src/shared/layout';
 import { dragEdge, type Edge, toShares } from '../../src/shared/resize';
@@ -283,6 +284,8 @@ const saved = fc.record(
     streamButtons: mostly(pinsOf(STREAM_BUTTONS)),
     trusted: mostly(fc.array(mostly(fc.string()))),
     previews: mostly(fc.boolean()),
+    channel: mostly(fc.constantFrom(...CHANNELS)),
+    ran: mostly(fc.constantFrom('0.7.0', '0.8.0-alpha.1')),
     home: mostly(fc.constantFrom(...NAMES)),
     chosen: mostly(fc.array(mostly(fc.constantFrom(...NAMES)))),
     screens: mostly(
